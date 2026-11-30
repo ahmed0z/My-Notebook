@@ -53,16 +53,20 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist-ci | Out-Null
-          $buildDir = Get-ChildItem -Path build -Directory | Select-Object -First 1
-          if ($buildDir) {
-            Compress-Archive -Path "$($buildDir.FullName)\*" -DestinationPath "dist-ci\NoteBook-Windows-Portable.zip" -Force
+          $portableDir = Get-ChildItem -Path "build\*\NoteBook" -Directory | Select-Object -First 1
+          if ($portableDir) {
+            Compress-Archive -Path "$($portableDir.FullName)\*" -DestinationPath "dist-ci\NoteBook-Windows-Portable.zip" -Force
           }
 
-      - name: Upload Windows Installer (.exe)
+      - name: Upload Windows Setup Installer (.exe bundle)
         uses: actions/upload-artifact@v4
         with:
-          name: NoteBook-Windows-Installer
-          path: apps/desktop/artifacts/*.exe
+          name: NoteBook-Windows-Setup
+          path: |
+            apps/desktop/artifacts/*Setup*.zip
+            apps/desktop/build/**/NoteBook-Setup.exe
+            apps/desktop/build/**/NoteBook-Setup.metadata.json
+            apps/desktop/build/**/NoteBook-Setup.tar.zst
           if-no-files-found: error
 
       - name: Upload Windows Portable Bundle (.zip)
@@ -70,4 +74,4 @@ jobs:
         with:
           name: NoteBook-Windows-Portable
           path: apps/desktop/dist-ci/NoteBook-Windows-Portable.zip
-          if-no-files-found: warn
+          if-no-files-found: error
