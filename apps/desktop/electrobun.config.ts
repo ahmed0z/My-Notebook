@@ -17,6 +17,7 @@ export default {
     },
     copy: {
       "web-dist": "views/web",
+      "assets/icon.ico": "views/web/app.ico",
     },
     watchIgnore: ["web-dist/**", "build/**", "artifacts/**"],
     mac: {

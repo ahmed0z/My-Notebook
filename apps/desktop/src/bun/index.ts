@@ -1,8 +1,9 @@
+import { dlopen, FFIType, ptr, type Pointer } from "bun:ffi";
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { BrowserWindow } from "electrobun/main";
 import { setApplicationMenu } from "electrobun/main/app-menu";
-import { VIEWS_FOLDER } from "electrobun/main/paths";
+import { RESOURCES_FOLDER, VIEWS_FOLDER } from "electrobun/main/paths";
 
 const DEFAULT_UPSTREAM = "https://mynotebook.runasp.net";
 const UPSTREAM_URL = (process.env["NOTEBOOK_SERVER_URL"] || DEFAULT_UPSTREAM).replace(/\/+$/, "");
@@ -19,6 +20,81 @@ function resolveWebRoot(): string {
     }
   }
   throw new Error(`Could not locate bundled web assets in: ${candidates.join(", ")}`);
+}
+
+function resolveWindowsIconPath(): string | null {
+  const candidates = [
+    path.join(RESOURCES_FOLDER, "app.ico"),
+    path.join(VIEWS_FOLDER, "web", "app.ico"),
+    path.resolve(import.meta.dir, "..", "..", "assets", "icon.ico"),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function setWindowsTitleBarIcon(hwnd: Pointer | null): void {
+  if (process.platform !== "win32" || !hwnd) {
+    return;
+  }
+  const icoPath = resolveWindowsIconPath();
+  if (!icoPath) {
+    return;
+  }
+
+  try {
+    const user32 = dlopen("user32.dll", {
+      GetSystemMetrics: {
+        args: [FFIType.i32],
+        returns: FFIType.i32,
+      },
+      LoadImageW: {
+        args: [FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.i32, FFIType.i32, FFIType.u32],
+        returns: FFIType.ptr,
+      },
+      SendMessageW: {
+        args: [FFIType.ptr, FFIType.u32, FFIType.u64, FFIType.ptr],
+        returns: FFIType.u64,
+      },
+      SetClassLongPtrW: {
+        args: [FFIType.ptr, FFIType.i32, FFIType.ptr],
+        returns: FFIType.ptr,
+      },
+    });
+
+    const IMAGE_ICON = 1;
+    const LR_LOADFROMFILE = 0x0010;
+    const WM_SETICON = 0x0080;
+    const ICON_SMALL = 0n;
+    const ICON_BIG = 1n;
+    const GCLP_HICON = -14;
+    const GCLP_HICONSM = -34;
+
+    const smWidth = user32.symbols.GetSystemMetrics(49) || 16;
+    const smHeight = user32.symbols.GetSystemMetrics(50) || 16;
+    const lgWidth = user32.symbols.GetSystemMetrics(11) || 32;
+    const lgHeight = user32.symbols.GetSystemMetrics(12) || 32;
+
+    const pathBuf = Buffer.from(`${icoPath}\0`, "utf16le");
+    const pathPtr = ptr(pathBuf);
+
+    const hIconSmall = user32.symbols.LoadImageW(null, pathPtr, IMAGE_ICON, smWidth, smHeight, LR_LOADFROMFILE);
+    const hIconBig = user32.symbols.LoadImageW(null, pathPtr, IMAGE_ICON, lgWidth, lgHeight, LR_LOADFROMFILE);
+
+    if (hIconSmall) {
+      user32.symbols.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, hIconSmall);
+      user32.symbols.SetClassLongPtrW(hwnd, GCLP_HICONSM, hIconSmall);
+    }
+    if (hIconBig) {
+      user32.symbols.SendMessageW(hwnd, WM_SETICON, ICON_BIG, hIconBig);
+      user32.symbols.SetClassLongPtrW(hwnd, GCLP_HICON, hIconBig);
+    }
+  } catch (error) {
+    console.warn("Could not apply Windows title bar icon:", error);
+  }
 }
 
 async function proxyToUpstream(req: Request, url: URL): Promise<Response> {
@@ -129,6 +205,8 @@ const mainWindow = new BrowserWindow({
     y: 80,
   },
 });
+
+setWindowsTitleBarIcon(mainWindow.ptr);
 
 mainWindow.on("close", () => {
   server.stop(true);
