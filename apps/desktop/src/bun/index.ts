@@ -47,10 +47,6 @@ function setWindowsTitleBarIcon(hwnd: Pointer | null): void {
 
   try {
     const user32 = dlopen("user32.dll", {
-      GetSystemMetrics: {
-        args: [FFIType.i32],
-        returns: FFIType.i32,
-      },
       LoadImageW: {
         args: [FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.i32, FFIType.i32, FFIType.u32],
         returns: FFIType.ptr,
@@ -73,16 +69,12 @@ function setWindowsTitleBarIcon(hwnd: Pointer | null): void {
     const GCLP_HICON = -14;
     const GCLP_HICONSM = -34;
 
-    const smWidth = user32.symbols.GetSystemMetrics(49) || 16;
-    const smHeight = user32.symbols.GetSystemMetrics(50) || 16;
-    const lgWidth = user32.symbols.GetSystemMetrics(11) || 32;
-    const lgHeight = user32.symbols.GetSystemMetrics(12) || 32;
-
     const pathBuf = Buffer.from(`${icoPath}\0`, "utf16le");
     const pathPtr = ptr(pathBuf);
 
-    const hIconSmall = user32.symbols.LoadImageW(null, pathPtr, IMAGE_ICON, smWidth, smHeight, LR_LOADFROMFILE);
-    const hIconBig = user32.symbols.LoadImageW(null, pathPtr, IMAGE_ICON, lgWidth, lgHeight, LR_LOADFROMFILE);
+    // Load high-res 64px (title bar) and 256px (taskbar / Alt+Tab) frames so DWM never upscales 16px/32px
+    const hIconSmall = user32.symbols.LoadImageW(null, pathPtr, IMAGE_ICON, 64, 64, LR_LOADFROMFILE);
+    const hIconBig = user32.symbols.LoadImageW(null, pathPtr, IMAGE_ICON, 256, 256, LR_LOADFROMFILE);
 
     if (hIconSmall) {
       user32.symbols.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, hIconSmall);
@@ -207,6 +199,7 @@ const mainWindow = new BrowserWindow({
 });
 
 setWindowsTitleBarIcon(mainWindow.ptr);
+setTimeout(() => setWindowsTitleBarIcon(mainWindow.ptr), 150);
 
 mainWindow.on("close", () => {
   server.stop(true);
