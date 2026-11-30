@@ -33,7 +33,7 @@ export const SetupPage: React.FC = () => {
           <img
             src="/logo.png"
             alt="NoteBook"
-            className="w-16 h-16 rounded-2xl mx-auto shadow-md"
+            className="w-16 h-16 mx-auto drop-shadow-md object-contain"
           />
           <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Welcome to NoteBook</h1>
           <p className="text-sm text-stone-500 dark:text-stone-400">
