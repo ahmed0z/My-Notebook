@@ -1,0 +1,73 @@
+name: Build Windows Desktop App (Electrobun)
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - "apps/desktop/**"
+      - "apps/web/**"
+      - "packages/shared/**"
+      - ".github/workflows/build-windows-desktop.yml"
+  pull_request:
+    branches:
+      - master
+      - main
+    paths:
+      - "apps/desktop/**"
+      - "apps/web/**"
+      - "packages/shared/**"
+      - ".github/workflows/build-windows-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build NoteBook Windows (.exe)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install workspace dependencies
+        run: npm install
+
+      - name: Build NoteBook desktop app for Windows
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          npm run build
+          Get-ChildItem -Recurse -Path build, artifacts | Select-Object FullName, Length
+
+      - name: Package portable Windows zip
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-ci | Out-Null
+          $buildDir = Get-ChildItem -Path build -Directory | Select-Object -First 1
+          if ($buildDir) {
+            Compress-Archive -Path "$($buildDir.FullName)\*" -DestinationPath "dist-ci\NoteBook-Windows-Portable.zip" -Force
+          }
+
+      - name: Upload Windows Installer (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoteBook-Windows-Installer
+          path: apps/desktop/artifacts/*.exe
+          if-no-files-found: error
+
+      - name: Upload Windows Portable Bundle (.zip)
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoteBook-Windows-Portable
+          path: apps/desktop/dist-ci/NoteBook-Windows-Portable.zip
+          if-no-files-found: warn
