@@ -55,4 +55,45 @@ describe('Header', () => {
     fireEvent.click(backBtn);
     expect(handleBack).toHaveBeenCalledTimes(1);
   });
+
+  it('renders geometric Avatar when avatarUrl is a shape preset', () => {
+    render(
+      <Header
+        onSearch={vi.fn()}
+        username="alice"
+        avatarUrl="shape:orb"
+        onLogout={vi.fn()}
+      />
+    );
+
+    const svg = screen.getByTestId('avatar-shape-orb');
+    expect(svg.tagName.toLowerCase()).toBe('svg');
+  });
+
+  it('renders uploaded image Avatar when avatarUrl is an image path', () => {
+    render(
+      <Header
+        onSearch={vi.fn()}
+        username="alice"
+        avatarUrl="/api/uploads/me.png"
+        onLogout={vi.fn()}
+      />
+    );
+
+    const img = screen.getByRole('img', { name: 'alice' });
+    expect(img).toHaveAttribute('src', '/api/uploads/me.png');
+  });
+
+  it('renders uppercase initial Avatar when avatarUrl is omitted', () => {
+    render(
+      <Header
+        onSearch={vi.fn()}
+        username="alice"
+        avatarUrl={null}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('A')).toBeInTheDocument();
+  });
 });

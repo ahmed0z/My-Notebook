@@ -1,5 +1,18 @@
 import { describe, it, expect, vi } from 'vitest';
-import { saveToken, getToken, clearToken, saveUsername, getUsername, clearUsername, saveDefaultView, getDefaultView } from '../src/storage/authStorage';
+import {
+  saveToken,
+  getToken,
+  clearToken,
+  saveUsername,
+  getUsername,
+  clearUsername,
+  saveDefaultView,
+  getDefaultView,
+  saveAvatarUrl,
+  getAvatarUrl,
+  saveEmail,
+  getEmail,
+} from '../src/storage/authStorage';
 
 vi.mock('expo-secure-store', () => {
   const store: Record<string, string> = {};
@@ -33,5 +46,21 @@ describe('authStorage', () => {
     expect(await getDefaultView()).toBe('fullscreen');
     await saveDefaultView('compact');
     expect(await getDefaultView()).toBe('compact');
+  });
+
+  it('saves and retrieves avatarUrl securely', async () => {
+    expect(await getAvatarUrl()).toBeNull();
+    await saveAvatarUrl('shape:orb');
+    expect(await getAvatarUrl()).toBe('shape:orb');
+    await saveAvatarUrl(null);
+    expect(await getAvatarUrl()).toBeNull();
+  });
+
+  it('saves and retrieves email securely', async () => {
+    expect(await getEmail()).toBeNull();
+    await saveEmail('alice@example.com');
+    expect(await getEmail()).toBe('alice@example.com');
+    await saveEmail(null);
+    expect(await getEmail()).toBeNull();
   });
 });

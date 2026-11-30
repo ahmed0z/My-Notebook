@@ -121,5 +121,195 @@ describe('validateBlockContent', () => {
       expect(resHeight.valid).toBe(false);
     });
   });
+
+  describe('toggle block validation', () => {
+    it('validates a toggle block with nested text, table, checklist, image, and nested toggle', () => {
+      const res = validateBlockContent('toggle' as any, {
+        title: 'Section 1',
+        isOpen: true,
+        children: [
+          { id: 'c1', type: 'text', content: { text: 'Hello', level: 'paragraph' } },
+          { id: 'c2', type: 'table', content: { columns: ['A'], rows: [['1']] } },
+          { id: 'c3', type: 'checklist', content: { items: [{ id: 'i1', text: 'Item', checked: false }] } },
+          { id: 'c4', type: 'image', content: { url: '/uploads/img.png' } },
+          {
+            id: 'c5',
+            type: 'toggle',
+            content: {
+              title: 'Nested Toggle',
+              isOpen: false,
+              children: [
+                { id: 'c6', type: 'text', content: { text: 'Deep text', level: 'h2' } },
+              ],
+            },
+          },
+        ],
+      });
+      expect(res.valid).toBe(true);
+    });
+
+    it('rejects toggle block when title is not a string', () => {
+      const res = validateBlockContent('toggle' as any, {
+        title: 123,
+        isOpen: true,
+        children: [],
+      });
+      expect(res.valid).toBe(false);
+    });
+
+    it('rejects toggle block when isOpen is not a boolean', () => {
+      const res = validateBlockContent('toggle' as any, {
+        title: 'Toggle',
+        isOpen: 'true',
+        children: [],
+      });
+      expect(res.valid).toBe(false);
+    });
+
+    it('rejects toggle block when children is not an array', () => {
+      const res = validateBlockContent('toggle' as any, {
+        title: 'Toggle',
+        isOpen: false,
+        children: {},
+      });
+      expect(res.valid).toBe(false);
+    });
+
+    it('rejects toggle block when a child has type columns', () => {
+      const res = validateBlockContent('toggle' as any, {
+        title: 'Toggle',
+        isOpen: true,
+        children: [
+          {
+            id: 'col1',
+            type: 'columns',
+            content: { leftRatio: 0.5, left: [], right: [] },
+          },
+        ],
+      });
+      expect(res.valid).toBe(false);
+    });
+
+    it('rejects toggle block when a child is malformed or has invalid nested content', () => {
+      const missingId = validateBlockContent('toggle' as any, {
+        title: 'Toggle',
+        isOpen: true,
+        children: [{ type: 'text', content: { text: 'Hi', level: 'paragraph' } }],
+      });
+      expect(missingId.valid).toBe(false);
+
+      const invalidChildContent = validateBlockContent('toggle' as any, {
+        title: 'Toggle',
+        isOpen: true,
+        children: [{ id: 'c1', type: 'text', content: { text: 'Hi', level: 'invalid' } }],
+      });
+      expect(invalidChildContent.valid).toBe(false);
+    });
+
+    it('allows toggle nesting up to depth 10 and rejects nesting exceeding depth 10', () => {
+      const buildNestedToggle = (levels: number): any => {
+        let current: any = { title: 'Leaf', isOpen: true, children: [] };
+        for (let i = 0; i < levels; i++) {
+          current = {
+            title: `Level ${i}`,
+            isOpen: true,
+            children: [{ id: `t-${i}`, type: 'toggle', content: current }],
+          };
+        }
+        return current;
+      };
+
+      // depth 0 -> ... -> depth 10 (10 nested levels) is valid
+      expect(validateBlockContent('toggle' as any, buildNestedToggle(10)).valid).toBe(true);
+      // depth 0 -> ... -> depth 11 (exceeds depth 10) is invalid
+      expect(validateBlockContent('toggle' as any, buildNestedToggle(11)).valid).toBe(false);
+    });
+  });
+
+  describe('columns block validation', () => {
+    it('validates a columns block with leftRatio 0.5 and nested text and toggle', () => {
+      const res = validateBlockContent('columns' as any, {
+        leftRatio: 0.5,
+        left: [
+          { id: 'l1', type: 'text', content: { text: 'Left', level: 'paragraph' } },
+        ],
+        right: [
+          {
+            id: 'r1',
+            type: 'toggle',
+            content: {
+              title: 'Right Toggle',
+              isOpen: false,
+              children: [
+                { id: 'rt1', type: 'text', content: { text: 'Inside', level: 'paragraph' } },
+              ],
+            },
+          },
+        ],
+      });
+      expect(res.valid).toBe(true);
+    });
+
+    it('validates columns leftRatio boundary values 0.2 and 0.8', () => {
+      expect(
+        validateBlockContent('columns' as any, { leftRatio: 0.2, left: [], right: [] }).valid
+      ).toBe(true);
+      expect(
+        validateBlockContent('columns' as any, { leftRatio: 0.8, left: [], right: [] }).valid
+      ).toBe(true);
+    });
+
+    it('rejects columns block when leftRatio is < 0.2, > 0.8, NaN, or non-number', () => {
+      expect(
+        validateBlockContent('columns' as any, { leftRatio: 0.19, left: [], right: [] }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('columns' as any, { leftRatio: 0.81, left: [], right: [] }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('columns' as any, { leftRatio: NaN, left: [], right: [] }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('columns' as any, { leftRatio: Infinity, left: [], right: [] }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('columns' as any, { leftRatio: '0.5', left: [], right: [] }).valid
+      ).toBe(false);
+    });
+
+    it('rejects columns block when left or right is not an array', () => {
+      expect(
+        validateBlockContent('columns' as any, { leftRatio: 0.5, left: null, right: [] }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('columns' as any, { leftRatio: 0.5, left: [], right: {} }).valid
+      ).toBe(false);
+    });
+
+    it('rejects columns block when left or right contains type columns', () => {
+      const resLeft = validateBlockContent('columns' as any, {
+        leftRatio: 0.5,
+        left: [{ id: 'c1', type: 'columns', content: { leftRatio: 0.5, left: [], right: [] } }],
+        right: [],
+      });
+      expect(resLeft.valid).toBe(false);
+
+      const resRight = validateBlockContent('columns' as any, {
+        leftRatio: 0.5,
+        left: [],
+        right: [{ id: 'c2', type: 'columns', content: { leftRatio: 0.5, left: [], right: [] } }],
+      });
+      expect(resRight.valid).toBe(false);
+    });
+
+    it('rejects columns block when left or right contains invalid nested block content', () => {
+      const res = validateBlockContent('columns' as any, {
+        leftRatio: 0.5,
+        left: [{ id: 'l1', type: 'text', content: { text: 42, level: 'paragraph' } }],
+        right: [],
+      });
+      expect(res.valid).toBe(false);
+    });
+  });
 });
 

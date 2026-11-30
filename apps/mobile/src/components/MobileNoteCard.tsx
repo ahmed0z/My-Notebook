@@ -94,6 +94,68 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                   </Text>
                 );
               }
+              if (b.type === 'toggle') {
+                return (
+                  <View key={b.id} style={styles.togglePreviewRow}>
+                    <Text style={[styles.togglePreviewArrow, { color: colors.textMuted }]}>▶</Text>
+                    <Text style={[styles.togglePreviewTitle, { color: colors.text }]} numberOfLines={1}>
+                      {parsed.title || 'Toggle'}
+                    </Text>
+                  </View>
+                );
+              }
+              if (b.type === 'columns') {
+                const leftFirst = Array.isArray(parsed.left) ? parsed.left[0] : null;
+                const rightFirst = Array.isArray(parsed.right) ? parsed.right[0] : null;
+                const renderColPreview = (nb: any) => {
+                  if (!nb) {
+                    return (
+                      <Text style={[styles.colEmptyText, { color: colors.textMuted }]} numberOfLines={1}>
+                        Empty
+                      </Text>
+                    );
+                  }
+                  const c = nb.content || {};
+                  if (nb.type === 'text') {
+                    return (
+                      <Text style={[styles.colPreviewText, { color: colors.textMuted }]} numberOfLines={2}>
+                        {c.text || '...'}
+                      </Text>
+                    );
+                  }
+                  if (nb.type === 'checklist') {
+                    return (
+                      <Text style={[styles.colPreviewText, { color: colors.textMuted }]} numberOfLines={1}>
+                        {c.items?.[0]?.text || 'Checklist'}
+                      </Text>
+                    );
+                  }
+                  if (nb.type === 'table') {
+                    return <Text style={[styles.colEmptyText, { color: colors.textMuted }]}>Table</Text>;
+                  }
+                  if (nb.type === 'image') {
+                    return <Text style={[styles.colEmptyText, { color: colors.textMuted }]}>Image</Text>;
+                  }
+                  if (nb.type === 'toggle') {
+                    return (
+                      <Text style={[styles.colPreviewText, { color: colors.textMuted }]} numberOfLines={1}>
+                        {c.title || 'Toggle'}
+                      </Text>
+                    );
+                  }
+                  return null;
+                };
+                return (
+                  <View key={b.id} style={styles.columnsPreviewRow}>
+                    <View style={[styles.colPreviewPane, { borderRightColor: colors.border }]}>
+                      {renderColPreview(leftFirst)}
+                    </View>
+                    <View style={styles.colPreviewPaneRight}>
+                      {renderColPreview(rightFirst)}
+                    </View>
+                  </View>
+                );
+              }
             } catch {
               return null;
             }
@@ -230,6 +292,43 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     marginVertical: 2,
+  },
+  togglePreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginVertical: 2,
+  },
+  togglePreviewArrow: {
+    fontSize: 10,
+  },
+  togglePreviewTitle: {
+    fontSize: 12,
+    fontWeight: '500',
+    flex: 1,
+  },
+  columnsPreviewRow: {
+    flexDirection: 'row',
+    marginVertical: 2,
+  },
+  colPreviewPane: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 6,
+    borderRightWidth: 1,
+  },
+  colPreviewPaneRight: {
+    flex: 1,
+    minWidth: 0,
+    paddingLeft: 6,
+  },
+  colPreviewText: {
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  colEmptyText: {
+    fontSize: 11,
+    fontStyle: 'italic',
   },
   timestamp: {
     fontSize: 11,

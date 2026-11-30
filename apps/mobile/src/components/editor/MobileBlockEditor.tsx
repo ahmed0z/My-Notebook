@@ -6,6 +6,8 @@ import { MobileTextBlock } from './MobileTextBlock';
 import { MobileChecklistBlock } from './MobileChecklistBlock';
 import { MobileTableBlock } from './MobileTableBlock';
 import { MobileImageBlock } from './MobileImageBlock';
+import { MobileToggleBlock } from './MobileToggleBlock';
+import { MobileColumnsBlock } from './MobileColumnsBlock';
 import { MobileBacklinksModal } from './MobileBacklinksModal';
 import { BlockToolbar } from './BlockToolbar';
 import { MobileApiClient } from '../../api/mobileClient';
@@ -40,6 +42,8 @@ export const MobileBlockEditor: React.FC<MobileBlockEditorProps> = ({ noteId, in
     if (type === 'checklist') initialContentJson = JSON.stringify({ items: [{ id: '1', text: '', checked: false }] });
     if (type === 'table') initialContentJson = JSON.stringify({ columns: ['Col 1', 'Col 2'], rows: [['', '']] });
     if (type === 'image') initialContentJson = JSON.stringify({ url: '', caption: '' });
+    if (type === 'toggle') initialContentJson = JSON.stringify({ title: '', isOpen: true, children: [] });
+    if (type === 'columns') initialContentJson = JSON.stringify({ leftRatio: 0.5, left: [], right: [] });
 
     try {
       setIsSaving(true);
@@ -73,6 +77,10 @@ export const MobileBlockEditor: React.FC<MobileBlockEditorProps> = ({ noteId, in
   };
 
   const handleDeleteBlock = async (blockId: string) => {
+    if (debounceTimers.current[blockId]) {
+      clearTimeout(debounceTimers.current[blockId]);
+      delete debounceTimers.current[blockId];
+    }
     dispatch({ type: 'DELETE_BLOCK', payload: blockId });
     try {
       await MobileApiClient.deleteBlock(blockId);
@@ -127,6 +135,18 @@ export const MobileBlockEditor: React.FC<MobileBlockEditorProps> = ({ noteId, in
             url: parsed.url || '',
             caption: parsed.caption || ''
           };
+        } else if (block.type === 'toggle') {
+          parsed = {
+            title: parsed.title || '',
+            isOpen: Boolean(parsed.isOpen),
+            children: Array.isArray(parsed.children) ? parsed.children : []
+          };
+        } else if (block.type === 'columns') {
+          parsed = {
+            leftRatio: typeof parsed.leftRatio === 'number' ? parsed.leftRatio : 0.5,
+            left: Array.isArray(parsed.left) ? parsed.left : [],
+            right: Array.isArray(parsed.right) ? parsed.right : []
+          };
         }
 
         return (
@@ -169,6 +189,20 @@ export const MobileBlockEditor: React.FC<MobileBlockEditorProps> = ({ noteId, in
                   content={parsed}
                   onChange={(up) => handleBlockChange(block.id, up)}
                   onDelete={() => handleDeleteBlock(block.id)}
+                />
+              )}
+              {block.type === 'toggle' && (
+                <MobileToggleBlock
+                  content={parsed}
+                  onChange={(up) => handleBlockChange(block.id, up)}
+                  onOpenNote={onOpenNote}
+                />
+              )}
+              {block.type === 'columns' && (
+                <MobileColumnsBlock
+                  content={parsed}
+                  onChange={(up) => handleBlockChange(block.id, up)}
+                  onOpenNote={onOpenNote}
                 />
               )}
             </View>
@@ -243,6 +277,7 @@ const styles = StyleSheet.create({
   },
   blockContent: {
     flex: 1,
+    minWidth: 0,
   },
   deleteBlockBtn: {
     padding: 6,

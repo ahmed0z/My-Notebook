@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Type, Heading1, Heading2, Heading3, CheckSquare, Table, Image as ImageIcon } from 'lucide-react';
+import { Type, Heading1, Heading2, Heading3, CheckSquare, Table, Image as ImageIcon, ChevronRight, Columns2 } from 'lucide-react';
 import { BlockType } from '@notebook/shared';
 
 export interface SlashCommandOption {
@@ -72,6 +72,22 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     description: 'Upload or embed with a link.',
     icon: <ImageIcon className="w-4 h-4 text-purple-600 dark:text-purple-400" />,
     keywords: ['image', 'photo', 'picture', 'upload']
+  },
+  {
+    id: 'toggle',
+    type: 'toggle',
+    title: 'Toggle list',
+    description: 'Collapsible section for nested blocks.',
+    icon: <ChevronRight className="w-4 h-4 text-amber-600 dark:text-amber-400" />,
+    keywords: ['toggle', 'collapse', 'accordion', 'dropdown', 'fold']
+  },
+  {
+    id: 'columns',
+    type: 'columns',
+    title: '2 Columns',
+    description: 'Side-by-side two-column layout.',
+    icon: <Columns2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />,
+    keywords: ['columns', 'column', 'split', 'layout', 'two']
   }
 ];
 
@@ -79,6 +95,7 @@ interface SlashCommandMenuProps {
   filterText: string;
   onSelect: (option: SlashCommandOption) => void;
   onClose: () => void;
+  excludeTypes?: BlockType[];
   className?: string;
 }
 
@@ -86,13 +103,19 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
   filterText,
   onSelect,
   onClose,
+  excludeTypes,
   className = ''
 }) => {
   const query = filterText.toLowerCase().trim();
-  const filtered = SLASH_COMMANDS.filter(cmd =>
-    cmd.title.toLowerCase().includes(query) ||
-    cmd.keywords.some(k => k.toLowerCase().includes(query))
-  );
+  const filtered = SLASH_COMMANDS.filter(cmd => {
+    if (excludeTypes && excludeTypes.includes(cmd.type)) {
+      return false;
+    }
+    return (
+      cmd.title.toLowerCase().includes(query) ||
+      cmd.keywords.some(k => k.toLowerCase().includes(query))
+    );
+  });
 
   const [selectedIndex, setSelectedIndex] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { getToken } from './src/storage/authStorage';
+import { getToken, getUsername, getAvatarUrl, saveUsername, saveAvatarUrl, saveEmail } from './src/storage/authStorage';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { NotesGridScreen } from './src/screens/NotesGridScreen';
 import { ArchiveScreen } from './src/screens/ArchiveScreen';
@@ -15,6 +15,8 @@ import { SettingsProvider } from './src/context/SettingsContext';
 
 export function AppContent() {
   const [token, setToken] = useState<string | null>(null);
+  const [username, setUsername] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [spaces, setSpaces] = useState<SpaceDto[]>([]);
   const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
@@ -34,10 +36,25 @@ export function AppContent() {
 
   const checkAuth = async () => {
     try {
-      const storedToken = await getToken();
+      const [storedToken, storedUsername, storedAvatarUrl] = await Promise.all([
+        getToken(),
+        getUsername(),
+        getAvatarUrl(),
+      ]);
       setToken(storedToken);
+      setUsername(storedUsername);
+      setAvatarUrl(storedAvatarUrl);
       if (storedToken) {
         await loadSpaces();
+        MobileApiClient.getProfile()
+          .then((profile) => {
+            setUsername(profile.username);
+            setAvatarUrl(profile.avatarUrl ?? null);
+            saveUsername(profile.username).catch(() => {});
+            saveAvatarUrl(profile.avatarUrl ?? null).catch(() => {});
+            saveEmail(profile.email ?? null).catch(() => {});
+          })
+          .catch(() => {});
       }
     } catch {
       setToken(null);
@@ -89,6 +106,8 @@ export function AppContent() {
           setSideMenuOpen(false);
         }}
         currentScreen={activeScreen}
+        username={username}
+        avatarUrl={avatarUrl}
         spaces={spaces}
         activeSpaceId={activeSpaceId}
         onSelectSpace={(spaceId) => {
@@ -124,12 +143,19 @@ export function AppContent() {
         <SettingsScreen
           onBack={() => setActiveScreen('notes')}
           onToggleSideMenu={toggleSideMenu}
+          currentUsername={username ?? undefined}
+          onProfileUpdated={(profile) => {
+            setUsername(profile.username);
+            setAvatarUrl(profile.avatarUrl ?? null);
+          }}
         />
       ) : (
         <NotesGridScreen
           onSelectNote={(note) => setSelectedNote(note)}
           onLogout={() => {
             setToken(null);
+            setUsername(null);
+            setAvatarUrl(null);
             setSelectedNote(null);
           }}
           onToggleSideMenu={toggleSideMenu}

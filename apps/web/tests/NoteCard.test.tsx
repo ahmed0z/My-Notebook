@@ -62,4 +62,61 @@ describe('NoteCard (Web)', () => {
     expect(previewCheckboxes[1].className).not.toContain('bg-stone-700');
     expect(previewCheckboxes[1].textContent).toBe('✓');
   });
+
+  it('renders clean previews for toggle and columns blocks', () => {
+    const note: NoteDto = {
+      id: '2',
+      title: 'Note with Toggle and Columns',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-toggle',
+          noteId: '2',
+          type: 'toggle',
+          content: {
+            title: 'My Toggle Section',
+            isOpen: true,
+            children: [
+              { id: 'c1', type: 'text', content: { text: 'Inside toggle', level: 'paragraph' } },
+            ],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-columns',
+          noteId: '2',
+          type: 'columns',
+          content: {
+            leftRatio: 0.5,
+            left: [{ id: 'l1', type: 'text', content: { text: 'Left col item', level: 'paragraph' } }],
+            right: [{ id: 'r1', type: 'text', content: { text: 'Right col item', level: 'paragraph' } }],
+          },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    render(
+      <NoteCard
+        note={note}
+        onSelect={() => {}}
+        onPinToggle={() => {}}
+        onArchiveToggle={() => {}}
+        onColorChange={() => {}}
+      />
+    );
+
+    expect(screen.getByText('My Toggle Section')).toBeInTheDocument();
+    expect(screen.getByText('Left col item')).toBeInTheDocument();
+    expect(screen.getByText('Right col item')).toBeInTheDocument();
+  });
 });

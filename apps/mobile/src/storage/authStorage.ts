@@ -3,6 +3,8 @@ import * as SecureStore from 'expo-secure-store';
 const TOKEN_KEY = 'notebook_auth_token';
 const SERVER_URL_KEY = 'notebook_server_url';
 const USERNAME_KEY = 'notebook_username';
+const AVATAR_URL_KEY = 'notebook_avatar_url';
+const EMAIL_KEY = 'notebook_email';
 const THEME_KEY = 'notebook_theme';
 export const DEFAULT_VIEW_KEY = 'notebook_default_view';
 
@@ -36,7 +38,7 @@ export async function saveServerUrl(url: string): Promise<void> {
 
 export async function getServerUrl(): Promise<string> {
   const url = await SecureStore.getItemAsync(SERVER_URL_KEY);
-  return url || 'http://mynotebook.runasp.net';
+  return url || 'https://mynotebook.runasp.net';
 }
 
 export async function saveTheme(theme: string): Promise<void> {
@@ -53,4 +55,28 @@ export async function saveDefaultView(view: string): Promise<void> {
 
 export async function getDefaultView(): Promise<string | null> {
   return await SecureStore.getItemAsync(DEFAULT_VIEW_KEY);
+}
+
+export async function saveAvatarUrl(avatarUrl: string | null): Promise<void> {
+  if (!avatarUrl) {
+    await SecureStore.deleteItemAsync(AVATAR_URL_KEY);
+    return;
+  }
+  await SecureStore.setItemAsync(AVATAR_URL_KEY, avatarUrl);
+}
+
+export async function getAvatarUrl(): Promise<string | null> {
+  return await SecureStore.getItemAsync(AVATAR_URL_KEY);
+}
+
+export async function saveEmail(email: string | null): Promise<void> {
+  if (!email) {
+    await SecureStore.deleteItemAsync(EMAIL_KEY);
+    return;
+  }
+  await SecureStore.setItemAsync(EMAIL_KEY, email);
+}
+
+export async function getEmail(): Promise<string | null> {
+  return await SecureStore.getItemAsync(EMAIL_KEY);
 }

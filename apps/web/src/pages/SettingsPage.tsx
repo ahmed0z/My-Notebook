@@ -25,6 +25,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import { ApiClient } from '../api/client';
+import { Avatar, GEOMETRIC_AVATAR_PRESETS } from '../components/Avatar';
 
 export interface SettingsPageProps {
   onBack?: () => void;
@@ -41,8 +42,6 @@ const VIEW_OPTIONS = [
   { value: 'compact', label: 'Compact', description: 'modal layout', icon: Minimize2 },
   { value: 'fullscreen', label: 'Full Screen', description: 'expanded layout', icon: Maximize2 },
 ] as const;
-
-const PRESET_AVATARS = ['🦊', '🚀', '🎨', '🌟', '💡', '🐱', '☕', '🔥', '🎯', '💎', '⚡', '👤'];
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   onBack,
@@ -399,41 +398,41 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <div className="flex items-center gap-4">
                     {/* Live Avatar Preview */}
                     <div className="w-14 h-14 rounded-2xl bg-stone-100 dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
-                      {profileAvatarUrl ? (
-                        profileAvatarUrl.startsWith('http') || profileAvatarUrl.startsWith('/api') || profileAvatarUrl.startsWith('data:') ? (
-                          <img
-                            src={profileAvatarUrl}
-                            alt="Avatar preview"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <span className="text-2xl">{profileAvatarUrl}</span>
-                        )
-                      ) : (
-                        <span className="text-xl font-bold text-stone-600 dark:text-stone-300 uppercase">
-                          {profileUsername ? profileUsername.charAt(0) : 'U'}
-                        </span>
-                      )}
+                      <Avatar
+                        avatarUrl={profileAvatarUrl || null}
+                        username={profileUsername}
+                        size="lg"
+                        className="w-full h-full rounded-none border-0 shadow-none"
+                      />
                     </div>
 
-                    {/* Preset Emoji Avatars */}
+                    {/* Geometric Preset Avatars */}
                     <div className="flex-1">
                       <p className="text-[11px] text-stone-500 dark:text-stone-400 mb-1.5">
-                        Choose a preset icon or upload an image:
+                        Choose a geometric avatar or upload an image:
                       </p>
                       <div className="flex flex-wrap gap-1.5">
-                        {PRESET_AVATARS.map((emoji) => (
+                        {GEOMETRIC_AVATAR_PRESETS.map((preset) => (
                           <button
-                            key={emoji}
+                            key={preset.id}
                             type="button"
-                            onClick={() => setProfileAvatarUrl(emoji)}
-                            className={`w-8 h-8 rounded-xl text-sm flex items-center justify-center border transition ${
-                              profileAvatarUrl === emoji
+                            data-testid={`avatar-preset-${preset.id}`}
+                            data-avatar-value={preset.value}
+                            aria-label={preset.label}
+                            title={preset.label}
+                            onClick={() => setProfileAvatarUrl(preset.value)}
+                            className={`w-8 h-8 rounded-xl p-0.5 flex items-center justify-center border transition ${
+                              profileAvatarUrl === preset.value
                                 ? 'border-stone-900 dark:border-stone-100 bg-stone-200/70 dark:bg-stone-700 scale-105'
                                 : 'border-stone-200 dark:border-stone-700/60 hover:bg-stone-100 dark:hover:bg-stone-800'
                             }`}
                           >
-                            {emoji}
+                            <Avatar
+                              avatarUrl={preset.value}
+                              username={preset.label}
+                              size="md"
+                              className="w-full h-full rounded-lg"
+                            />
                           </button>
                         ))}
 
@@ -641,7 +640,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <span>NoteBook</span>
           <span>•</span>
           <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border border-stone-200 dark:border-stone-700 font-medium">
-            v0.1.1
+            v0.1.3 Beta
           </span>
         </div>
       </main>

@@ -26,6 +26,12 @@ export const BlockToolbar: React.FC<BlockToolbarProps> = ({ onAddBlock, isSaving
         <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('image')}>
           <Text style={[styles.btnText, { color: colors.text }]}>+ Image</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('toggle')}>
+          <Text style={[styles.btnText, { color: colors.text }]}>+ Toggle</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('columns')}>
+          <Text style={[styles.btnText, { color: colors.text }]}>+ 2-Col</Text>
+        </TouchableOpacity>
       </View>
 
       <Text style={[styles.statusText, { color: colors.textMuted }]}>{isSaving ? 'Saving...' : 'Saved'}</Text>
@@ -45,7 +51,10 @@ const styles = StyleSheet.create({
   },
   buttons: {
     flexDirection: 'row',
-    gap: 8,
+    flexWrap: 'wrap',
+    flex: 1,
+    gap: 6,
+    marginRight: 8,
   },
   btn: {
     backgroundColor: '#f5f5f4',

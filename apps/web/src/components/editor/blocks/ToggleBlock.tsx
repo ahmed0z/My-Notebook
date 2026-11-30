@@ -1,0 +1,284 @@
+import React, { useState, useEffect } from 'react';
+import { ToggleBlockContent, NestedBlock, NoteDto } from '@notebook/shared';
+import { ChevronRight } from 'lucide-react';
+import { NestedBlockList } from './NestedBlockList';
+import {
+  getActiveDrag,
+  clearActiveDrag,
+  containsNestedBlockId,
+  hasAncestorBlockId,
+} from '../utils/dragState';
+
+export interface ToggleBlockProps {
+  content: ToggleBlockContent;
+  onChange: (next: ToggleBlockContent) => void;
+  noteId: string;
+  blockId?: string;
+  depth?: number;
+  onOpenNote?: (noteId: string) => void;
+  notes?: NoteDto[];
+  onDropExternalBlock?: (sourceBlockId: string, insertIndex: number, targetToggleId?: string) => void;
+  onDropNestedExternalBlock?: (source: NestedBlock, insertIndex: number, targetToggleId?: string) => void;
+  onClearOuterDragIndicators?: () => void;
+}
+
+export const ToggleBlock: React.FC<ToggleBlockProps> = ({
+  content,
+  onChange,
+  noteId,
+  blockId,
+  depth = 0,
+  onOpenNote,
+  notes,
+  onDropExternalBlock,
+  onDropNestedExternalBlock,
+  onClearOuterDragIndicators,
+}) => {
+  const safeContent: ToggleBlockContent = {
+    title: content?.title ?? '',
+    isOpen: content?.isOpen ?? false,
+    children: Array.isArray(content?.children) ? content.children : [],
+  };
+
+  const [isDragOver, setIsDragOver] = useState(false);
+
+  useEffect(() => {
+    const resetDragOnly = () => setIsDragOver(false);
+    const resetDragState = () => {
+      setIsDragOver(false);
+      clearActiveDrag();
+    };
+    window.addEventListener('drop', resetDragOnly, { capture: true });
+    window.addEventListener('dragend', resetDragState);
+    return () => {
+      window.removeEventListener('drop', resetDragOnly, { capture: true });
+      window.removeEventListener('dragend', resetDragState);
+    };
+  }, []);
+
+  const hasSupportedDropData = (e: React.DragEvent): boolean => {
+    const activeDrag = getActiveDrag();
+    if (activeDrag?.kind === 'top-level' && activeDrag.blockType === 'columns') {
+      return false;
+    }
+
+    let sourceId: string | null = null;
+    let nestedSource: NestedBlock | null = null;
+
+    if (activeDrag?.kind === 'top-level') {
+      sourceId = activeDrag.blockId;
+    } else if (activeDrag?.kind === 'nested') {
+      sourceId = activeDrag.block.id;
+      nestedSource = activeDrag.block;
+    }
+
+    const externalBlockId = e.dataTransfer?.getData?.('application/x-notebook-block-id');
+    if (!sourceId && externalBlockId) {
+      sourceId = externalBlockId;
+    }
+
+    const nestedSourceRaw = e.dataTransfer?.getData?.('application/x-notebook-nested-source');
+    if (!nestedSource && nestedSourceRaw) {
+      try {
+        const parsed = JSON.parse(nestedSourceRaw) as NestedBlock;
+        if (parsed && parsed.id && parsed.type) {
+          nestedSource = parsed;
+          if (!sourceId) sourceId = parsed.id;
+        }
+      } catch {
+        // ignore invalid JSON
+      }
+    }
+
+    // Block self-drops, already-nested children, and ancestor-into-descendant drops
+    if (sourceId) {
+      if (blockId && sourceId === blockId) return false;
+      if (containsNestedBlockId(safeContent.children, sourceId)) return false;
+      if (
+        nestedSource?.type === 'toggle' &&
+        blockId &&
+        containsNestedBlockId(
+          Array.isArray((nestedSource.content as { children?: NestedBlock[] })?.children)
+            ? ((nestedSource.content as { children?: NestedBlock[] }).children ?? [])
+            : [],
+          blockId
+        )
+      ) {
+        return false;
+      }
+      if (hasAncestorBlockId(e.currentTarget as HTMLElement | null, sourceId)) {
+        return false;
+      }
+    }
+
+    if (activeDrag?.kind === 'top-level') {
+      return Boolean(onDropExternalBlock);
+    }
+    if (activeDrag?.kind === 'nested') {
+      return Boolean(onDropNestedExternalBlock);
+    }
+
+    const types = e.dataTransfer?.types;
+    if (types) {
+      const typeList = Array.from(types);
+      if (typeList.includes('application/x-notebook-block-id')) {
+        return Boolean(onDropExternalBlock);
+      }
+      if (typeList.includes('application/x-notebook-nested-source')) {
+        return Boolean(onDropNestedExternalBlock);
+      }
+    }
+    return Boolean((externalBlockId && onDropExternalBlock) || (nestedSourceRaw && onDropNestedExternalBlock));
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    if (!onDropExternalBlock && !onDropNestedExternalBlock) return;
+    if (!hasSupportedDropData(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onClearOuterDragIndicators?.();
+    if (!isDragOver) {
+      setIsDragOver(true);
+    }
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    setIsDragOver(false);
+    if ((!onDropExternalBlock && !onDropNestedExternalBlock) || !hasSupportedDropData(e)) {
+      return;
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const activeDrag = getActiveDrag();
+    const insertIndex = safeContent.children.length;
+    const externalBlockId =
+      e.dataTransfer?.getData?.('application/x-notebook-block-id') ||
+      (activeDrag?.kind === 'top-level' ? activeDrag.blockId : '');
+    if (externalBlockId && onDropExternalBlock) {
+      clearActiveDrag();
+      onDropExternalBlock(externalBlockId, insertIndex);
+      return;
+    }
+
+    let nestedSource: NestedBlock | null = null;
+    const nestedSourceRaw = e.dataTransfer?.getData?.('application/x-notebook-nested-source');
+    if (nestedSourceRaw) {
+      try {
+        const parsed = JSON.parse(nestedSourceRaw) as NestedBlock;
+        if (parsed && parsed.id && parsed.type) {
+          nestedSource = parsed;
+        }
+      } catch {
+        // ignore invalid JSON
+      }
+    }
+    if (!nestedSource && activeDrag?.kind === 'nested') {
+      nestedSource = activeDrag.block;
+    }
+
+    clearActiveDrag();
+    if (nestedSource && onDropNestedExternalBlock) {
+      onDropNestedExternalBlock(nestedSource, insertIndex);
+    }
+  };
+
+  const handleToggleOpen = () => {
+    onChange({
+      ...safeContent,
+      isOpen: !safeContent.isOpen,
+    });
+  };
+
+  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    onChange({
+      ...safeContent,
+      title: e.target.value,
+    });
+  };
+
+  const handleChildrenChange = (nextChildren: NestedBlock[]) => {
+    onChange({
+      ...safeContent,
+      children: nextChildren,
+    });
+  };
+
+  return (
+    <div
+      data-testid="toggle-block-wrapper"
+      onDragEnd={() => {
+        setIsDragOver(false);
+        clearActiveDrag();
+      }}
+      className={`w-full transition-colors ${
+        isDragOver
+          ? 'ring-2 ring-blue-500/70 bg-blue-50/40 dark:bg-blue-950/20 rounded-lg'
+          : ''
+      }`}
+    >
+      <div
+        data-testid="toggle-block-header"
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className="flex items-center gap-1.5 py-0.5"
+      >
+        <button
+          type="button"
+          onClick={handleToggleOpen}
+          aria-expanded={safeContent.isOpen}
+          aria-label={safeContent.isOpen ? 'Collapse toggle' : 'Expand toggle'}
+          className="p-1 rounded-md text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition shrink-0"
+        >
+          <ChevronRight
+            className={`w-4 h-4 transition-transform duration-150 ${
+              safeContent.isOpen ? 'rotate-90' : ''
+            }`}
+          />
+        </button>
+
+        <input
+          type="text"
+          value={safeContent.title}
+          onChange={handleTitleChange}
+          placeholder="Toggle"
+          className="flex-1 min-w-0 bg-transparent border-0 focus:outline-none focus:ring-0 text-base font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500"
+        />
+
+        {isDragOver && (
+          <span
+            data-testid="toggle-drop-indicator"
+            className="px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 shrink-0"
+          >
+            Drop inside
+          </span>
+        )}
+      </div>
+
+      {safeContent.isOpen && (
+        <div className="pl-5 ml-3 mt-1 border-l border-stone-200 dark:border-stone-800">
+          <NestedBlockList
+            blocks={safeContent.children}
+            onChange={handleChildrenChange}
+            noteId={noteId}
+            depth={depth + 1}
+            onOpenNote={onOpenNote}
+            notes={notes}
+            onDropExternalBlock={onDropExternalBlock}
+            onDropNestedExternalBlock={onDropNestedExternalBlock}
+            onClearOuterDragIndicators={onClearOuterDragIndicators}
+            emptyPlaceholder="Empty toggle. Add a block below."
+          />
+        </div>
+      )}
+    </div>
+  );
+};

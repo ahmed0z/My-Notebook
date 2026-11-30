@@ -94,6 +94,19 @@ describe('SettingsPage', () => {
     expect(localStorage.getItem('notebook_default_view')).toBe('compact');
   });
 
+  it('renders 12 geometric shape avatar preset buttons instead of emoji presets', () => {
+    render(<SettingsPage onBack={vi.fn()} />);
+
+    const expectedIds = ['orb', 'prism', 'wave', 'hex', 'arch', 'grid', 'ring', 'kite', 'aurora', 'cube', 'bloom', 'crest'];
+    for (const id of expectedIds) {
+      const btn = screen.getByTestId(`avatar-preset-${id}`);
+      expect(btn).toBeInTheDocument();
+      expect(btn).toHaveAttribute('data-avatar-value', `shape:${id}`);
+    }
+
+    expect(screen.queryByRole('button', { name: '🦊' })).not.toBeInTheDocument();
+  });
+
   it('renders current username and allows editing profile (username, avatar, email)', async () => {
     localStorage.setItem('notebook_username', 'alice_admin');
     localStorage.setItem('notebook_email', 'alice@example.com');
@@ -101,7 +114,7 @@ describe('SettingsPage', () => {
       token: 'new-token-123',
       username: 'alice_updated',
       email: 'alice_new@example.com',
-      avatarUrl: '🦊',
+      avatarUrl: 'shape:orb',
     });
 
     render(<SettingsPage onBack={vi.fn()} />);
@@ -109,9 +122,9 @@ describe('SettingsPage', () => {
     const usernameInput = screen.getByTestId('current-username') as HTMLInputElement;
     expect(usernameInput.value).toBe('alice_admin');
 
-    // Select emoji avatar
-    const foxBtn = screen.getByRole('button', { name: '🦊' });
-    fireEvent.click(foxBtn);
+    // Select geometric shape avatar
+    const orbBtn = screen.getByTestId('avatar-preset-orb');
+    fireEvent.click(orbBtn);
 
     // Change username and email
     fireEvent.change(usernameInput, { target: { value: 'alice_updated' } });
@@ -122,7 +135,7 @@ describe('SettingsPage', () => {
     await waitFor(() => {
       expect(updateProfileSpy).toHaveBeenCalledWith({
         username: 'alice_updated',
-        avatarUrl: '🦊',
+        avatarUrl: 'shape:orb',
         email: 'alice_new@example.com',
       });
       expect(screen.getByTestId('profile-message')).toHaveTextContent(/profile updated successfully/i);

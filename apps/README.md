@@ -1,7 +1,7 @@
 # NoteBook Application — Current Status & Overview 📓
 
-**Current Version:** `0.1.1`  
-**Git Tag:** [`v0.1.1`](https://github.com/ahmed0z/My-Notebook/releases/tag/v0.1.1)  
+**Current Version:** `V 0.1.3 Beta` (`0.1.3-beta`)  
+**Git Tag:** [`v0.1.3-beta`](https://github.com/ahmed0z/My-Notebook/releases/tag/v0.1.3-beta)  
 **Production URL:** [https://mynotebook.runasp.net/](https://mynotebook.runasp.net/)  
 **GitHub Repository:** [https://github.com/ahmed0z/My-Notebook](https://github.com/ahmed0z/My-Notebook)  
 **Last Updated:** November 2026
@@ -10,15 +10,15 @@
 
 ## 1. What is NoteBook?
 
-**NoteBook** is a modern, responsive personal knowledge base and block-based note-taking application inspired by **Notion** and **Obsidian**. It allows users to write notes using dynamic blocks, organize thoughts into colored spaces and tags, and interconnect ideas using bidirectional `[[WikiLinks]]`.
+**NoteBook** is a modern, responsive personal knowledge base and block-based note-taking application inspired by **Notion** and **Obsidian**. It allows users to write notes using dynamic blocks (including nested toggle lists and resizable 2-column rows), organize thoughts into colored spaces and Google Keep-style note colors, and interconnect ideas using bidirectional `[[WikiLinks]]`.
 
-The app is built as a multi-tenant web application on top of **.NET 8** (ASP.NET Core Web API), **PostgreSQL**, **React 18**, **TypeScript**, and **Material Design 3**.
+The app is built as a multi-tenant web and mobile application on top of **.NET 8** (ASP.NET Core Web API), **PostgreSQL**, **React 18**, **React Native (Expo)**, **TypeScript**, and **Material Design 3**.
 
 ---
 
 ## 2. Where We Are Now (Current Status)
 
-The project has reached **Milestone `0.1.1`** and is deployed live on MonsterASP.
+The project has reached **Milestone `V 0.1.3 Beta` (`0.1.3-beta`)** and is deployed live on MonsterASP.
 
 ### Key Milestones Completed:
 
@@ -59,9 +59,10 @@ The project has reached **Milestone `0.1.1`** and is deployed live on MonsterASP
 
 | Test Suite | Total Tests | Status |
 |---|---|---|
-| **Backend Integration & Unit Tests (xUnit)** | **84 tests** | ✅ **100% Passing** (`0 failed`) |
-| **Frontend Web Component Tests (Vitest)** | **122 tests** (17 suites) | ✅ **100% Passing** (`0 failed`) |
-| **Shared Contracts Build** | TypeScript compilation | ✅ **Clean** |
+| **Backend Integration & Unit Tests (xUnit)** | **113 tests** | ✅ **100% Passing** (`0 failed`) |
+| **Frontend Web Component Tests (Vitest)** | **270 tests** (30 suites) | ✅ **100% Passing** (`0 failed`) |
+| **Mobile Component Tests (Vitest)** | **99 tests** (15 suites) | ✅ **100% Passing** (`0 failed`) |
+| **Shared Contracts & Validators (`@notebook/shared`)** | **28 tests** + TypeScript build | ✅ **100% Passing** (`0 failed`) |
 
 ---
 

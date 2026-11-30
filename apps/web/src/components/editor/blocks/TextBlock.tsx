@@ -1,5 +1,5 @@
-import React, { useState, useRef, useMemo } from 'react';
-import { TextBlockContent, NoteDto } from '@notebook/shared';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
+import { TextBlockContent, NoteDto, BlockType } from '@notebook/shared';
 import { ArrowUpRight } from 'lucide-react';
 import { NoteAutocomplete } from '../NoteAutocomplete';
 import { SlashCommandMenu, SlashCommandOption } from '../SlashCommandMenu';
@@ -9,6 +9,7 @@ interface TextBlockProps {
   onChange: (updated: TextBlockContent) => void;
   onOpenNote?: (noteIdOrTitle: string) => void;
   onSlashCommand?: (option: SlashCommandOption) => void;
+  excludeTypes?: BlockType[];
   notes?: NoteDto[];
   autoFocus?: boolean;
 }
@@ -18,6 +19,7 @@ export const TextBlock: React.FC<TextBlockProps> = ({
   onChange,
   onOpenNote,
   onSlashCommand,
+  excludeTypes,
   notes,
   autoFocus
 }) => {
@@ -30,8 +32,18 @@ export const TextBlock: React.FC<TextBlockProps> = ({
   const [slashQuery, setSlashQuery] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  useEffect(() => {
+    if (autoFocus && textareaRef.current) {
+      textareaRef.current.focus();
+      const len = textareaRef.current.value.length;
+      textareaRef.current.selectionStart = len;
+      textareaRef.current.selectionEnd = len;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const levelClasses = {
-    paragraph: 'text-base font-normal text-stone-900 dark:text-stone-200',
+    paragraph: 'text-base font-normal text-stone-800 dark:text-stone-200',
     h1: 'text-2xl font-bold text-stone-900 dark:text-white',
     h2: 'text-xl font-semibold text-stone-900 dark:text-white',
     h3: 'text-lg font-medium text-stone-900 dark:text-stone-100'
@@ -157,7 +169,7 @@ export const TextBlock: React.FC<TextBlockProps> = ({
         onClick={handleCursorEvent}
         onKeyUp={handleCursorEvent}
         rows={Math.max(1, currentText.split('\n').length)}
-        className={`w-full bg-transparent resize-none border-none focus:outline-none placeholder:text-black/45 dark:placeholder:text-stone-500 select-text ${levelClasses[currentLevel]}`}
+        className={`w-full bg-transparent resize-none border-none focus:outline-none placeholder-stone-400 dark:placeholder-stone-500 select-text ${levelClasses[currentLevel]}`}
       />
 
       {/* Slash Command Menu */}
@@ -167,6 +179,7 @@ export const TextBlock: React.FC<TextBlockProps> = ({
             filterText={slashQuery}
             onSelect={handleSelectSlashCommand}
             onClose={() => setShowSlashMenu(false)}
+            excludeTypes={excludeTypes}
           />
         </div>
       )}

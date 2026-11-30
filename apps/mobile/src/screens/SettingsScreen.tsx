@@ -3,12 +3,14 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 
 import { useTheme } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 import { MobileApiClient } from '../api/mobileClient';
-import { getUsername } from '../storage/authStorage';
+import { getUsername, saveUsername, getAvatarUrl, saveAvatarUrl, getEmail, saveEmail, saveToken } from '../storage/authStorage';
+import { MobileAvatar, GEOMETRIC_AVATAR_PRESETS } from '../components/MobileAvatar';
 
 export interface SettingsScreenProps {
   onBack: () => void;
   onToggleSideMenu?: () => void;
   currentUsername?: string;
+  onProfileUpdated?: (profile: { username: string; email?: string | null; avatarUrl?: string | null }) => void;
 }
 
 const THEME_OPTIONS: { value: 'light' | 'dark' | 'system'; label: string; icon: string }[] = [
@@ -26,18 +28,41 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onBack,
   onToggleSideMenu,
   currentUsername,
+  onProfileUpdated,
 }) => {
   const { colors, isDark, theme = 'system', setTheme } = useTheme();
   const { defaultView = 'compact', setDefaultView } = useSettings();
 
   const [loggedInUsername, setLoggedInUsername] = useState<string | null>(currentUsername ?? null);
+  const [profileUsername, setProfileUsername] = useState(currentUsername ?? '');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileMessage, setProfileMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
-    if (!currentUsername) {
-      getUsername().then(u => {
-        if (u) setLoggedInUsername(u);
-      }).catch(() => {});
-    }
+    Promise.all([getUsername(), getAvatarUrl(), getEmail()])
+      .then(([u, a, e]) => {
+        if (u && !currentUsername) {
+          setLoggedInUsername(u);
+          setProfileUsername((prev) => prev || u);
+        }
+        if (a) setAvatarUrl(a);
+        if (e) setProfileEmail(e);
+      })
+      .catch(() => {});
+
+    MobileApiClient.getProfile()
+      .then((profile) => {
+        setLoggedInUsername(profile.username);
+        setProfileUsername(profile.username);
+        setProfileEmail(profile.email ?? '');
+        setAvatarUrl(profile.avatarUrl ?? null);
+        saveUsername(profile.username).catch(() => {});
+        saveEmail(profile.email ?? null).catch(() => {});
+        saveAvatarUrl(profile.avatarUrl ?? null).catch(() => {});
+      })
+      .catch(() => {});
   }, [currentUsername]);
 
   // Change Password state
@@ -52,6 +77,45 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [newUserPassword, setNewUserPassword] = useState('');
   const [userLoading, setUserLoading] = useState(false);
   const [userMessage, setUserMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleSaveProfile = async () => {
+    setProfileMessage(null);
+    const trimmedUsername = profileUsername.trim();
+    if (!trimmedUsername) {
+      setProfileMessage({ type: 'error', text: 'Username is required.' });
+      return;
+    }
+
+    try {
+      setProfileLoading(true);
+      const trimmedEmail = profileEmail.trim() || null;
+      const res = await MobileApiClient.updateProfile({
+        username: trimmedUsername,
+        email: trimmedEmail,
+        avatarUrl: avatarUrl || null,
+      });
+      setLoggedInUsername(res.username);
+      setProfileUsername(res.username);
+      setProfileEmail(res.email ?? '');
+      setAvatarUrl(res.avatarUrl ?? null);
+      if (res.token) {
+        await saveToken(res.token);
+      }
+      await saveUsername(res.username);
+      await saveEmail(res.email ?? null);
+      await saveAvatarUrl(res.avatarUrl ?? null);
+      onProfileUpdated?.({
+        username: res.username,
+        email: res.email ?? null,
+        avatarUrl: res.avatarUrl ?? null,
+      });
+      setProfileMessage({ type: 'success', text: 'Profile updated successfully.' });
+    } catch (err: any) {
+      setProfileMessage({ type: 'error', text: err.message || 'Failed to update profile.' });
+    } finally {
+      setProfileLoading(false);
+    }
+  };
 
   const handleChangePassword = async () => {
     setPasswordMessage(null);
@@ -309,6 +373,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               },
             ]}
           >
+            <MobileAvatar
+              avatarUrl={avatarUrl}
+              username={loggedInUsername || currentUsername}
+              size={32}
+            />
             <Text style={[styles.currentUserLabel, { color: colors.textMuted }]}>
               Current user:
             </Text>
@@ -318,6 +387,91 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             >
               {loggedInUsername || currentUsername || 'Anonymous'}
             </Text>
+          </View>
+
+          {/* Profile & Avatar Picker */}
+          <View style={[styles.subSection, { borderTopColor: colors.border }]}>
+            <Text style={[styles.subSectionTitle, { color: colors.text }]}>
+              🪪 Profile & Avatar
+            </Text>
+
+            {profileMessage && (
+              <Text
+                testID="profile-message"
+                style={[
+                  styles.msgText,
+                  profileMessage.type === 'success' ? styles.successMsg : styles.errorMsg,
+                ]}
+              >
+                {profileMessage.text}
+              </Text>
+            )}
+
+            <View style={styles.avatarPreviewRow}>
+              <MobileAvatar
+                avatarUrl={avatarUrl}
+                username={profileUsername || loggedInUsername || currentUsername}
+                size={48}
+              />
+              <Text style={[styles.avatarHintText, { color: colors.textMuted }]}>
+                Choose a geometric avatar preset
+              </Text>
+            </View>
+
+            <View style={styles.avatarGrid}>
+              {GEOMETRIC_AVATAR_PRESETS.map((preset) => {
+                const isSelected = avatarUrl === preset.value;
+                return (
+                  <TouchableOpacity
+                    key={preset.id}
+                    testID={`avatar-preset-${preset.id}`}
+                    accessibilityLabel={`${preset.label} avatar`}
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => setAvatarUrl(preset.value)}
+                    style={[
+                      styles.avatarPresetBtn,
+                      {
+                        borderColor: isSelected ? '#F59E0B' : colors.border,
+                        backgroundColor: isSelected ? (isDark ? '#292524' : '#FEF3C7') : 'transparent',
+                      },
+                    ]}
+                  >
+                    <MobileAvatar avatarUrl={preset.value} size={34} />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TextInput
+              testID="profile-username-input"
+              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: isDark ? '#1c1917' : '#ffffff' }]}
+              placeholder="Username"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="none"
+              value={profileUsername}
+              onChangeText={setProfileUsername}
+            />
+            <TextInput
+              testID="profile-email-input"
+              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: isDark ? '#1c1917' : '#ffffff' }]}
+              placeholder="Email (optional)"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              value={profileEmail}
+              onChangeText={setProfileEmail}
+            />
+
+            <TouchableOpacity
+              testID="save-profile-submit"
+              disabled={profileLoading}
+              onPress={handleSaveProfile}
+              style={[styles.submitBtn, { backgroundColor: isDark ? '#f5f5f4' : '#1c1917' }]}
+            >
+              <Text style={[styles.submitBtnText, { color: isDark ? '#1c1917' : '#ffffff' }]}>
+                {profileLoading ? 'Saving...' : 'Save Profile'}
+              </Text>
+            </TouchableOpacity>
           </View>
 
           {/* Change Password Form */}
@@ -606,5 +760,26 @@ const styles = StyleSheet.create({
   errorMsg: {
     backgroundColor: '#fff1f2',
     color: '#9f1239',
+  },
+  avatarPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 10,
+  },
+  avatarHintText: {
+    fontSize: 12,
+    flex: 1,
+  },
+  avatarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  avatarPresetBtn: {
+    padding: 4,
+    borderRadius: 999,
+    borderWidth: 2,
   },
 });

@@ -1,7 +1,51 @@
 import { BlockType } from '../types/block.js';
 
-export function validateBlockContent(type: BlockType, content: unknown): { valid: boolean; error?: string } {
-  if (!content || typeof content !== 'object') {
+export const MAX_BLOCK_DEPTH = 10;
+export const MIN_COLUMNS_LEFT_RATIO = 0.2;
+export const MAX_COLUMNS_LEFT_RATIO = 0.8;
+
+function validateNestedBlockList(
+  items: unknown,
+  fieldName: string,
+  depth: number
+): { valid: boolean; error?: string } {
+  if (!Array.isArray(items)) {
+    return { valid: false, error: `${fieldName} must be an array` };
+  }
+
+  for (const child of items) {
+    if (!child || typeof child !== 'object' || Array.isArray(child)) {
+      return { valid: false, error: `Each item in ${fieldName} must be a non-null object` };
+    }
+    const childObj = child as Record<string, unknown>;
+    if (typeof childObj.id !== 'string') {
+      return { valid: false, error: `Each item in ${fieldName} requires id as string` };
+    }
+    if (typeof childObj.type !== 'string') {
+      return { valid: false, error: `Each item in ${fieldName} requires type as string` };
+    }
+    if (childObj.type === 'columns') {
+      return { valid: false, error: 'Columns blocks cannot be nested inside another block' };
+    }
+    const childRes = validateBlockContent(childObj.type as BlockType, childObj.content, depth + 1);
+    if (!childRes.valid) {
+      return childRes;
+    }
+  }
+
+  return { valid: true };
+}
+
+export function validateBlockContent(
+  type: BlockType,
+  content: unknown,
+  depth = 0
+): { valid: boolean; error?: string } {
+  if (depth > MAX_BLOCK_DEPTH) {
+    return { valid: false, error: `Maximum block nesting depth (${MAX_BLOCK_DEPTH}) exceeded` };
+  }
+
+  if (!content || typeof content !== 'object' || Array.isArray(content)) {
     return { valid: false, error: 'Content must be a non-null object' };
   }
 
@@ -101,6 +145,38 @@ export function validateBlockContent(type: BlockType, content: unknown): { valid
       return { valid: false, error: 'Image height must be a positive number if provided' };
     }
     return { valid: true };
+  }
+
+  if (type === 'toggle') {
+    if (typeof c.title !== 'string') {
+      return { valid: false, error: 'Toggle block requires title property as string' };
+    }
+    if (typeof c.isOpen !== 'boolean') {
+      return { valid: false, error: 'Toggle block requires isOpen property as boolean' };
+    }
+    return validateNestedBlockList(c.children, 'Toggle children', depth);
+  }
+
+  if (type === 'columns') {
+    if (depth > 0) {
+      return { valid: false, error: 'Columns blocks cannot be nested inside another block' };
+    }
+    if (
+      typeof c.leftRatio !== 'number' ||
+      !Number.isFinite(c.leftRatio) ||
+      c.leftRatio < MIN_COLUMNS_LEFT_RATIO ||
+      c.leftRatio > MAX_COLUMNS_LEFT_RATIO
+    ) {
+      return {
+        valid: false,
+        error: `Columns block leftRatio must be a number between ${MIN_COLUMNS_LEFT_RATIO} and ${MAX_COLUMNS_LEFT_RATIO}`,
+      };
+    }
+    const leftRes = validateNestedBlockList(c.left, 'Columns left', depth);
+    if (!leftRes.valid) {
+      return leftRes;
+    }
+    return validateNestedBlockList(c.right, 'Columns right', depth);
   }
 
   return { valid: false, error: `Unknown block type: ${type}` };

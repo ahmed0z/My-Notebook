@@ -51,6 +51,7 @@ vi.mock('../src/api/client', () => ({
 describe('BlockEditorModal', () => {
   beforeEach(() => {
     localStorage.clear();
+    Element.prototype.scrollIntoView = vi.fn();
   });
 
   it('renders floating card with canvas blur backdrop in compact mode and dismisses on backdrop click', () => {
@@ -274,7 +275,8 @@ describe('BlockEditorModal', () => {
     fireEvent.dragOver(blockWrappers[1], { dataTransfer: { dropEffect: 'move' } });
     const indicatorBelow = screen.getByTestId('drag-indicator-line');
     expect(indicatorBelow).toBeInTheDocument();
-    expect(blockWrappers[1].nextElementSibling).toBe(indicatorBelow);
+    expect(blockWrappers[1].contains(indicatorBelow)).toBe(true);
+    expect(indicatorBelow).toHaveClass('-bottom-1.5');
 
     // Cancel / dragEnd -> indicator line should disappear
     fireEvent.dragEnd(handleButtons[0]);
@@ -285,7 +287,8 @@ describe('BlockEditorModal', () => {
     fireEvent.dragOver(blockWrappers[0], { dataTransfer: { dropEffect: 'move' } });
     const indicatorAbove = screen.getByTestId('drag-indicator-line');
     expect(indicatorAbove).toBeInTheDocument();
-    expect(blockWrappers[0].previousElementSibling).toBe(indicatorAbove);
+    expect(blockWrappers[0].contains(indicatorAbove)).toBe(true);
+    expect(indicatorAbove).toHaveClass('-top-1.5');
 
     fireEvent.dragEnd(handleButtons[1]);
     expect(screen.queryByTestId('drag-indicator-line')).not.toBeInTheDocument();
@@ -577,7 +580,7 @@ describe('BlockEditorModal', () => {
   });
 
   it('toggles between compact mode in middle and notion-style full width mode', async () => {
-    localStorage.removeItem('notebook_note_full_width');
+    localStorage.removeItem('notebook_note_full_width_n1');
     const note: NoteDto = {
       id: 'n1',
       title: 'Width Toggle Note',
@@ -630,6 +633,60 @@ describe('BlockEditorModal', () => {
     fireEvent.click(fullWidthSwitch);
     expect(screen.getByTestId('note-content-column')).toHaveClass('max-w-4xl');
     expect(screen.getByTestId('note-content-column')).toHaveClass('mx-auto');
+  });
+
+  it('persists isFullWidth per-note in localStorage so toggling it on Note A does not affect Note B', async () => {
+    localStorage.removeItem('notebook_note_full_width_note-a');
+    localStorage.removeItem('notebook_note_full_width_note-b');
+
+    const noteA: NoteDto = {
+      id: 'note-a',
+      title: 'Note A',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [],
+    };
+    const noteB: NoteDto = {
+      id: 'note-b',
+      title: 'Note B',
+      color: '#ffffff',
+      position: 1,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [],
+    };
+
+    const { rerender } = render(
+      <BlockEditorModal note={noteA} onClose={() => {}} onNoteUpdated={() => {}} />
+    );
+
+    expect(screen.getByTestId('note-content-column')).toHaveClass('max-w-4xl');
+
+    fireEvent.click(screen.getByTitle('Note options'));
+    fireEvent.click(screen.getByRole('switch', { name: /toggle full width/i }));
+
+    expect(screen.getByTestId('note-content-column')).toHaveClass('max-w-full');
+    expect(localStorage.getItem('notebook_note_full_width_note-a')).toBe('true');
+    expect(localStorage.getItem('notebook_note_full_width_note-b')).toBeNull();
+
+    // Switch to Note B -> should NOT be full width
+    rerender(
+      <BlockEditorModal note={noteB} onClose={() => {}} onNoteUpdated={() => {}} />
+    );
+    expect(screen.getByTestId('note-content-column')).toHaveClass('max-w-4xl');
+    expect(screen.getByTestId('note-content-column')).not.toHaveClass('max-w-full');
+
+    // Switch back to Note A -> should restore full width
+    rerender(
+      <BlockEditorModal note={noteA} onClose={() => {}} onNoteUpdated={() => {}} />
+    );
+    expect(screen.getByTestId('note-content-column')).toHaveClass('max-w-full');
   });
 
   it('closes modal on Escape in compact mode, and exits fullscreen on Escape in fullscreen mode', () => {
@@ -808,10 +865,10 @@ describe('BlockEditorModal', () => {
     const th1 = table.querySelector('th[data-col-index="1"]');
     const td0 = table.querySelector('td[data-row-index="0"][data-col-index="0"]');
     const td1 = table.querySelector('td[data-row-index="0"][data-col-index="1"]');
-    expect(th0).toHaveClass('bg-black/[0.045]');
-    expect(th1).not.toHaveClass('bg-black/[0.045]');
-    expect(td0).toHaveClass('bg-black/[0.045]');
-    expect(td1).not.toHaveClass('bg-black/[0.045]');
+    expect(th0).toHaveClass('bg-stone-100/70');
+    expect(th1).not.toHaveClass('bg-stone-100/70');
+    expect(td0).toHaveClass('bg-stone-100/70');
+    expect(td1).not.toHaveClass('bg-stone-100/70');
 
     // Edit cell (0, 1) and verify metadata persists in state and rendered DOM
     const editableCell = td1?.querySelector('[contenteditable="true"]') as HTMLElement;
@@ -831,8 +888,8 @@ describe('BlockEditorModal', () => {
 
     // Rendered DOM still keeps 240px width and header column styling after re-render
     expect(table.querySelectorAll('colgroup col')[0]).toHaveStyle({ width: '240px' });
-    expect(table.querySelector('th[data-col-index="1"]')).not.toHaveClass('bg-black/[0.045]');
-    expect(table.querySelector('td[data-row-index="0"][data-col-index="0"]')).toHaveClass('bg-black/[0.045]');
+    expect(table.querySelector('th[data-col-index="1"]')).not.toHaveClass('bg-stone-100/70');
+    expect(table.querySelector('td[data-row-index="0"][data-col-index="0"]')).toHaveClass('bg-stone-100/70');
   });
 
   it('preserves 1-row tables with rows: [] and creates blank headers when converting text to table', async () => {
@@ -876,9 +933,9 @@ describe('BlockEditorModal', () => {
 
     // Convert text block to table via block options menu
     const handleButtons = screen.getAllByRole('button', { name: /drag to move or click for options/i });
-    const textBlockWrapper = handleButtons[1].closest('[data-testid="block-wrapper"]') as HTMLElement;
     fireEvent.click(handleButtons[1]);
-    const convertToTableBtn = within(textBlockWrapper).getByRole('button', { name: /^table$/i });
+    const menu = screen.getByTestId('block-options-menu');
+    const convertToTableBtn = within(menu).getByRole('button', { name: /^table$/i });
     fireEvent.click(convertToTableBtn);
 
     await waitFor(() => {
@@ -977,5 +1034,1098 @@ describe('BlockEditorModal', () => {
 
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders toggle and columns blocks and handles slash commands /toggle and /columns', async () => {
+    const noteWithToggleAndCols: NoteDto = {
+      id: 'note-tc',
+      title: 'Toggle and Columns Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-toggle',
+          noteId: 'note-tc',
+          type: 'toggle',
+          content: {
+            title: 'Existing Toggle',
+            isOpen: true,
+            children: [{ id: 'tc1', type: 'text', content: { text: 'Toggle child', level: 'paragraph' } }],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-cols',
+          noteId: 'note-tc',
+          type: 'columns',
+          content: {
+            leftRatio: 0.5,
+            left: [{ id: 'cl1', type: 'text', content: { text: 'Col Left', level: 'paragraph' } }],
+            right: [{ id: 'cr1', type: 'text', content: { text: 'Col Right', level: 'paragraph' } }],
+          },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-txt',
+          noteId: 'note-tc',
+          type: 'text',
+          content: { text: '', level: 'paragraph' },
+          position: 2,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(noteWithToggleAndCols);
+
+    render(<BlockEditorModal note={noteWithToggleAndCols} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    expect(await screen.findByDisplayValue('Existing Toggle')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Toggle child')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Col Left')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Col Right')).toBeInTheDocument();
+    expect(screen.getByRole('separator')).toBeInTheDocument();
+
+    // Test /columns slash command on the empty text block
+    const textareas = screen.getAllByPlaceholderText('Type something or type "/" for commands...');
+    const emptyTextarea = textareas[textareas.length - 1];
+    fireEvent.change(emptyTextarea, { target: { value: '/columns' } });
+    const columnsOption = await screen.findByText('2 Columns');
+    fireEvent.click(columnsOption);
+
+    await waitFor(() => {
+      expect(ApiClient.addBlock).toHaveBeenCalledWith(
+        'note-tc',
+        'columns',
+        JSON.stringify({ leftRatio: 0.5, left: [], right: [] }),
+        expect.any(Number)
+      );
+    });
+  });
+
+  it('splits two non-columns blocks into a columns block when dragged onto the right-side drop zone, and clears pending timers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const splitNote: NoteDto = {
+        id: 'note-split',
+        title: 'Split Note',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [
+          {
+            id: 'b-target',
+            noteId: 'note-split',
+            type: 'text',
+            content: { text: 'Target Block', level: 'paragraph' },
+            position: 0,
+            createdAt: '',
+            updatedAt: '',
+          },
+          {
+            id: 'b-dragged',
+            noteId: 'note-split',
+            type: 'text',
+            content: { text: 'Dragged Block', level: 'paragraph' },
+            position: 1,
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      };
+
+      (ApiClient.getNote as any).mockResolvedValueOnce(splitNote);
+      (ApiClient.patchBlock as any).mockClear();
+      (ApiClient.deleteBlock as any).mockClear();
+
+      render(<BlockEditorModal note={splitNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+      const draggedTextarea = await screen.findByDisplayValue('Dragged Block');
+      // Trigger a pending debounce timer on b-dragged
+      fireEvent.change(draggedTextarea, { target: { value: 'Dragged Block Updated' } });
+
+      const handles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+      const dataTransfer = {
+        effectAllowed: 'move',
+        dropEffect: 'move',
+        setData: vi.fn(),
+        getData: vi.fn((key: string) => (key === 'application/x-notebook-block-id' ? 'b-dragged' : '')),
+      };
+
+      // Start dragging b-dragged (index 1)
+      fireEvent.dragStart(handles[1], { dataTransfer });
+
+      // Dragging onto its own right drop zone should NOT split
+      const rightDropZones = screen.getAllByTestId('block-right-drop-zone');
+      fireEvent.dragOver(rightDropZones[1], { dataTransfer });
+      fireEvent.drop(rightDropZones[1], { dataTransfer });
+      expect(ApiClient.patchBlock).not.toHaveBeenCalled();
+
+      // Drop onto b-target's right drop zone (index 0)
+      fireEvent.dragOver(rightDropZones[0], { dataTransfer });
+      fireEvent.drop(rightDropZones[0], { dataTransfer });
+
+      await waitFor(() => {
+        expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-dragged');
+        expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-target');
+        expect(ApiClient.addBlock).toHaveBeenCalledWith(
+          'note-split',
+          'columns',
+          JSON.stringify({
+            leftRatio: 0.5,
+            left: [{ id: 'b-target', type: 'text', content: { text: 'Target Block', level: 'paragraph' } }],
+            right: [{ id: 'b-dragged', type: 'text', content: { text: 'Dragged Block Updated', level: 'paragraph' } }],
+          }),
+          0
+        );
+      });
+
+      // Advance timers past 800ms debounce and verify b-dragged's old text patch was cancelled
+      (ApiClient.patchBlock as any).mockClear();
+      vi.advanceTimersByTime(1000);
+      expect(ApiClient.patchBlock).not.toHaveBeenCalledWith('b-dragged', expect.anything());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not split when dropping a block onto the right-side drop zone of an existing columns block', async () => {
+    const noSplitNote: NoteDto = {
+      id: 'note-nosplit',
+      title: 'No Split Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-cols',
+          noteId: 'note-nosplit',
+          type: 'columns',
+          content: {
+            leftRatio: 0.5,
+            left: [{ id: 'l1', type: 'text', content: { text: 'L1', level: 'paragraph' } }],
+            right: [{ id: 'r1', type: 'text', content: { text: 'R1', level: 'paragraph' } }],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-other',
+          noteId: 'note-nosplit',
+          type: 'text',
+          content: { text: 'Other Block', level: 'paragraph' },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(noSplitNote);
+    (ApiClient.patchBlock as any).mockClear();
+    (ApiClient.deleteBlock as any).mockClear();
+
+    render(<BlockEditorModal note={noSplitNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    await screen.findByDisplayValue('Other Block');
+    // Columns block should NOT render a right-side split drop zone
+    const rightDropZones = screen.queryAllByTestId('block-right-drop-zone');
+    // Only the non-columns block (b-other) should have a right-side drop zone
+    expect(rightDropZones).toHaveLength(1);
+  });
+
+  it('moves a top-level block into a ToggleBlock when dropped onto its nested list', async () => {
+    const toggleNote: NoteDto = {
+      id: 'note-toggle-drop',
+      title: 'Toggle Drop Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-toggle',
+          noteId: 'note-toggle-drop',
+          type: 'toggle',
+          content: {
+            title: 'My Toggle',
+            isOpen: true,
+            children: [
+              { id: 'child-1', type: 'text', content: { text: 'Existing child', level: 'paragraph' } },
+            ],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-top',
+          noteId: 'note-toggle-drop',
+          type: 'text',
+          content: { text: 'Top level block', level: 'paragraph' },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(toggleNote);
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.patchBlock as any).mockClear();
+
+    render(<BlockEditorModal note={toggleNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    await screen.findByDisplayValue('Top level block');
+    const existingChildInput = screen.getByDisplayValue('Existing child');
+    const nestedRow = existingChildInput.closest('.group\\/nested')!;
+
+    const dataTransfer = {
+      effectAllowed: 'move',
+      dropEffect: '',
+      setData: vi.fn(),
+      getData: vi.fn((key: string) =>
+        key === 'application/x-notebook-block-id' ? 'b-top' : ''
+      ),
+    };
+
+    fireEvent.dragOver(nestedRow, { dataTransfer });
+    fireEvent.drop(nestedRow, { dataTransfer });
+
+    await waitFor(() => {
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-top');
+    });
+
+    // Top-level block is now rendered inside the toggle and no longer at top level
+    expect(screen.getAllByDisplayValue('Top level block')).toHaveLength(1);
+  });
+
+  it('moves a top-level block into a ColumnsBlock pane when dropped onto it', async () => {
+    const colsNote: NoteDto = {
+      id: 'note-cols-drop',
+      title: 'Columns Drop Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-cols',
+          noteId: 'note-cols-drop',
+          type: 'columns',
+          content: {
+            leftRatio: 0.5,
+            left: [
+              { id: 'l1', type: 'text', content: { text: 'Left item', level: 'paragraph' } },
+              { id: 'l2', type: 'text', content: { text: 'Left item 2', level: 'paragraph' } },
+            ],
+            right: [{ id: 'r1', type: 'text', content: { text: 'Right item', level: 'paragraph' } }],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-move',
+          noteId: 'note-cols-drop',
+          type: 'text',
+          content: { text: 'Move into right col', level: 'paragraph' },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(colsNote);
+    (ApiClient.deleteBlock as any).mockClear();
+
+    render(<BlockEditorModal note={colsNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    await screen.findByDisplayValue('Move into right col');
+    const rightItem = screen.getByDisplayValue('Right item');
+    const rightNestedRow = rightItem.closest('.group\\/nested')!;
+
+    const dataTransfer = {
+      effectAllowed: 'move',
+      dropEffect: '',
+      setData: vi.fn(),
+      getData: vi.fn((key: string) =>
+        key === 'application/x-notebook-block-id' ? 'b-move' : ''
+      ),
+    };
+
+    fireEvent.dragOver(rightNestedRow, { dataTransfer });
+    fireEvent.drop(rightNestedRow, { dataTransfer });
+
+    await waitFor(() => {
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-move');
+    });
+
+    const rightPane = screen.getByTestId('columns-right-pane');
+    expect(within(rightPane).getByDisplayValue('Move into right col')).toBeInTheDocument();
+  });
+
+  it('moves a nested block from a ToggleBlock into a ColumnsBlock pane and vice versa', async () => {
+    const nestedMoveNote: NoteDto = {
+      id: 'note-nested-move',
+      title: 'Nested Move Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-toggle',
+          noteId: 'note-nested-move',
+          type: 'toggle',
+          content: {
+            title: 'My Toggle',
+            isOpen: true,
+            children: [
+              { id: 't1', type: 'text', content: { text: 'Toggle child', level: 'paragraph' } },
+            ],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-cols',
+          noteId: 'note-nested-move',
+          type: 'columns',
+          content: {
+            leftRatio: 0.5,
+            left: [
+              { id: 'l1', type: 'text', content: { text: 'Left item', level: 'paragraph' } },
+              { id: 'l2', type: 'text', content: { text: 'Left item 2', level: 'paragraph' } },
+            ],
+            right: [{ id: 'r1', type: 'text', content: { text: 'Right item', level: 'paragraph' } }],
+          },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(nestedMoveNote);
+    (ApiClient.patchBlock as any).mockClear();
+
+    render(<BlockEditorModal note={nestedMoveNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    await screen.findByDisplayValue('Toggle child');
+
+    // 1. Move 't1' from ToggleBlock into ColumnsBlock right pane
+    const rightItem = screen.getByDisplayValue('Right item');
+    const rightNestedRow = rightItem.closest('.group\\/nested')!;
+
+    const toggleToColsTransfer = {
+      effectAllowed: 'move',
+      dropEffect: '',
+      setData: vi.fn(),
+      getData: vi.fn((key: string) =>
+        key === 'application/x-notebook-nested-source'
+          ? JSON.stringify({
+              id: 't1',
+              type: 'text',
+              content: { text: 'Toggle child', level: 'paragraph' },
+            })
+          : ''
+      ),
+    };
+
+    fireEvent.dragOver(rightNestedRow, { dataTransfer: toggleToColsTransfer });
+    fireEvent.drop(rightNestedRow, { dataTransfer: toggleToColsTransfer });
+
+    await waitFor(() => {
+      expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-toggle', expect.any(Object));
+      expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-cols', expect.any(Object));
+    });
+
+    const rightPane = screen.getByTestId('columns-right-pane');
+    expect(within(rightPane).getByDisplayValue('Toggle child')).toBeInTheDocument();
+    expect(screen.getAllByDisplayValue('Toggle child')).toHaveLength(1);
+
+    // 2. Move 'l1' from ColumnsBlock left pane into ToggleBlock
+    (ApiClient.patchBlock as any).mockClear();
+    const toggleTitleInput = screen.getByDisplayValue('My Toggle');
+    const toggleBlockWrapper = toggleTitleInput.closest('[data-testid="block-wrapper"]')!;
+    const toggleNestedList = toggleBlockWrapper.querySelector('.space-y-2.w-full')!;
+
+    const colsToToggleTransfer = {
+      effectAllowed: 'move',
+      dropEffect: '',
+      setData: vi.fn(),
+      getData: vi.fn((key: string) =>
+        key === 'application/x-notebook-nested-source'
+          ? JSON.stringify({
+              id: 'l1',
+              type: 'text',
+              content: { text: 'Left item', level: 'paragraph' },
+            })
+          : ''
+      ),
+    };
+
+    fireEvent.dragOver(toggleNestedList, { dataTransfer: colsToToggleTransfer });
+    fireEvent.drop(toggleNestedList, { dataTransfer: colsToToggleTransfer });
+
+    await waitFor(() => {
+      expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-toggle', expect.any(Object));
+      expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-cols', expect.any(Object));
+    });
+
+    const leftPane = screen.getByTestId('columns-left-pane');
+    expect(within(leftPane).queryByDisplayValue('Left item')).not.toBeInTheDocument();
+    expect(within(toggleBlockWrapper as HTMLElement).getByDisplayValue('Left item')).toBeInTheDocument();
+  });
+
+  it('auto-opens a collapsed ToggleBlock on drop and inserts into nested ToggleBlock rather than outer container', async () => {
+    const noteWithNestedToggle: NoteDto = {
+      id: 'note-toggle-drop',
+      title: 'Toggle Drop Targets',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-collapsed',
+          noteId: 'note-toggle-drop',
+          type: 'toggle',
+          content: {
+            title: 'Collapsed Outer',
+            isOpen: false,
+            children: [],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-outer-open',
+          noteId: 'note-toggle-drop',
+          type: 'toggle',
+          content: {
+            title: 'Open Outer',
+            isOpen: true,
+            children: [
+              {
+                id: 'nested-toggle-1',
+                type: 'toggle',
+                content: {
+                  title: 'Inner Collapsed Toggle',
+                  isOpen: false,
+                  children: [],
+                },
+              },
+            ],
+          },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-src-1',
+          noteId: 'note-toggle-drop',
+          type: 'text',
+          content: { text: 'Move into collapsed', level: 'paragraph' },
+          position: 2,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-src-2',
+          noteId: 'note-toggle-drop',
+          type: 'text',
+          content: { text: 'Move into nested', level: 'paragraph' },
+          position: 3,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(noteWithNestedToggle);
+
+    render(<BlockEditorModal note={noteWithNestedToggle} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    await screen.findByDisplayValue('Collapsed Outer');
+
+    // 1. Drop b-src-1 onto collapsed top-level ToggleBlock -> opens it and inserts into its children
+    const collapsedHeader = screen
+      .getByDisplayValue('Collapsed Outer')
+      .closest('[data-testid="toggle-block-header"]')!;
+
+    const transfer1 = {
+      effectAllowed: 'move',
+      dropEffect: '',
+      setData: vi.fn(),
+      getData: vi.fn((key: string) =>
+        key === 'application/x-notebook-block-id' ? 'b-src-1' : ''
+      ),
+      types: ['application/x-notebook-block-id'],
+    };
+
+    fireEvent.dragOver(collapsedHeader, { dataTransfer: transfer1 });
+    fireEvent.drop(collapsedHeader, { dataTransfer: transfer1 });
+
+    await waitFor(() => {
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-src-1');
+    });
+
+    const collapsedWrapper = screen
+      .getByDisplayValue('Collapsed Outer')
+      .closest('[data-testid="toggle-block-wrapper"]')!;
+    expect(within(collapsedWrapper as HTMLElement).getByDisplayValue('Move into collapsed')).toBeInTheDocument();
+
+    // 2. Drop b-src-2 onto nested ToggleBlock -> opens nested toggle and inserts into nested-toggle-1 (NOT b-outer-open)
+    const innerHeader = screen
+      .getByDisplayValue('Inner Collapsed Toggle')
+      .closest('[data-testid="toggle-block-header"]')!;
+
+    const transfer2 = {
+      effectAllowed: 'move',
+      dropEffect: '',
+      setData: vi.fn(),
+      getData: vi.fn((key: string) =>
+        key === 'application/x-notebook-block-id' ? 'b-src-2' : ''
+      ),
+      types: ['application/x-notebook-block-id'],
+    };
+
+    fireEvent.dragOver(innerHeader, { dataTransfer: transfer2 });
+    fireEvent.drop(innerHeader, { dataTransfer: transfer2 });
+
+    await waitFor(() => {
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-src-2');
+    });
+
+    const innerWrapper = screen
+      .getByDisplayValue('Inner Collapsed Toggle')
+      .closest('[data-testid="toggle-block-wrapper"]')!;
+    expect(within(innerWrapper as HTMLElement).getByDisplayValue('Move into nested')).toBeInTheDocument();
+  });
+
+  it('closes nested BlockActionsMenu on Escape without exiting fullscreen or closing BlockEditorModal', async () => {
+    const nestedMenuNote: NoteDto = {
+      id: 'note-nested-esc',
+      title: 'Nested Menu Escape',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-toggle',
+          noteId: 'note-nested-esc',
+          type: 'toggle',
+          content: {
+            title: 'Outer Toggle',
+            isOpen: true,
+            children: [
+              { id: 'c1', type: 'text', content: { text: 'Nested child', level: 'paragraph' } },
+            ],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(nestedMenuNote);
+    const onClose = vi.fn();
+
+    render(<BlockEditorModal note={nestedMenuNote} onClose={onClose} onNoteUpdated={() => {}} />);
+
+    await screen.findByDisplayValue('Nested child');
+
+    // Enter fullscreen
+    fireEvent.click(screen.getByTitle('Full screen'));
+    expect(screen.getByTitle('Exit full screen')).toBeInTheDocument();
+
+    // Open nested block's BlockActionsMenu
+    const nestedHandle = screen.getByRole('button', { name: /drag to reorder child block/i });
+    fireEvent.click(nestedHandle);
+    expect(screen.getByTestId('block-options-menu')).toBeInTheDocument();
+
+    // Pressing Escape closes the nested menu without exiting fullscreen or closing modal
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('block-options-menu')).not.toBeInTheDocument();
+    expect(screen.getByTitle('Exit full screen')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('treats same-type Turn Into as a no-op for non-text blocks', async () => {
+    const checklistNote: NoteDto = {
+      id: 'note-same-type',
+      title: 'Same Type No-Op',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-check',
+          noteId: 'note-same-type',
+          type: 'checklist',
+          content: { items: [{ id: 'i1', text: 'Keep me', checked: true }] },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(checklistNote);
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.addBlock as any).mockClear();
+
+    render(<BlockEditorModal note={checklistNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    await screen.findByDisplayValue('Keep me');
+
+    const handleBtn = screen.getByRole('button', { name: /drag to move or click for options/i });
+    fireEvent.click(handleBtn);
+
+    const menu = screen.getByTestId('block-options-menu');
+    fireEvent.click(within(menu).getByRole('button', { name: /to-do list/i }));
+
+    expect(screen.queryByTestId('block-options-menu')).not.toBeInTheDocument();
+    expect(ApiClient.deleteBlock).not.toHaveBeenCalled();
+    expect(ApiClient.addBlock).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('Keep me')).toBeInTheDocument();
+  });
+
+  it('supports Copy content and Turn Into on columns blocks', async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
+    const colsNote: NoteDto = {
+      id: 'note-cols-actions',
+      title: 'Columns Actions',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-cols',
+          noteId: 'note-cols-actions',
+          type: 'columns',
+          content: {
+            leftRatio: 0.5,
+            left: [{ id: 'l1', type: 'text', content: { text: 'Left col text', level: 'paragraph' } }],
+            right: [{ id: 'r1', type: 'text', content: { text: 'Right col text', level: 'paragraph' } }],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(colsNote);
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.addBlock as any).mockClear();
+
+    render(<BlockEditorModal note={colsNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    await screen.findByDisplayValue('Left col text');
+
+    // 1. Copy content on columns block
+    const handleBtn = screen.getByRole('button', { name: /drag to move or click for options/i });
+    fireEvent.click(handleBtn);
+    const menu1 = screen.getByTestId('block-options-menu');
+    fireEvent.click(within(menu1).getByRole('button', { name: /copy content/i }));
+
+    expect(writeTextMock).toHaveBeenCalledWith('Left col text\nRight col text');
+
+    // 2. Turn Into Text on columns block
+    fireEvent.click(handleBtn);
+    const menu2 = screen.getByTestId('block-options-menu');
+    fireEvent.click(within(menu2).getByRole('button', { name: /^text$/i }));
+
+    await waitFor(() => {
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-cols');
+      expect(ApiClient.addBlock).toHaveBeenCalledWith(
+        'note-cols-actions',
+        'text',
+        JSON.stringify({ text: 'Left col text\nRight col text', level: 'paragraph' }),
+        0
+      );
+    });
+  });
+
+  it('uses midpoint pointer placement and avoids jumping to bottom in space-y-3 gaps', async () => {
+    (ApiClient.getNote as any).mockResolvedValueOnce({
+      id: 'n-midpoint',
+      title: 'Midpoint Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        { id: 'b1', noteId: 'n-midpoint', type: 'text', content: { text: 'Row 1', level: 'paragraph' }, position: 0, createdAt: '', updatedAt: '' },
+        { id: 'b2', noteId: 'n-midpoint', type: 'text', content: { text: 'Row 2', level: 'paragraph' }, position: 1, createdAt: '', updatedAt: '' },
+        { id: 'b3', noteId: 'n-midpoint', type: 'text', content: { text: 'Row 3', level: 'paragraph' }, position: 2, createdAt: '', updatedAt: '' },
+      ],
+    });
+    (ApiClient.reorderBlocks as any).mockClear();
+
+    const note: NoteDto = {
+      id: 'n-midpoint',
+      title: 'Midpoint Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [],
+    };
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByDisplayValue('Row 1');
+
+    const wrappers = screen.getAllByTestId('block-wrapper');
+    const handles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    const listContainer = wrappers[0].parentElement!;
+
+    vi.spyOn(wrappers[0], 'getBoundingClientRect').mockReturnValue({ top: 100, height: 40, bottom: 140, left: 0, right: 500, width: 500, x: 0, y: 100, toJSON: () => {} });
+    vi.spyOn(wrappers[1], 'getBoundingClientRect').mockReturnValue({ top: 152, height: 40, bottom: 192, left: 0, right: 500, width: 500, x: 0, y: 152, toJSON: () => {} });
+    vi.spyOn(wrappers[2], 'getBoundingClientRect').mockReturnValue({ top: 204, height: 40, bottom: 244, left: 0, right: 500, width: 500, x: 0, y: 204, toJSON: () => {} });
+
+    const dataTransfer = { effectAllowed: 'move', dropEffect: 'move', setData: vi.fn(), getData: vi.fn().mockReturnValue('') };
+    fireEvent.dragStart(handles[0], { dataTransfer });
+
+    const dispatchDrag = (target: Element, type: 'dragover' | 'drop', clientY: number) => {
+      const ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
+      Object.defineProperty(ev, 'dataTransfer', { value: dataTransfer });
+      fireEvent(target, ev);
+    };
+
+    // Hovering upper half of Row 2 (insertIndex=1, no-op for draggedIndex=0) -> no indicator
+    dispatchDrag(wrappers[1], 'dragover', 160);
+    expect(screen.queryByTestId('drag-indicator-line')).not.toBeInTheDocument();
+
+    // Hovering gap between Row 2 and Row 3 (clientY=198) -> indicator above Row 3 (not at bottom!)
+    dispatchDrag(listContainer, 'dragover', 198);
+    const indicatorInGap = screen.getByTestId('drag-indicator-line');
+    expect(wrappers[2].contains(indicatorInGap)).toBe(true);
+    expect(indicatorInGap).toHaveClass('-top-1.5');
+
+    // Dropping in upper half of Row 3 (clientY=210) places b1 before b3 -> ['b2', 'b1', 'b3']
+    dispatchDrag(wrappers[2], 'dragover', 210);
+    dispatchDrag(wrappers[2], 'drop', 210);
+    expect(ApiClient.reorderBlocks).toHaveBeenCalledWith('n-midpoint', ['b2', 'b1', 'b3']);
+  });
+
+  it('unwraps remaining column blocks when moving the last block out of a column pane to top-level or toggle', async () => {
+    const unwrapNote: NoteDto = {
+      id: 'n-unwrap',
+      title: 'Unwrap Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-cols',
+          noteId: 'n-unwrap',
+          type: 'columns',
+          content: {
+            leftRatio: 0.5,
+            left: [{ id: 'l-last', type: 'text', content: { text: 'Last left block', level: 'paragraph' } }],
+            right: [{ id: 'r-stay', type: 'text', content: { text: 'Remaining right block', level: 'paragraph' } }],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-after',
+          noteId: 'n-unwrap',
+          type: 'text',
+          content: { text: 'After columns', level: 'paragraph' },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(unwrapNote);
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.addBlock as any).mockClear();
+
+    render(<BlockEditorModal note={unwrapNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByDisplayValue('Last left block');
+
+    const leftPane = screen.getByTestId('columns-left-pane');
+    const leftHandle = leftPane.querySelector('[data-drag-handle="true"]')!;
+    const canvas = screen.getByTestId('block-canvas-area');
+
+    const emptyDataTransfer = {
+      effectAllowed: 'move',
+      dropEffect: 'move',
+      setData: vi.fn(),
+      getData: vi.fn().mockReturnValue(''),
+      types: [],
+    };
+
+    // Drag the last block from left pane using activeDrag (browser-realistic empty getData) and drop onto bottom canvas
+    fireEvent.dragStart(leftHandle, { dataTransfer: emptyDataTransfer });
+    fireEvent.dragOver(canvas, { dataTransfer: emptyDataTransfer });
+    expect(screen.getByTestId('drag-indicator-line')).toBeInTheDocument();
+
+    fireEvent.drop(canvas, { dataTransfer: emptyDataTransfer });
+
+    await waitFor(() => {
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-cols');
+      expect(ApiClient.addBlock).toHaveBeenCalledWith(
+        'n-unwrap',
+        'text',
+        JSON.stringify({ text: 'Remaining right block', level: 'paragraph' }),
+        0
+      );
+      expect(ApiClient.addBlock).toHaveBeenCalledWith(
+        'n-unwrap',
+        'text',
+        JSON.stringify({ text: 'Last left block', level: 'paragraph' }),
+        2
+      );
+    });
+
+    expect(screen.queryByTestId('columns-block-container')).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue('Remaining right block')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Last left block')).toBeInTheDocument();
+  });
+
+  it('supports splitting a nested block onto block-right-drop-zone and ignores columns-block-container divider dragover', async () => {
+    const nestedSplitNote: NoteDto = {
+      id: 'n-nested-split',
+      title: 'Nested Split Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-toggle',
+          noteId: 'n-nested-split',
+          type: 'toggle',
+          content: {
+            title: 'Toggle',
+            isOpen: true,
+            children: [
+              { id: 'n-child', type: 'text', content: { text: 'Nested to split', level: 'paragraph' } },
+            ],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-target',
+          noteId: 'n-nested-split',
+          type: 'text',
+          content: { text: 'Top target', level: 'paragraph' },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-cols',
+          noteId: 'n-nested-split',
+          type: 'columns',
+          content: {
+            leftRatio: 0.5,
+            left: [{ id: 'cl', type: 'text', content: { text: 'CL', level: 'paragraph' } }],
+            right: [{ id: 'cr', type: 'text', content: { text: 'CR', level: 'paragraph' } }],
+          },
+          position: 2,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(nestedSplitNote);
+    (ApiClient.patchBlock as any).mockClear();
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.addBlock as any).mockClear();
+
+    render(<BlockEditorModal note={nestedSplitNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByDisplayValue('Nested to split');
+
+    const emptyDataTransfer = {
+      effectAllowed: 'move',
+      dropEffect: 'move',
+      setData: vi.fn(),
+      getData: vi.fn().mockReturnValue(''),
+      types: [],
+    };
+
+    // Dragging a top-level block across columns-block-container divider does not trigger outer indicator
+    const topHandles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    const colsContainer = screen.getByTestId('columns-block-container');
+    fireEvent.dragStart(topHandles[1], { dataTransfer: emptyDataTransfer });
+    fireEvent.dragOver(colsContainer, { dataTransfer: emptyDataTransfer });
+    expect(screen.queryByTestId('drag-indicator-line')).not.toBeInTheDocument();
+    fireEvent.dragEnd(topHandles[1], { dataTransfer: emptyDataTransfer });
+
+    // Drag nested block from toggle onto b-target's right drop zone
+    const nestedChildRow = screen.getByDisplayValue('Nested to split').closest('[data-nested-row="true"]')!;
+    const nestedHandle = nestedChildRow.querySelector('[data-drag-handle="true"]')!;
+    const rightZones = screen.getAllByTestId('block-right-drop-zone');
+    const targetRightZone = rightZones[1];
+
+    fireEvent.dragStart(nestedHandle, { dataTransfer: emptyDataTransfer });
+    fireEvent.dragOver(targetRightZone, { dataTransfer: emptyDataTransfer });
+    expect(targetRightZone.className).toContain('bg-blue-500/15');
+
+    fireEvent.drop(targetRightZone, { dataTransfer: emptyDataTransfer });
+
+    await waitFor(() => {
+      expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-toggle', {
+        contentJson: JSON.stringify({ title: 'Toggle', isOpen: true, children: [] }),
+      });
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-target');
+      expect(ApiClient.addBlock).toHaveBeenCalledWith(
+        'n-nested-split',
+        'columns',
+        JSON.stringify({
+          leftRatio: 0.5,
+          left: [{ id: 'b-target', type: 'text', content: { text: 'Top target', level: 'paragraph' } }],
+          right: [{ id: 'n-child', type: 'text', content: { text: 'Nested to split', level: 'paragraph' } }],
+        }),
+        1
+      );
+    });
+  });
+
+  it('handleMoveTopLevelBlockIntoNested calls ApiClient.patchBlock immediately before ApiClient.deleteBlock', async () => {
+    const moveNote: NoteDto = {
+      id: 'n-immediate-patch',
+      title: 'Immediate Patch Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-toggle',
+          noteId: 'n-immediate-patch',
+          type: 'toggle',
+          content: { title: 'Target Toggle', isOpen: false, children: [] },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-src',
+          noteId: 'n-immediate-patch',
+          type: 'text',
+          content: { text: 'Move me immediately', level: 'paragraph' },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    let resolvePatch!: () => void;
+    const patchPromise = new Promise<void>(resolve => {
+      resolvePatch = resolve;
+    });
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(moveNote);
+    (ApiClient.patchBlock as any).mockClear().mockImplementationOnce(() => patchPromise);
+    (ApiClient.deleteBlock as any).mockClear();
+
+    render(<BlockEditorModal note={moveNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByDisplayValue('Move me immediately');
+
+    const topHandles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    const toggleHeader = screen
+      .getByDisplayValue('Target Toggle')
+      .closest('[data-testid="toggle-block-header"]')!;
+
+    const emptyDataTransfer = {
+      effectAllowed: 'move',
+      dropEffect: 'move',
+      setData: vi.fn(),
+      getData: vi.fn().mockReturnValue(''),
+      types: [],
+    };
+
+    fireEvent.dragStart(topHandles[1], { dataTransfer: emptyDataTransfer });
+    fireEvent.dragOver(toggleHeader, { dataTransfer: emptyDataTransfer });
+    fireEvent.drop(toggleHeader, { dataTransfer: emptyDataTransfer });
+
+    await waitFor(() => {
+      expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-toggle', {
+        contentJson: JSON.stringify({
+          title: 'Target Toggle',
+          isOpen: true,
+          children: [
+            { id: 'b-src', type: 'text', content: { text: 'Move me immediately', level: 'paragraph' } },
+          ],
+        }),
+      });
+    });
+
+    // deleteBlock must wait until patchBlock resolves
+    expect(ApiClient.deleteBlock).not.toHaveBeenCalled();
+
+    resolvePatch();
+
+    await waitFor(() => {
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-src');
+    });
   });
 });

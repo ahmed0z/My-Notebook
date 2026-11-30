@@ -1,13 +1,23 @@
 # NoteBook 📓
 
-[![Version](https://img.shields.io/badge/version-0.0.1--beta-blue.svg)](https://github.com/ahmed0z/My-Notebook/releases)
-[![Build & Tests](https://img.shields.io/badge/tests-84%20passed%20%7C%20122%20passed-brightgreen.svg)](https://github.com/ahmed0z/My-Notebook)
+[![Version](https://img.shields.io/badge/version-0.1.3--beta-blue.svg)](https://github.com/ahmed0z/My-Notebook/releases)
+[![Build & Tests](https://img.shields.io/badge/tests-510%20passed-brightgreen.svg)](https://github.com/ahmed0z/My-Notebook)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A modern, fast, and elegant personal knowledge base and block-based note-taking application inspired by Notion and Obsidian, built with **.NET 8**, **React 18**, **TypeScript**, **PostgreSQL**, and **Material Design 3**.
+A modern, fast, and elegant personal knowledge base and block-based note-taking application inspired by Notion and Obsidian, built with **.NET 8**, **React 18**, **React Native (Expo)**, **TypeScript**, **PostgreSQL**, and **Material Design 3**.
 
-**Release Version:** `0.0.1-beta`  
+**Release Version:** `V 0.1.3 Beta` (`0.1.3-beta`)  
 🌐 **Live Demo:** [https://mynotebook.runasp.net/](https://mynotebook.runasp.net/)
+
+---
+
+## 🆕 What's New in V 0.1.3 Beta
+
+- **Toggle List Blocks (`toggle`):** Collapsible sections with clickable chevron arrow, editable title header, nested blocks of any non-column type (text, checklists, tables, images, and nested toggles up to depth 10), and drag-over `"Drop inside"` auto-open support.
+- **In-Card 2-Column Split (`columns`):** Drag any block onto the right edge of another block inside a note card to split that row into 2 resizable columns (draggable center barrier clamped `20%–80%` on web, `25%–75%` on mobile), with automatic unwrapping when a column empties.
+- **Free-Space Drag & Drop & Shared Block Menu:** Zero-shift midpoint drop indicator lines, cross-container drag-and-drop between top-level, toggles, and split panes, and a unified Notion-style `BlockActionsMenu` (`Turn Into`, `Duplicate`, `Copy content`, `Delete`) with gentle fade/scale animation and viewport-safe positioning.
+- **Refined Editor Ergonomics:** Click-to-add empty canvas area inside toggles and columns, per-note `Full Width` toggle persistence, and a compact hover-reveal corner Options icon in table headers.
+- **Minimalist App Icon & 12 Geometric Shape Avatars:** New geometric notebook mark for web (`favicon.svg`) and mobile (`icon.png`, `adaptive-icon.png`), plus 12 modern geometric SVG/RN shape avatar presets (`shape:<id>`) across web and mobile while preserving the 12 Google Keep note colors.
 
 ---
 
@@ -161,13 +171,13 @@ Vite dev server starts on `http://localhost:5173`.
 ```bash
 dotnet test backend/NoteBook.sln
 ```
-> Runs 84 integration and unit tests verifying authentication, multi-tenant data isolation, backlink resolution, email dispatch, upload security, and space management.
+> Runs 113 integration and unit tests verifying authentication, multi-tenant data isolation, recursive block validation, backlink resolution, email dispatch, upload security, and space management.
 
-### Frontend Test Suite (Vitest)
+### Frontend, Shared & Mobile Test Suites (Vitest)
 ```bash
-npm --prefix apps/web test
+npm test
 ```
-> Runs 122 tests across 17 test suites covering block interactions, tables, login/signup flows, settings, avatars, and backlinks.
+> Runs 28 tests in `@notebook/shared`, 270 tests across 30 suites in `@notebook/web`, and 99 tests across 15 suites in `@notebook/mobile`.
 
 ---
 

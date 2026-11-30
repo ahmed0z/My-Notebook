@@ -36,7 +36,7 @@ interface TableBlockProps {
 }
 
 type ActiveMenu =
-  | { type: 'options' }
+  | { type: 'options'; top: number; left: number }
   | { type: 'row'; index: number; top: number; left: number }
   | { type: 'col'; index: number; top: number; left: number }
   | null;
@@ -1107,7 +1107,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
         title="Click for row options or drag to reorder"
         onMouseDown={(e) => handleRowHandleMouseDown(e, rowIndex)}
         onMouseEnter={() => setHoveredRow(rowIndex)}
-        className={`group/row-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-black/20 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+        className={`group/row-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
           isMenuOrDrag
             ? 'w-3 h-4 rounded-[3px] opacity-100'
             : isVisible
@@ -1136,7 +1136,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
         title="Click for column options or drag to reorder"
         onMouseDown={(e) => handleColHandleMouseDown(e, colIndex)}
         onMouseEnter={() => setHoveredCol(colIndex)}
-        className={`group/col-handle absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-black/20 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+        className={`group/col-handle absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
           isMenuOrDrag
             ? 'h-3 w-4 rounded-[3px] opacity-100'
             : isVisible
@@ -1154,9 +1154,9 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
   };
 
   const totalRows = 1 + rows.length;
-  const headerCellFill = 'bg-black/[0.045] dark:bg-white/[0.04]';
+  const headerCellFill = 'bg-stone-100/70 dark:bg-white/[0.04]';
   const selectedCellFill = 'bg-[#2383E2]/10 dark:bg-[#2383E2]/20';
-  const gridBorderClass = 'border border-black/[0.16] dark:border-stone-700/70';
+  const gridBorderClass = 'border border-stone-200/90 dark:border-stone-700/70';
 
   return (
     <div
@@ -1166,61 +1166,6 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
       onCut={handleContainerCut}
       className="relative w-full my-2 group/table select-none"
     >
-      {/* Floating top-right Options bar pinned outside horizontal scroll */}
-      <div
-        className={`absolute right-0 -top-7 z-30 flex items-center gap-1.5 transition-opacity duration-150 ${
-          activeMenu?.type === 'options'
-            ? 'opacity-100'
-            : 'opacity-0 group-hover/table:opacity-100 focus-within:opacity-100'
-        }`}
-      >
-        <button
-          type="button"
-          aria-label="Options"
-          aria-haspopup="menu"
-          aria-expanded={activeMenu?.type === 'options'}
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={() =>
-            setActiveMenu((prev) =>
-              prev?.type === 'options' ? null : { type: 'options' }
-            )
-          }
-          className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium text-black/65 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-black/[0.06] dark:hover:bg-stone-800 transition-colors"
-        >
-          <SlidersHorizontal className="w-3 h-3" />
-          <span>Options</span>
-        </button>
-
-        {activeMenu?.type === 'options' && (
-          <div className="absolute right-0 top-full mt-1 z-50">
-            <TableOptionsMenu
-              hasHeaderRow={hasHeaderRow}
-              hasHeaderColumn={hasHeaderColumn}
-              fitToWidth={fitToWidth}
-              onToggleHeaderRow={() =>
-                onChange({ ...getNormalizedContent(), hasHeaderRow: !hasHeaderRow })
-              }
-              onToggleHeaderColumn={() =>
-                onChange({ ...getNormalizedContent(), hasHeaderColumn: !hasHeaderColumn })
-              }
-              onToggleFitToWidth={() =>
-                onChange({ ...getNormalizedContent(), fitToWidth: !fitToWidth })
-              }
-              onCopyTable={copyFullTable}
-              onClearTable={() => {
-                const base = getNormalizedContent();
-                onChange({
-                  ...base,
-                  columns: base.columns.map(() => ''),
-                  rows: base.rows.map((r) => r.map(() => '')),
-                });
-              }}
-              onClose={() => setActiveMenu(null)}
-            />
-          </div>
-        )}
-      </div>
-
       {/* Horizontal scroll container */}
       <div className="w-full overflow-x-auto custom-scrollbar">
         <div
@@ -1282,6 +1227,35 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                         >
                           {ci === 0 && renderRowPillHandle(-1)}
                           {renderColPillHandle(ci)}
+                          {ci === columns.length - 1 && (
+                            <div
+                              className={`absolute right-1 top-1 z-30 flex items-center transition-opacity duration-150 ${
+                                activeMenu?.type === 'options'
+                                  ? 'opacity-100'
+                                  : 'opacity-0 group-hover/table:opacity-100 focus-within:opacity-100'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                aria-label="Options"
+                                title="Table options"
+                                aria-haspopup="menu"
+                                aria-expanded={activeMenu?.type === 'options'}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  const pos = getRelativeAnchor(e.currentTarget);
+                                  setActiveMenu((prev) =>
+                                    prev?.type === 'options'
+                                      ? null
+                                      : { type: 'options', top: pos.top, left: pos.left }
+                                  );
+                                }}
+                                className="p-1 rounded text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                              >
+                                <SlidersHorizontal className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
 
                           <TableCell
                             value={col}
@@ -1412,7 +1386,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
               onClick={addColumn}
               aria-label="Add column"
               title="Add column"
-              className={`w-4 ml-1 shrink-0 ${gridBorderClass} bg-black/[0.03] dark:bg-white/[0.03] hover:bg-black/[0.07] dark:hover:bg-white/[0.07] text-black/50 hover:text-black/80 dark:text-stone-500 dark:hover:text-stone-300 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
+              className={`w-4 ml-1 shrink-0 ${gridBorderClass} bg-stone-100/50 dark:bg-white/[0.03] hover:bg-stone-100/90 dark:hover:bg-white/[0.07] text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
             >
               <Plus className="w-3 h-3" />
             </button>
@@ -1425,7 +1399,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
               onClick={addRow}
               aria-label="Add row"
               title="Add row"
-              className={`h-4 flex-1 min-w-0 ${gridBorderClass} bg-black/[0.03] dark:bg-white/[0.03] hover:bg-black/[0.07] dark:hover:bg-white/[0.07] text-black/50 hover:text-black/80 dark:text-stone-500 dark:hover:text-stone-300 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
+              className={`h-4 flex-1 min-w-0 ${gridBorderClass} bg-stone-100/50 dark:bg-white/[0.03] hover:bg-stone-100/90 dark:hover:bg-white/[0.07] text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
             >
               <Plus className="w-3 h-3" />
             </button>
@@ -1434,7 +1408,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
               onClick={addRowAndColumn}
               aria-label="Add row and column"
               title="Add row and column"
-              className={`w-4 h-4 ml-1 shrink-0 ${gridBorderClass} bg-black/[0.03] dark:bg-white/[0.03] hover:bg-black/[0.07] dark:hover:bg-white/[0.07] text-black/50 hover:text-black/80 dark:text-stone-500 dark:hover:text-stone-300 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
+              className={`w-4 h-4 ml-1 shrink-0 ${gridBorderClass} bg-stone-100/50 dark:bg-white/[0.03] hover:bg-stone-100/90 dark:hover:bg-white/[0.07] text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
             >
               <Plus className="w-3 h-3" />
             </button>
@@ -1442,7 +1416,39 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
         </div>
       </div>
 
-      {/* Row & Column contextual menus rendered outside overflow-x-auto to avoid clipping */}
+      {/* Row, Column & Table Options contextual menus rendered outside overflow-x-auto to avoid clipping */}
+      {activeMenu?.type === 'options' && (
+        <div
+          className="absolute z-50"
+          style={{ top: `${activeMenu.top}px`, left: `${Math.max(0, activeMenu.left - 176)}px` }}
+        >
+          <TableOptionsMenu
+            hasHeaderRow={hasHeaderRow}
+            hasHeaderColumn={hasHeaderColumn}
+            fitToWidth={fitToWidth}
+            onToggleHeaderRow={() =>
+              onChange({ ...getNormalizedContent(), hasHeaderRow: !hasHeaderRow })
+            }
+            onToggleHeaderColumn={() =>
+              onChange({ ...getNormalizedContent(), hasHeaderColumn: !hasHeaderColumn })
+            }
+            onToggleFitToWidth={() =>
+              onChange({ ...getNormalizedContent(), fitToWidth: !fitToWidth })
+            }
+            onCopyTable={copyFullTable}
+            onClearTable={() => {
+              const base = getNormalizedContent();
+              onChange({
+                ...base,
+                columns: base.columns.map(() => ''),
+                rows: base.rows.map((r) => r.map(() => '')),
+              });
+            }}
+            onClose={() => setActiveMenu(null)}
+          />
+        </div>
+      )}
+
       {activeMenu?.type === 'row' && (
         <div
           className="absolute z-50"

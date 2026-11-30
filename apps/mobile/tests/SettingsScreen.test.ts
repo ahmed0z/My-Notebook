@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { SettingsScreen } from '../src/screens/SettingsScreen';
 import { MobileApiClient } from '../src/api/mobileClient';
+import { saveToken } from '../src/storage/authStorage';
 
 // Simulated React Hooks state for Node Vitest environment
 let stateStore: any[] = [];
@@ -83,11 +84,30 @@ vi.mock('../src/storage/authStorage', () => ({
   getUsername: vi.fn().mockResolvedValue('stored_user'),
   saveUsername: vi.fn().mockResolvedValue(undefined),
   clearUsername: vi.fn().mockResolvedValue(undefined),
+  getAvatarUrl: vi.fn().mockResolvedValue('shape:orb'),
+  saveAvatarUrl: vi.fn().mockResolvedValue(undefined),
+  getEmail: vi.fn().mockResolvedValue('stored@example.com'),
+  saveEmail: vi.fn().mockResolvedValue(undefined),
+  saveToken: vi.fn().mockResolvedValue(undefined),
+  getServerUrl: vi.fn().mockResolvedValue('https://mynotebook.runasp.net'),
 }));
 
 // Mock MobileApiClient
 vi.mock('../src/api/mobileClient', () => ({
   MobileApiClient: {
+    getProfile: vi.fn().mockResolvedValue({
+      id: 'u1',
+      username: 'stored_user',
+      email: 'stored@example.com',
+      avatarUrl: 'shape:orb',
+      createdAt: '2026-01-01T00:00:00Z',
+    }),
+    updateProfile: vi.fn().mockResolvedValue({
+      token: 'updated-token',
+      username: 'updated_user',
+      email: 'updated@example.com',
+      avatarUrl: 'shape:prism',
+    }),
     changePassword: vi.fn().mockResolvedValue({ success: true }),
     createUser: vi.fn().mockResolvedValue({ token: 'mock-token', username: 'newuser' }),
   },
@@ -102,6 +122,7 @@ vi.mock('react-native', () => {
     TextInput: (props: any) => React.createElement('TextInput', props, props.children),
     ScrollView: (props: any) => React.createElement('ScrollView', props, props.children),
     TouchableOpacity: (props: any) => React.createElement('TouchableOpacity', props, props.children),
+    Image: (props: any) => React.createElement('Image', props, props.children),
     StyleSheet: {
       create: (styles: any) => styles,
     },
@@ -356,5 +377,48 @@ describe('SettingsScreen (Mobile)', () => {
 
     await createUserBtn.props.onPress();
     expect(MobileApiClient.createUser).toHaveBeenCalledWith('charlie_new', 'Secret789!');
+  });
+
+  it('renders Profile & Avatar picker with 12 shape presets and calls updateProfile on save', async () => {
+    vi.mocked(MobileApiClient.updateProfile).mockClear();
+    const element = renderSettingsScreen({
+      onBack: vi.fn(),
+      currentUsername: 'stored_user',
+    });
+
+    const presetIds = [
+      'orb', 'prism', 'wave', 'hex', 'arch', 'grid',
+      'ring', 'kite', 'aurora', 'cube', 'bloom', 'crest',
+    ];
+    for (const id of presetIds) {
+      const presetBtn = findElements(element, (el) => el.props?.testID === `avatar-preset-${id}`)[0];
+      expect(presetBtn).toBeDefined();
+    }
+
+    const usernameInput = findElements(element, (el) => el.props?.testID === 'profile-username-input')[0];
+    const emailInput = findElements(element, (el) => el.props?.testID === 'profile-email-input')[0];
+    const prismBtn = findElements(element, (el) => el.props?.testID === 'avatar-preset-prism')[0];
+
+    expect(usernameInput).toBeDefined();
+    expect(emailInput).toBeDefined();
+
+    usernameInput.props.onChangeText('updated_user');
+    emailInput.props.onChangeText('updated@example.com');
+    prismBtn.props.onPress();
+
+    const updatedElement = renderSettingsScreen({
+      onBack: vi.fn(),
+      currentUsername: 'stored_user',
+    });
+    const saveProfileBtn = findElements(updatedElement, (el) => el.props?.testID === 'save-profile-submit')[0];
+    expect(saveProfileBtn).toBeDefined();
+
+    await saveProfileBtn.props.onPress();
+    expect(MobileApiClient.updateProfile).toHaveBeenCalledWith({
+      username: 'updated_user',
+      email: 'updated@example.com',
+      avatarUrl: 'shape:prism',
+    });
+    expect(saveToken).toHaveBeenCalledWith('updated-token');
   });
 });

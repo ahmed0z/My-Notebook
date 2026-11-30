@@ -1,6 +1,8 @@
 import { ImageBlockContent } from './imageBlock.js';
 
-export type BlockType = 'text' | 'checklist' | 'table' | 'image';
+export type BlockType = 'text' | 'checklist' | 'table' | 'image' | 'toggle' | 'columns';
+
+export type NestedBlockType = Exclude<BlockType, 'columns'>;
 
 export interface TextBlockContent {
   text: string;
@@ -27,7 +29,32 @@ export interface TableBlockContent {
   fitToWidth?: boolean;
 }
 
-export type BlockContent = TextBlockContent | ChecklistBlockContent | TableBlockContent | ImageBlockContent;
+export interface ToggleBlockContent {
+  title: string;
+  isOpen: boolean;
+  children: NestedBlock[];
+}
+
+export type NestedBlockContent =
+  | TextBlockContent
+  | ChecklistBlockContent
+  | TableBlockContent
+  | ImageBlockContent
+  | ToggleBlockContent;
+
+export interface NestedBlock {
+  id: string;
+  type: NestedBlockType;
+  content: NestedBlockContent;
+}
+
+export interface ColumnsBlockContent {
+  leftRatio: number;
+  left: NestedBlock[];
+  right: NestedBlock[];
+}
+
+export type BlockContent = NestedBlockContent | ColumnsBlockContent;
 
 export interface BlockDto {
   id: string;

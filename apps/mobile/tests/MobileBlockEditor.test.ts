@@ -38,4 +38,42 @@ describe('blockReducer', () => {
     expect(parsed.text).toBe('From backend');
     expect(parsed.level).toBe('h2');
   });
+
+  it('adds and updates toggle and columns blocks in state', () => {
+    const toggleBlock: BlockDto = {
+      id: 't1',
+      noteId: 'n',
+      type: 'toggle',
+      content: { title: 'Initial', isOpen: false, children: [] },
+      position: 0,
+      createdAt: '',
+      updatedAt: '',
+    };
+    const columnsBlock: BlockDto = {
+      id: 'c1',
+      noteId: 'n',
+      type: 'columns',
+      content: { leftRatio: 0.5, left: [], right: [] },
+      position: 1,
+      createdAt: '',
+      updatedAt: '',
+    };
+
+    let state = blockReducer([], { type: 'ADD_BLOCK', payload: toggleBlock });
+    state = blockReducer(state, { type: 'ADD_BLOCK', payload: columnsBlock });
+    expect(state).toHaveLength(2);
+
+    state = blockReducer(state, {
+      type: 'UPDATE_BLOCK_CONTENT',
+      payload: { id: 't1', content: { title: 'Updated', isOpen: true, children: [] } },
+    });
+    expect((state[0].content as any).isOpen).toBe(true);
+    expect((state[0].content as any).title).toBe('Updated');
+
+    state = blockReducer(state, {
+      type: 'UPDATE_BLOCK_CONTENT',
+      payload: { id: 'c1', content: { leftRatio: 0.3, left: [], right: [] } },
+    });
+    expect((state[1].content as any).leftRatio).toBe(0.3);
+  });
 });

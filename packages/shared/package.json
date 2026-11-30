@@ -1,6 +1,6 @@
 {
   "name": "@notebook/shared",
-  "version": "0.1.1",
+  "version": "0.1.3-beta",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {

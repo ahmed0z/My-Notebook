@@ -1,4 +1,4 @@
-import { NoteDto, BlockDto, SpaceDto } from '@notebook/shared';
+import { NoteDto, BlockDto, SpaceDto, UserProfileDto, UpdateProfileRequestDto, AuthResponseDto } from '@notebook/shared';
 import { getToken, getServerUrl } from '../storage/authStorage';
 
 export class MobileApiClient {
@@ -57,6 +57,17 @@ export class MobileApiClient {
     return this.request<{ success: boolean }>('/auth/password', {
       method: 'PUT',
       body: JSON.stringify({ currentPassword, newPassword })
+    });
+  }
+
+  public static async getProfile(): Promise<UserProfileDto> {
+    return this.request<UserProfileDto>('/auth/profile');
+  }
+
+  public static async updateProfile(req: UpdateProfileRequestDto): Promise<AuthResponseDto> {
+    return this.request<AuthResponseDto>('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(req)
     });
   }
 

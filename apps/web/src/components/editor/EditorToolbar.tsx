@@ -1,5 +1,5 @@
 import React from 'react';
-import { Type, CheckSquare, Table, Image as ImageIcon, Check, Loader2 } from 'lucide-react';
+import { Type, CheckSquare, Table, Image as ImageIcon, ChevronRight, Check, Loader2 } from 'lucide-react';
 import { BlockType } from '@notebook/shared';
 
 interface EditorToolbarProps {
@@ -57,6 +57,16 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       >
         <ImageIcon className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
         <span>Image</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onAddBlock('toggle')}
+        title="Add toggle list"
+        className="flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 transition text-stone-700 dark:text-stone-300 font-medium"
+      >
+        <ChevronRight className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+        <span>Toggle</span>
       </button>
 
       <div className="h-3.5 w-px bg-stone-200 dark:border-stone-800 mx-1" />
