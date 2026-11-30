@@ -11,6 +11,7 @@ const PREFERRED_PORTS = [47821, 47822, 47823, 47824, 47825, 0];
 
 function resolveWebRoot(): string {
   const candidates = [
+    path.resolve(import.meta.dir, "..", "views", "web"),
     path.join(VIEWS_FOLDER, "web"),
     path.resolve(import.meta.dir, "..", "..", "web-dist"),
   ];
@@ -24,6 +25,7 @@ function resolveWebRoot(): string {
 
 function resolveWindowsIconPath(): string | null {
   const candidates = [
+    path.resolve(import.meta.dir, "..", "views", "web", "app.ico"),
     path.join(RESOURCES_FOLDER, "app.ico"),
     path.join(VIEWS_FOLDER, "web", "app.ico"),
     path.resolve(import.meta.dir, "..", "..", "assets", "icon.ico"),

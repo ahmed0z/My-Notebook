@@ -38,6 +38,11 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
       - name: Setup NSIS
         uses: nsis-dev/setup-nsis@v1
         with:
@@ -53,15 +58,26 @@ jobs:
           npm run build
           Get-ChildItem -Recurse -Path build, artifacts | Select-Object FullName, Length
 
-      - name: Build single-file portable Windows executable (NoteBook-Portable.exe)
+      - name: Unpack runtime bundle & build single-file NoteBook-Portable.exe
         working-directory: apps/desktop
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist-ci | Out-Null
-          $portableDir = Get-ChildItem -Path "build\*\NoteBook" -Directory | Select-Object -First 1
-          if (-not $portableDir) {
-            throw "Could not find unpacked portable NoteBook directory under apps/desktop/build/"
+          New-Item -ItemType Directory -Force -Path dist-ci\unpacked | Out-Null
+          $tarZst = Get-ChildItem -Path "artifacts\stable-win-x64-*.tar.zst" | Select-Object -First 1
+          if (-not $tarZst) {
+            throw "Could not find stable-win-x64-*.tar.zst in apps/desktop/artifacts/"
           }
+          $tarFile = "dist-ci\NoteBook.tar"
+          bun -e "const fs=require('fs'); fs.writeFileSync(process.argv[1], Bun.zstdDecompressSync(fs.readFileSync(process.argv[2])));" $tarFile $tarZst.FullName
+          tar -xf $tarFile -C dist-ci\unpacked
+          Remove-Item $tarFile -Force
+          $portableDir = Get-ChildItem -Path "dist-ci\unpacked" -Directory | Select-Object -First 1
+          if (-not $portableDir -or -not (Test-Path (Join-Path $portableDir.FullName "bin\launcher.exe")) -or -not (Test-Path (Join-Path $portableDir.FullName "bin\bun.exe"))) {
+            Get-ChildItem -Recurse -Path dist-ci\unpacked | Select-Object FullName
+            throw "Unpacked portable directory is missing bin\launcher.exe or bin\bun.exe"
+          }
+          Write-Host "Verified unpacked portable runtime at: $($portableDir.FullName)"
+          Get-ChildItem -Recurse -Path $portableDir.FullName -Depth 2 | Select-Object FullName, Length
           $iconPath = (Resolve-Path "assets\icon.ico").Path
           $outExe = Join-Path (Resolve-Path "dist-ci").Path "NoteBook-Portable.exe"
           makensis `
@@ -79,13 +95,9 @@ jobs:
           path: apps/desktop/dist-ci/NoteBook-Portable.exe
           if-no-files-found: error
 
-      - name: Upload Windows Setup Installer (.exe bundle)
+      - name: Upload Windows Setup Installer (.zip containing Setup.exe + .installer)
         uses: actions/upload-artifact@v4
         with:
           name: NoteBook-Windows-Setup
-          path: |
-            apps/desktop/artifacts/*Setup*.zip
-            apps/desktop/build/**/NoteBook-Setup.exe
-            apps/desktop/build/**/NoteBook-Setup.metadata.json
-            apps/desktop/build/**/NoteBook-Setup.tar.zst
+          path: apps/desktop/artifacts/*Setup*.zip
           if-no-files-found: error

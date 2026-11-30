@@ -13,11 +13,14 @@ SetCompressor /SOLID lzma
 InstallDir "$LOCALAPPDATA\NoteBook\portable\${PORTABLE_TAG}"
 
 Section "RunPortable"
-  IfFileExists "$INSTDIR\bin\launcher.exe" LaunchApp ExtractApp
+  IfFileExists "$INSTDIR\.portable-ready" LaunchApp ExtractApp
 
   ExtractApp:
     SetOutPath "$INSTDIR"
     File /r "${PORTABLE_SRC}\*.*"
+    FileOpen $0 "$INSTDIR\.portable-ready" w
+    FileWrite $0 "ok"
+    FileClose $0
 
   LaunchApp:
     SetOutPath "$INSTDIR\bin"
