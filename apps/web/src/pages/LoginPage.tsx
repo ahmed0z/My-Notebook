@@ -201,9 +201,11 @@ export const LoginPage: React.FC = () => {
 
             {/* Header / Hero */}
             <div className="text-center space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-stone-900 dark:bg-stone-800 text-white flex items-center justify-center mx-auto shadow-md border border-transparent dark:border-stone-700">
-                {mode === 'login' ? <Lock className="w-5 h-5" /> : <User className="w-5 h-5" />}
-              </div>
+              <img
+                src="/logo.png"
+                alt="NoteBook"
+                className="w-16 h-16 rounded-2xl mx-auto shadow-md"
+              />
               <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">
                 {mode === 'login' ? 'Unlock NoteBook' : 'Create Account'}
               </h1>

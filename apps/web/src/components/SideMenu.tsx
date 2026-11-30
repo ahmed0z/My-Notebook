@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { SpaceDto, NoteDto } from '@notebook/shared';
 import { SpaceSelector } from './SpaceSelector';
+import { Avatar } from './Avatar';
 import { useAuth } from '../context/AuthContext';
 
 export interface SideMenuProps {
@@ -238,6 +239,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200/60 dark:border-stone-800">
           <div className="flex items-center gap-2">
+            <img src="/logo.png" alt="NoteBook" className="w-6 h-6 rounded-md shrink-0" />
             <span className="text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100">
               NoteBook
             </span>
@@ -341,30 +343,14 @@ export const SideMenu: React.FC<SideMenuProps> = ({
 
         {/* Footer info & Profile */}
         <div className="px-4 py-3 border-t border-stone-200/60 dark:border-stone-800 flex items-center gap-2.5">
-          {avatarUrl ? (
-            avatarUrl.startsWith('http') || avatarUrl.startsWith('/api') || avatarUrl.startsWith('data:') ? (
-              <img
-                src={avatarUrl}
-                alt={username || 'Profile'}
-                className="w-8 h-8 rounded-full object-cover border border-stone-200 dark:border-stone-700 shadow-sm"
-              />
-            ) : (
-              <span className="w-8 h-8 rounded-full bg-stone-200 dark:bg-stone-800 flex items-center justify-center text-base border border-stone-300 dark:border-stone-700">
-                {avatarUrl}
-              </span>
-            )
-          ) : (
-            <span className="w-8 h-8 rounded-full bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 flex items-center justify-center text-xs font-bold uppercase border border-stone-300 dark:border-stone-700">
-              {username ? username.charAt(0) : 'U'}
-            </span>
-          )}
+          <Avatar avatarUrl={avatarUrl} username={username} size="md" />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-stone-800 dark:text-stone-200 truncate">
               {username || 'NoteBook User'}
             </p>
             <div className="flex items-center justify-between gap-1 text-[11px] text-stone-400 dark:text-stone-500">
               <span className="truncate">Personal Workspace</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 font-medium shrink-0">v0.1.1</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 font-medium shrink-0">v0.1.3 Beta</span>
             </div>
           </div>
         </div>

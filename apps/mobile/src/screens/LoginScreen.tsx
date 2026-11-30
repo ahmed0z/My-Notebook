@@ -1,17 +1,28 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, ScrollView, Image } from 'react-native';
 import { MobileApiClient } from '../api/mobileClient';
-import { saveToken, saveServerUrl, saveUsername } from '../storage/authStorage';
+import { saveToken, saveServerUrl, saveUsername, getServerUrl } from '../storage/authStorage';
 import { useTheme } from '../context/ThemeContext';
+import logoImg from '../../assets/logo.png';
 
 interface LoginScreenProps {
   onLoginSuccess: () => void;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
-  const [serverUrl, setServerUrlState] = useState('https://yoursite.runasp.net');
+  const [serverUrl, setServerUrlState] = useState('https://mynotebook.runasp.net');
   const [isForgotMode, setIsForgotMode] = useState(false);
   const [resetStep, setResetStep] = useState<'request' | 'verify'>('request');
+
+  useEffect(() => {
+    getServerUrl().then((url) => {
+      if (url) {
+        setServerUrlState(url);
+      }
+    }).catch(() => {
+      // ignore
+    });
+  }, []);
 
   // Sign In inputs
   const [username, setUsername] = useState('');
@@ -97,6 +108,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   return (
     <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Image
+          source={logoImg}
+          style={{ width: 64, height: 64, borderRadius: 16, alignSelf: 'center', marginBottom: 12 }}
+          accessibilityLabel="NoteBook logo"
+        />
         <Text style={[styles.appName, { color: colors.text }]}>NoteBook</Text>
         <Text style={[styles.subtitle, { color: colors.textMuted }]}>
           {isForgotMode ? 'Account Recovery' : 'Connect to your MonsterASP host'}
@@ -108,7 +124,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text }]}
             value={serverUrl}
             onChangeText={setServerUrlState}
-            placeholder="https://yoursite.runasp.net"
+            placeholder="https://mynotebook.runasp.net"
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
           />

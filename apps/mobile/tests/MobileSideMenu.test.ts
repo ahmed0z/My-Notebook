@@ -2,6 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { MobileSideMenu } from '../src/components/MobileSideMenu';
 
+// Mock expo-secure-store (transitive dependency via MobileAvatar -> authStorage)
+vi.mock('expo-secure-store', () => ({
+  setItemAsync: vi.fn(),
+  getItemAsync: vi.fn().mockResolvedValue(null),
+  deleteItemAsync: vi.fn(),
+}));
+
 // Mock ThemeContext
 vi.mock('../src/context/ThemeContext', () => ({
   useTheme: () => ({
@@ -24,6 +31,7 @@ vi.mock('react-native', () => {
   return {
     View: (props: any) => React.createElement('View', props, props.children),
     Text: (props: any) => React.createElement('Text', props, props.children),
+    Image: (props: any) => React.createElement('Image', props),
     TouchableOpacity: (props: any) => React.createElement('TouchableOpacity', props, props.children),
     Modal: (props: any) => React.createElement('Modal', props, props.children),
     Dimensions: {

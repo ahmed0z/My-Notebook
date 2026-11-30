@@ -71,6 +71,7 @@ vi.mock('react-native', () => {
   return {
     View: (props: any) => React.createElement('View', props, props.children),
     Text: (props: any) => React.createElement('Text', props, props.children),
+    Image: (props: any) => React.createElement('Image', props),
     FlatList: (props: any) => React.createElement('FlatList', props, null),
     TouchableOpacity: (props: any) => React.createElement('TouchableOpacity', props, props.children),
     ActivityIndicator: (props: any) => React.createElement('ActivityIndicator', props, props.children),

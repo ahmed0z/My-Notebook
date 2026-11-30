@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ApiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { Sparkles, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 export const SetupPage: React.FC = () => {
   const { login } = useAuth();
@@ -30,9 +30,11 @@ export const SetupPage: React.FC = () => {
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-stone-50 via-white to-stone-100 dark:from-stone-950 dark:via-stone-900 dark:to-stone-950 dark:bg-stone-950 transition-colors">
       <div className="max-w-md w-full bg-white/80 dark:bg-stone-900/90 backdrop-blur-xl p-8 rounded-3xl border border-stone-200/70 dark:border-stone-800 shadow-xl space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-stone-900 dark:bg-stone-800 text-white flex items-center justify-center mx-auto shadow-md border border-transparent dark:border-stone-700">
-            <Sparkles className="w-6 h-6" />
-          </div>
+          <img
+            src="/logo.png"
+            alt="NoteBook"
+            className="w-16 h-16 rounded-2xl mx-auto shadow-md"
+          />
           <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Welcome to NoteBook</h1>
           <p className="text-sm text-stone-500 dark:text-stone-400">
             Create your owner credentials. This is a one-time setup and will lock permanently after creation.

@@ -1,14 +1,18 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, Dimensions } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, Dimensions, Image } from 'react-native';
 import { SpaceDto } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
 import { MobileSpaceSelector } from './MobileSpaceSelector';
+import { MobileAvatar } from './MobileAvatar';
+import logoImg from '../../assets/logo.png';
 
 export interface MobileSideMenuProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate: (screen: 'notes' | 'archive' | 'settings') => void;
   currentScreen: 'notes' | 'archive' | 'settings';
+  username?: string | null;
+  avatarUrl?: string | null;
   spaces?: SpaceDto[];
   activeSpaceId?: string | null;
   onSelectSpace?: (spaceId: string | null) => void;
@@ -34,6 +38,8 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
   onClose,
   onNavigate,
   currentScreen,
+  username = null,
+  avatarUrl = null,
   spaces = [],
   activeSpaceId = null,
   onSelectSpace,
@@ -73,7 +79,14 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
         >
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
-            <Text style={[styles.title, { color: colors.text }]}>NoteBook</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Image
+                source={logoImg}
+                style={{ width: 24, height: 24, borderRadius: 6 }}
+                accessibilityLabel="NoteBook logo"
+              />
+              <Text style={[styles.title, { color: colors.text }]}>NoteBook</Text>
+            </View>
             <TouchableOpacity
               onPress={onClose}
               style={styles.closeBtn}
@@ -140,9 +153,12 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
 
           {/* Footer */}
           <View style={[styles.footer, { borderTopColor: colors.border }]}>
-            <Text style={[styles.footerText, { color: colors.textMuted }]}>
-              NoteBook Mobile
-            </Text>
+            <View style={styles.footerUserRow}>
+              <MobileAvatar avatarUrl={avatarUrl} username={username} size={28} />
+              <Text style={[styles.footerText, { color: colors.textMuted }]}>
+                {username || 'NoteBook Mobile'}
+              </Text>
+            </View>
           </View>
         </View>
       </View>
@@ -222,7 +238,13 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     borderTopWidth: 1,
   },
+  footerUserRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   footerText: {
-    fontSize: 12,
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

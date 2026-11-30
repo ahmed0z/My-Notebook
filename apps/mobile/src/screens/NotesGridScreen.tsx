@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, RefreshControl, Modal, ScrollView } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, RefreshControl, Modal, ScrollView, Image } from 'react-native';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { MobileApiClient } from '../api/mobileClient';
 import { MobileNoteCard } from '../components/MobileNoteCard';
 import { MobileSearchBar } from '../components/MobileSearchBar';
-import { clearToken, clearUsername } from '../storage/authStorage';
+import { clearToken, clearUsername, saveAvatarUrl, saveEmail } from '../storage/authStorage';
 import { useTheme } from '../context/ThemeContext';
+import logoImg from '../../assets/logo.png';
 
 interface NotesGridScreenProps {
   onSelectNote: (note: NoteDto) => void;
@@ -105,6 +106,8 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
   const handleLogoutPress = async () => {
     await clearToken();
     await clearUsername();
+    await saveAvatarUrl(null);
+    await saveEmail(null);
     onLogout();
   };
 
@@ -139,6 +142,13 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
             >
               <Text style={[styles.backBtnText, { color: colors.text }]}>←</Text>
             </TouchableOpacity>
+          )}
+          {!activeSpace && (
+            <Image
+              source={logoImg}
+              style={{ width: 26, height: 26, borderRadius: 6, marginRight: 8 }}
+              accessibilityLabel="NoteBook logo"
+            />
           )}
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
             {activeSpace ? `📁 ${activeSpace.name}` : 'NoteBook'}

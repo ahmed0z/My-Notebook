@@ -1,5 +1,6 @@
 import React from 'react';
 import { SpaceDto } from '@notebook/shared';
+import { Avatar } from './Avatar';
 import { SearchBar } from './SearchBar';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -65,9 +66,12 @@ export const Header: React.FC<HeaderProps> = ({
                 </h1>
               </>
             ) : (
-              <span className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
-                NoteBook
-              </span>
+              <div className="flex items-center gap-2">
+                <img src="/logo.png" alt="NoteBook" className="w-7 h-7 rounded-lg shrink-0" />
+                <span className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
+                  NoteBook
+                </span>
+              </div>
             )}
           </div>
         </div>
@@ -93,23 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {username && (
             <div className="flex items-center gap-1.5 py-1 px-2 rounded-xl bg-stone-100/70 dark:bg-stone-800/60 border border-stone-200/50 dark:border-stone-700/50">
-              {activeAvatar ? (
-                activeAvatar.startsWith('http') || activeAvatar.startsWith('/api') || activeAvatar.startsWith('data:') ? (
-                  <img
-                    src={activeAvatar}
-                    alt={username}
-                    className="w-5 h-5 rounded-full object-cover border border-stone-300 dark:border-stone-600 shadow-sm"
-                  />
-                ) : (
-                  <span className="w-5 h-5 rounded-full bg-stone-200 dark:bg-stone-700 flex items-center justify-center text-xs">
-                    {activeAvatar}
-                  </span>
-                )
-              ) : (
-                <span className="w-5 h-5 rounded-full bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-300 flex items-center justify-center text-xs font-bold uppercase">
-                  {username.charAt(0)}
-                </span>
-              )}
+              <Avatar avatarUrl={activeAvatar} username={username} size="sm" />
               <span className="text-xs font-medium text-stone-700 dark:text-stone-300 hidden sm:inline">
                 {username}
               </span>
