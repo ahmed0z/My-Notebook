@@ -1,0 +1,16 @@
+{
+  "name": "@notebook/desktop",
+  "version": "0.1.3-beta",
+  "private": true,
+  "description": "NoteBook desktop application powered by Electrobun",
+  "scripts": {
+    "prepare-web": "node scripts/prepare-web.mjs",
+    "dev": "node scripts/prepare-web.mjs && electrobun dev --watch",
+    "start": "node scripts/prepare-web.mjs && electrobun dev",
+    "build": "node scripts/prepare-web.mjs && electrobun build --env=stable"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "electrobun": "2.0.7"
+  }
+}
