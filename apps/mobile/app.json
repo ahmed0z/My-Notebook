@@ -12,7 +12,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#eed1ca"
+        "backgroundColor": "#ed695e"
       },
       "package": "com.notebook.app",
       "permissions": [

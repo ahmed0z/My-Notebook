@@ -4,7 +4,7 @@
   "description": "Personal notes and knowledge workspace",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#eed1ca",
+  "theme_color": "#ed695e",
   "background_color": "#fafaf9",
   "icons": [
     {
