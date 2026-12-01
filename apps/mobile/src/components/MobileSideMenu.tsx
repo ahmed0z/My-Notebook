@@ -82,7 +82,7 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Image
                 source={logoImg}
-                style={{ width: 24, height: 24, borderRadius: 6 }}
+                style={{ width: 28, height: 28, borderRadius: 6 }}
                 accessibilityLabel="NoteBook logo"
               />
               <Text style={[styles.title, { color: colors.text }]}>NoteBook</Text>

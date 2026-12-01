@@ -67,7 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
               </>
             ) : (
               <div className="flex items-center gap-2">
-                <img src="/logo.png" alt="NoteBook" className="w-7 h-7 rounded-lg shrink-0" />
+                <img src="/logo.png" alt="NoteBook" className="w-9 h-9 rounded-lg shrink-0 object-contain" />
                 <span className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
                   NoteBook
                 </span>

@@ -239,7 +239,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200/60 dark:border-stone-800">
           <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="NoteBook" className="w-6 h-6 rounded-md shrink-0" />
+            <img src="/logo.png" alt="NoteBook" className="w-7 h-7 rounded-md shrink-0 object-contain" />
             <span className="text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100">
               NoteBook
             </span>
