@@ -1,8 +1,18 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { TextBlockContent, NoteDto, BlockType } from '@notebook/shared';
+import React, { useState, useMemo, useEffect, useId, useCallback, useRef } from 'react';
+import {
+  TextBlockContent,
+  NoteDto,
+  BlockType,
+  StyleRun,
+  adjustRunsForTextChange,
+} from '@notebook/shared';
 import { ArrowUpRight } from 'lucide-react';
 import { NoteAutocomplete } from '../NoteAutocomplete';
 import { SlashCommandMenu, SlashCommandOption } from '../SlashCommandMenu';
+import { useTheme } from '../../../context/ThemeContext';
+import { getEditableSelectionOffsets } from '../formatting/formattingContext';
+import { useRichEditable } from '../formatting/useRichEditable';
+import { parseClipboardTableData } from '../utils/clipboardTableParser';
 
 interface TextBlockProps {
   content: TextBlockContent;
@@ -14,6 +24,20 @@ interface TextBlockProps {
   autoFocus?: boolean;
 }
 
+const LEVEL_CLASSES: Record<TextBlockContent['level'], string> = {
+  paragraph: 'text-base font-normal text-stone-800 dark:text-stone-200',
+  h1: 'text-2xl font-bold text-stone-900 dark:text-white',
+  h2: 'text-xl font-semibold text-stone-900 dark:text-white',
+  h3: 'text-lg font-medium text-stone-900 dark:text-stone-100',
+};
+
+const LEVEL_BASE_FONT_PX: Record<TextBlockContent['level'], number> = {
+  paragraph: 16,
+  h1: 24,
+  h2: 20,
+  h3: 18,
+};
+
 export const TextBlock: React.FC<TextBlockProps> = ({
   content,
   onChange,
@@ -21,55 +45,35 @@ export const TextBlock: React.FC<TextBlockProps> = ({
   onSlashCommand,
   excludeTypes,
   notes,
-  autoFocus
+  autoFocus,
 }) => {
   const currentText = content?.text || '';
   const currentLevel = content?.level || 'paragraph';
+  const currentRuns = content?.runs;
+
+  const { isDark } = useTheme();
+  const instanceId = useId();
+  const targetId = `text-${instanceId}`;
 
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   const [autocompleteQuery, setAutocompleteQuery] = useState('');
   const [showSlashMenu, setShowSlashMenu] = useState(false);
   const [slashQuery, setSlashQuery] = useState('');
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lastAutocompleteCursorRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (autoFocus && textareaRef.current) {
-      textareaRef.current.focus();
-      const len = textareaRef.current.value.length;
-      textareaRef.current.selectionStart = len;
-      textareaRef.current.selectionEnd = len;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const levelClasses = {
-    paragraph: 'text-base font-normal text-stone-800 dark:text-stone-200',
-    h1: 'text-2xl font-bold text-stone-900 dark:text-white',
-    h2: 'text-xl font-semibold text-stone-900 dark:text-white',
-    h3: 'text-lg font-medium text-stone-900 dark:text-stone-100'
-  };
-
-  // Detect completed [[Note Title]] links
-  const detectedLinks = useMemo(() => {
-    if (!currentText) return [];
-    const matches = currentText.match(/\[\[(.*?)\]\]/g) || [];
-    const titles = matches
-      .map(m => m.slice(2, -2).trim())
-      .filter(Boolean);
-    return Array.from(new Set(titles));
-  }, [currentText]);
-
-  const checkTriggers = (text: string, cursorPos: number) => {
+  const checkTriggers = useCallback((text: string, cursorPos: number) => {
     const before = text.slice(0, cursorPos);
 
     // 1. Check [[ autocomplete
     const linkMatch = before.match(/\[\[([^\]\n]*)$/);
     if (linkMatch) {
+      lastAutocompleteCursorRef.current = cursorPos;
       setShowAutocomplete(true);
       setAutocompleteQuery(linkMatch[1]);
       setShowSlashMenu(false);
       return;
     } else {
+      lastAutocompleteCursorRef.current = null;
       setShowAutocomplete(false);
     }
 
@@ -81,60 +85,135 @@ export const TextBlock: React.FC<TextBlockProps> = ({
     } else {
       setShowSlashMenu(false);
     }
-  };
+  }, []);
 
-  const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const val = e.target.value;
-    onChange({ ...content, level: currentLevel, text: val });
-    checkTriggers(val, e.target.selectionStart || val.length);
-  };
+  const emitContentChange = useCallback(
+    (nextText: string, nextRuns: StyleRun[] | undefined, nextLevel = currentLevel) => {
+      const { runs: _prevRuns, ...rest } = content || { text: '', level: currentLevel };
+      onChange(
+        nextRuns && nextRuns.length > 0
+          ? { ...rest, level: nextLevel, text: nextText, runs: nextRuns }
+          : { ...rest, level: nextLevel, text: nextText },
+      );
+    },
+    [content, currentLevel, onChange],
+  );
 
-  const handleCursorEvent = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
-    const target = e.currentTarget;
-    checkTriggers(currentText, target.selectionStart || currentText.length);
-  };
+  const shouldSkipPaste = useCallback(
+    (e: React.ClipboardEvent<HTMLDivElement>, textVal: string) => {
+      if (textVal.trim().length > 0) return false;
+      const textPlain = e.clipboardData?.getData('text/plain') || '';
+      const textHtml = e.clipboardData?.getData('text/html') || '';
+      return Boolean(parseClipboardTableData(textPlain, textHtml)?.isTable);
+    },
+    [],
+  );
+
+  const placeholderText =
+    currentLevel === 'paragraph'
+      ? 'Type something or type "/" for commands...'
+      : 'Heading...';
+
+  const {
+    editableRef,
+    getCurrentText,
+    getCurrentRuns,
+    getSelectionOffsets,
+    setPendingRestoreSelection,
+    focusAtOffset,
+    editableProps,
+  } = useRichEditable({
+    targetId,
+    text: currentText,
+    runs: currentRuns,
+    placeholder: placeholderText,
+    isDark,
+    baseFontPx: LEVEL_BASE_FONT_PX[currentLevel],
+    onTextAndRunsChange: (nextText, nextRuns) => {
+      emitContentChange(nextText, nextRuns);
+    },
+    onAfterTextChange: checkTriggers,
+    onSelectionCheck: checkTriggers,
+    shouldSkipPaste,
+  });
+
+  useEffect(() => {
+    if (autoFocus) {
+      focusAtOffset(getCurrentText().length);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Detect completed [[Note Title]] links
+  const detectedLinks = useMemo(() => {
+    if (!currentText) return [];
+    const matches = currentText.match(/\[\[(.*?)\]\]/g) || [];
+    const titles = matches
+      .map((m) => m.slice(2, -2).trim())
+      .filter(Boolean);
+    return Array.from(new Set(titles));
+  }, [currentText]);
 
   const handleSelectNote = (selectedTitle: string) => {
-    const rawCursor = textareaRef.current?.selectionStart;
-    const cursor = typeof rawCursor === 'number' && rawCursor > 0 ? rawCursor : currentText.length;
-    let before = currentText.slice(0, cursor);
-    let after = currentText.slice(cursor);
+    const textVal = getCurrentText();
+    const runsVal = getCurrentRuns();
+    const el = editableRef.current;
+    const liveCursor = el ? getEditableSelectionOffsets(el)?.start : undefined;
+    const savedTriggerCursor = lastAutocompleteCursorRef.current;
+    const rawCursor =
+      liveCursor !== undefined
+        ? liveCursor
+        : savedTriggerCursor !== null
+          ? Math.min(savedTriggerCursor, textVal.length)
+          : getSelectionOffsets().start;
+    const cursor = rawCursor > 0 ? rawCursor : textVal.length;
+    let before = textVal.slice(0, cursor);
+    let after = textVal.slice(cursor);
 
     let linkIndex = before.lastIndexOf('[[');
     if (linkIndex === -1) {
-      linkIndex = currentText.lastIndexOf('[[');
-      before = currentText.slice(0, linkIndex);
-      after = currentText.slice(linkIndex + 2 + autocompleteQuery.length);
+      linkIndex = textVal.lastIndexOf('[[');
+      if (linkIndex !== -1) {
+        before = textVal.slice(0, linkIndex);
+        after = textVal.slice(linkIndex + 2 + autocompleteQuery.length);
+      }
     }
 
     if (linkIndex !== -1) {
       const newBefore = before.slice(0, linkIndex) + `[[${selectedTitle}]]`;
-      const newAfter = after.startsWith(']]') ? after.slice(2) : after.startsWith(']') ? after.slice(1) : after;
+      const newAfter = after.startsWith(']]')
+        ? after.slice(2)
+        : after.startsWith(']')
+          ? after.slice(1)
+          : after;
       const newText = newBefore + newAfter;
-      onChange({ ...content, level: currentLevel, text: newText });
+      const nextRuns = adjustRunsForTextChange(runsVal, textVal, newText);
+      lastAutocompleteCursorRef.current = null;
+      setPendingRestoreSelection({ start: newBefore.length, end: newBefore.length });
+      emitContentChange(newText, nextRuns.length > 0 ? nextRuns : undefined);
       setShowAutocomplete(false);
       setTimeout(() => {
-        if (textareaRef.current) {
-          textareaRef.current.focus();
-          textareaRef.current.selectionStart = newBefore.length;
-          textareaRef.current.selectionEnd = newBefore.length;
-        }
+        focusAtOffset(newBefore.length);
       }, 0);
     }
   };
 
   const handleSelectSlashCommand = (option: SlashCommandOption) => {
     setShowSlashMenu(false);
+    const textVal = getCurrentText();
+    const runsVal = getCurrentRuns();
     // Remove the slash command text (e.g. "/todo" or "/")
-    const cleanedText = currentText.replace(/(?:^|\n)\/([a-zA-Z0-9]*)$/, '').trim();
+    const cleanedText = textVal.replace(/(?:^|\n)\/([a-zA-Z0-9]*)$/, '').trim();
 
     if (option.type === 'text') {
-      onChange({
-        ...content,
-        level: option.level || 'paragraph',
-        text: cleanedText
-      });
-      setTimeout(() => textareaRef.current?.focus(), 0);
+      const nextRuns = adjustRunsForTextChange(runsVal, textVal, cleanedText);
+      setPendingRestoreSelection({ start: cleanedText.length, end: cleanedText.length });
+      emitContentChange(
+        cleanedText,
+        nextRuns.length > 0 ? nextRuns : undefined,
+        option.level || 'paragraph',
+      );
+      setTimeout(() => focusAtOffset(cleanedText.length), 0);
       return;
     }
 
@@ -146,7 +225,7 @@ export const TextBlock: React.FC<TextBlockProps> = ({
   const handleLinkClick = (title: string) => {
     if (!onOpenNote) return;
     if (notes && notes.length > 0) {
-      const found = notes.find(n => n.title.toLowerCase() === title.toLowerCase());
+      const found = notes.find((n) => n.title.toLowerCase() === title.toLowerCase());
       if (found) {
         onOpenNote(found.id);
         return;
@@ -157,24 +236,24 @@ export const TextBlock: React.FC<TextBlockProps> = ({
 
   return (
     <div className="group/block relative w-full">
-      {/* Text Area */}
-      <textarea
-        ref={textareaRef}
-        autoFocus={autoFocus}
-        value={currentText}
-        placeholder={currentLevel === 'paragraph' ? 'Type something or type "/" for commands...' : 'Heading...'}
+      {/* Rich ContentEditable Area */}
+      <div
+        ref={editableRef}
+        {...editableProps}
+        role="textbox"
+        aria-multiline="true"
         aria-label="Text block content"
-        onChange={handleTextChange}
-        onFocus={handleCursorEvent}
-        onClick={handleCursorEvent}
-        onKeyUp={handleCursorEvent}
-        rows={Math.max(1, currentText.split('\n').length)}
-        className={`w-full bg-transparent resize-none border-none focus:outline-none placeholder-stone-400 dark:placeholder-stone-500 select-text ${levelClasses[currentLevel]}`}
+        data-value={currentText}
+        data-level={currentLevel}
+        className={`w-full bg-transparent border-none focus:outline-none select-text whitespace-pre-wrap break-words min-h-[1.5em] empty:before:content-[attr(placeholder)] empty:before:text-stone-400 dark:empty:before:text-stone-500 empty:before:pointer-events-none ${LEVEL_CLASSES[currentLevel]}`}
       />
 
       {/* Slash Command Menu */}
       {showSlashMenu && (
-        <div className="absolute top-8 left-0 z-50">
+        <div
+          className="absolute top-8 left-0 z-50"
+          onMouseDown={(e) => e.preventDefault()}
+        >
           <SlashCommandMenu
             filterText={slashQuery}
             onSelect={handleSelectSlashCommand}
@@ -186,13 +265,18 @@ export const TextBlock: React.FC<TextBlockProps> = ({
 
       {/* [[ Autocomplete Popup */}
       {showAutocomplete && (
-        <NoteAutocomplete
-          query={autocompleteQuery}
-          notes={notes}
-          onSelect={handleSelectNote}
-          onClose={() => setShowAutocomplete(false)}
-          position={{ top: 32, left: 0 }}
-        />
+        <div onMouseDown={(e) => e.preventDefault()}>
+          <NoteAutocomplete
+            query={autocompleteQuery}
+            notes={notes}
+            onSelect={handleSelectNote}
+            onClose={() => {
+              lastAutocompleteCursorRef.current = null;
+              setShowAutocomplete(false);
+            }}
+            position={{ top: 32, left: 0 }}
+          />
+        </div>
       )}
 
       {/* Rendered Note Link Badges */}

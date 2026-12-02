@@ -1,8 +1,20 @@
-import React, { useRef, useState, useEffect, useLayoutEffect, useCallback } from 'react';
-import { TableBlockContent } from '@notebook/shared';
+import React, { useRef, useState, useEffect, useLayoutEffect, useCallback, useId } from 'react';
+import {
+  BgColorToken,
+  InlineStyle,
+  StyleRun,
+  TableBlockContent,
+  resolveBgColorHex,
+} from '@notebook/shared';
 import { Plus, GripVertical, MoreHorizontal, SlidersHorizontal } from 'lucide-react';
+import { useTheme } from '../../../context/ThemeContext';
+import {
+  FormattingActiveState,
+  readPlainEditableText,
+  useFormatting,
+} from '../formatting/formattingContext';
 import { parseClipboardTableData } from '../utils/clipboardTableParser';
-import { TableCell, CellNavDirection } from './TableCell';
+import { TableCell, TableCellHandle, CellNavDirection } from './TableCell';
 import {
   RowActionMenu,
   ColumnActionMenu,
@@ -28,6 +40,11 @@ import {
   sortCol,
   reorderCol,
   clearRangeCells,
+  applyStyleToTableRange,
+  applyCellBackgroundToRange,
+  clearFormattingInTableRange,
+  getActiveStyleInTableRange,
+  trimTableFormatting,
 } from './tableUtils';
 
 interface TableBlockProps {
@@ -75,11 +92,6 @@ function parseCsvLine(line: string): string[] {
   return result;
 }
 
-function readEditableText(el: HTMLElement): string {
-  const raw = el.innerText !== undefined ? el.innerText : (el.textContent || '');
-  return raw.replace(/\r\n/g, '\n');
-}
-
 function placeCaret(el: HTMLElement, position: 'start' | 'end') {
   try {
     const selection = window.getSelection();
@@ -92,6 +104,137 @@ function placeCaret(el: HTMLElement, position: 'start' | 'end') {
   } catch {
     // Selection API may not be fully supported in headless environments
   }
+}
+
+function assignPrunedRuns(
+  updated: TableBlockContent,
+  colRuns?: (StyleRun[] | undefined)[],
+  cellRuns?: (StyleRun[] | undefined)[][],
+): void {
+  if (colRuns !== undefined) {
+    if (colRuns.some((runs) => runs && runs.length > 0)) {
+      updated.columnRuns = colRuns;
+    } else {
+      delete updated.columnRuns;
+    }
+  }
+  if (cellRuns !== undefined) {
+    if (cellRuns.some((row) => row.some((runs) => runs && runs.length > 0))) {
+      updated.cellRuns = cellRuns;
+    } else {
+      delete updated.cellRuns;
+    }
+  }
+}
+
+function updateTableCellContent(
+  base: TableBlockContent,
+  rowIndex: number,
+  colIndex: number,
+  val: string,
+  nextRuns?: StyleRun[],
+): TableBlockContent {
+  const cleanedRuns = nextRuns && nextRuns.length > 0 ? nextRuns : undefined;
+
+  if (rowIndex === -1) {
+    const nextCols = base.columns.map((c, ci) => (ci === colIndex ? val : c));
+    const updated: TableBlockContent = { ...base, columns: nextCols };
+    if (cleanedRuns !== undefined || base.columnRuns !== undefined) {
+      const colRuns = nextCols.map((_, ci) =>
+        ci === colIndex ? cleanedRuns : base.columnRuns?.[ci],
+      );
+      assignPrunedRuns(updated, colRuns, undefined);
+    }
+    return updated;
+  }
+
+  const nextRows = base.rows.map((r, ri) =>
+    ri === rowIndex ? r.map((c, ci) => (ci === colIndex ? val : c)) : r,
+  );
+  const updated: TableBlockContent = { ...base, rows: nextRows };
+  if (cleanedRuns !== undefined || base.cellRuns !== undefined) {
+    const cellRuns = nextRows.map((row, ri) =>
+      row.map((_, ci) =>
+        ri === rowIndex && ci === colIndex ? cleanedRuns : base.cellRuns?.[ri]?.[ci],
+      ),
+    );
+    assignPrunedRuns(updated, undefined, cellRuns);
+  }
+  return updated;
+}
+
+function applyGridPaste(
+  base: TableBlockContent,
+  pasteGrid: string[][],
+  startRow: number,
+  startCol: number,
+): TableBlockContent {
+  const pasteRowCount = pasteGrid.length;
+  const pasteColCount = pasteGrid[0].length;
+  const actualStartCol = Math.max(0, startCol);
+
+  const reqCols = Math.max(base.columns.length, actualStartCol + pasteColCount);
+  const reqRows =
+    startRow === -1
+      ? Math.max(base.rows.length, pasteRowCount - 1)
+      : Math.max(base.rows.length, Math.max(0, startRow) + pasteRowCount);
+
+  const newCols = [...base.columns];
+  while (newCols.length < reqCols) {
+    newCols.push(`Column ${newCols.length + 1}`);
+  }
+
+  const newRows = base.rows.map((r) => {
+    const rowCopy = [...r];
+    while (rowCopy.length < reqCols) rowCopy.push('');
+    return rowCopy;
+  });
+  while (newRows.length < reqRows) {
+    newRows.push(new Array<string>(reqCols).fill(''));
+  }
+
+  const nextColRuns = base.columnRuns
+    ? Array.from({ length: reqCols }, (_, c) => base.columnRuns?.[c])
+    : undefined;
+  const nextCellRuns = base.cellRuns
+    ? Array.from({ length: reqRows }, (_, r) =>
+        Array.from({ length: reqCols }, (_, c) => base.cellRuns?.[r]?.[c]),
+      )
+    : undefined;
+
+  if (startRow === -1) {
+    for (let c = 0; c < pasteColCount; c++) {
+      if (pasteGrid[0][c]) {
+        newCols[actualStartCol + c] = pasteGrid[0][c];
+        if (nextColRuns) {
+          nextColRuns[actualStartCol + c] = undefined;
+        }
+      }
+    }
+    for (let r = 1; r < pasteRowCount; r++) {
+      for (let c = 0; c < pasteColCount; c++) {
+        newRows[r - 1][actualStartCol + c] = pasteGrid[r][c];
+        if (nextCellRuns) {
+          nextCellRuns[r - 1][actualStartCol + c] = undefined;
+        }
+      }
+    }
+  } else {
+    const actualStartRow = Math.max(0, startRow);
+    for (let r = 0; r < pasteRowCount; r++) {
+      for (let c = 0; c < pasteColCount; c++) {
+        newRows[actualStartRow + r][actualStartCol + c] = pasteGrid[r][c];
+        if (nextCellRuns) {
+          nextCellRuns[actualStartRow + r][actualStartCol + c] = undefined;
+        }
+      }
+    }
+  }
+
+  const updated: TableBlockContent = { ...base, columns: newCols, rows: newRows };
+  assignPrunedRuns(updated, nextColRuns, nextCellRuns);
+
+  return trimTableFormatting(updated);
 }
 
 function writeClipboardText(text: string): void {
@@ -127,10 +270,16 @@ function findGapIndex(clientPos: number, rects: DOMRect[], axis: 'x' | 'y'): num
 }
 
 export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => {
+  const { isDark } = useTheme();
+  const formatting = useFormatting();
+  const tableInstanceId = useId();
+  const tableTargetId = `table-${tableInstanceId}`;
+
   const tableRef = useRef<HTMLDivElement>(null);
   const tableBoxRef = useRef<HTMLDivElement>(null);
   const tableElRef = useRef<HTMLTableElement>(null);
   const thRefs = useRef<(HTMLTableCellElement | null)[]>([]);
+  const cellHandlesRef = useRef<Map<string, TableCellHandle>>(new Map());
 
   const [copied, setCopied] = useState(false);
   const [pasted, setPasted] = useState(false);
@@ -181,6 +330,10 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
   activeMenuRef.current = activeMenu;
   const selectedRangeRef = useRef(selectedRange);
   selectedRangeRef.current = selectedRange;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const formattingRef = useRef(formatting);
+  formattingRef.current = formatting;
 
   const getNormalizedContent = useCallback((): TableBlockContent => {
     return {
@@ -189,6 +342,164 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
       rows: rowsRef.current,
     };
   }, []);
+
+  const updateSelectedRange = useCallback((next: CellRange | null) => {
+    selectedRangeRef.current = next;
+    setSelectedRange(next);
+  }, []);
+
+  const registerCellHandle = useCallback(
+    (rowIndex: number, colIndex: number, handle: TableCellHandle | null) => {
+      const key = `${rowIndex},${colIndex}`;
+      if (handle) {
+        cellHandlesRef.current.set(key, handle);
+      } else {
+        cellHandlesRef.current.delete(key);
+      }
+    },
+    [],
+  );
+
+  // Register TableBlock as a unified FormattingContext target
+  useEffect(() => {
+    const unregister = formattingRef.current.registerTarget({
+      id: tableTargetId,
+      getActiveState: (): FormattingActiveState => {
+        const range = selectedRangeRef.current;
+        if (range) {
+          const active = getActiveStyleInTableRange(getNormalizedContent(), range);
+          return {
+            hasTarget: true,
+            isTableSelection: true,
+            style: active.style,
+            mixed: active.mixed,
+            ...(active.cellBg !== undefined ? { cellBg: active.cellBg } : {}),
+            ...(active.cellBgMixed ? { cellBgMixed: true } : {}),
+          };
+        }
+
+        const focused = focusedCellRef.current;
+        if (focused) {
+          const handle = cellHandlesRef.current.get(`${focused.row},${focused.col}`);
+          if (handle) {
+            const inline = handle.getActiveInlineState();
+            if (inline.isCollapsed) {
+              const bg = contentRef.current.cellBackgrounds?.[`${focused.row},${focused.col}`];
+              return {
+                hasTarget: true,
+                isCellSelected: true,
+                style: inline.style,
+                mixed: inline.mixed,
+                ...(bg && bg !== 'none' ? { cellBg: bg } : {}),
+              };
+            }
+            return {
+              hasTarget: true,
+              isCellSelected: false,
+              style: inline.style,
+              mixed: inline.mixed,
+            };
+          }
+        }
+
+        return { hasTarget: false, style: {}, mixed: {} };
+      },
+
+      applyStyle: (patch: Partial<InlineStyle>) => {
+        const range = selectedRangeRef.current;
+        if (range) {
+          onChangeRef.current(applyStyleToTableRange(getNormalizedContent(), range, patch));
+          return;
+        }
+
+        const focused = focusedCellRef.current;
+        if (focused) {
+          const handle = cellHandlesRef.current.get(`${focused.row},${focused.col}`);
+          handle?.applyInlineStyle(patch);
+        }
+      },
+
+      applyBgColor: (bg: BgColorToken) => {
+        const range = selectedRangeRef.current;
+        if (range) {
+          onChangeRef.current(applyCellBackgroundToRange(getNormalizedContent(), range, bg));
+          return;
+        }
+
+        const focused = focusedCellRef.current;
+        if (focused) {
+          const handle = cellHandlesRef.current.get(`${focused.row},${focused.col}`);
+          if (handle) {
+            const { start, end } = handle.getSelectionOffsets();
+            if (start < end) {
+              handle.applyInlineStyle({ bg });
+              return;
+            }
+          }
+          onChangeRef.current(
+            applyCellBackgroundToRange(
+              getNormalizedContent(),
+              { start: focused, end: focused },
+              bg,
+            ),
+          );
+        }
+      },
+
+      clearFormatting: () => {
+        const range = selectedRangeRef.current;
+        if (range) {
+          onChangeRef.current(clearFormattingInTableRange(getNormalizedContent(), range));
+          return;
+        }
+
+        const focused = focusedCellRef.current;
+        if (focused) {
+          const handle = cellHandlesRef.current.get(`${focused.row},${focused.col}`);
+          if (handle) {
+            const { start, end } = handle.getSelectionOffsets();
+            if (start < end) {
+              handle.clearInlineFormatting(false);
+              return;
+            }
+            handle.resetLocalRuns();
+          }
+
+          const base = getNormalizedContent();
+          const cellRuns =
+            focused.row === -1
+              ? base.columnRuns?.[focused.col]
+              : base.cellRuns?.[focused.row]?.[focused.col];
+          const cellBg = base.cellBackgrounds?.[`${focused.row},${focused.col}`];
+          if ((cellRuns && cellRuns.length > 0) || (cellBg && cellBg !== 'none')) {
+            onChangeRef.current(
+              clearFormattingInTableRange(base, { start: focused, end: focused }),
+            );
+          }
+        }
+      },
+    });
+
+    return unregister;
+  }, [formatting.registerTarget, tableTargetId, getNormalizedContent]);
+
+  useEffect(() => {
+    if (selectedRange) {
+      formattingRef.current.setActiveTarget(tableTargetId);
+      formattingRef.current.notifySelectionChange(tableTargetId);
+    } else if (
+      !focusedCellRef.current &&
+      formattingRef.current.activeTargetId === tableTargetId
+    ) {
+      formattingRef.current.setActiveTarget(null);
+    }
+  }, [selectedRange, tableTargetId]);
+
+  useEffect(() => {
+    if (formattingRef.current.activeTargetId === tableTargetId) {
+      formattingRef.current.notifySelectionChange(tableTargetId);
+    }
+  }, [content, tableTargetId]);
 
   const flashCopied = useCallback(() => {
     setCopied(true);
@@ -281,14 +592,21 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
 
   const focusCell = useCallback(
     (r: number, c: number, caret: 'start' | 'end' = 'end') => {
-      const cellEl = getCellEditable(r, c);
+      const handle = cellHandlesRef.current.get(`${r},${c}`);
+      const cellEl = handle?.getElement() ?? getCellEditable(r, c);
       if (!cellEl) return;
-      cellEl.focus();
+      if (handle) {
+        handle.focus(caret);
+      } else {
+        cellEl.focus();
+        placeCaret(cellEl, caret);
+      }
       focusedCellRef.current = { row: r, col: c };
       anchorRef.current = { row: r, col: c };
-      placeCaret(cellEl, caret);
+      formattingRef.current.setActiveTarget(tableTargetId);
+      formattingRef.current.notifySelectionChange(tableTargetId);
     },
-    [getCellEditable]
+    [getCellEditable, tableTargetId]
   );
 
   useEffect(() => {
@@ -300,27 +618,57 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
   }, [rows.length, columns.length, focusCell]);
 
   const selectWholeTable = useCallback(() => {
-    setSelectedRange({
+    updateSelectedRange({
       start: { row: -1, col: 0 },
       end: { row: rowsRef.current.length - 1, col: columnsRef.current.length - 1 },
     });
-  }, []);
+  }, [updateSelectedRange]);
 
   const updateCellValue = useCallback(
-    (rowIndex: number, colIndex: number, val: string) => {
+    (rowIndex: number, colIndex: number, val: string, nextRuns?: StyleRun[]) => {
       const base = getNormalizedContent();
-      if (rowIndex === -1) {
-        const nextCols = base.columns.map((c, ci) => (ci === colIndex ? val : c));
-        onChange({ ...base, columns: nextCols });
-        return;
-      }
-      const nextRows = base.rows.map((r, ri) =>
-        ri === rowIndex ? r.map((c, ci) => (ci === colIndex ? val : c)) : r
-      );
-      onChange({ ...base, rows: nextRows });
+      onChange(updateTableCellContent(base, rowIndex, colIndex, val, nextRuns));
     },
     [getNormalizedContent, onChange]
   );
+
+  const handleCellFocus = useCallback(
+    (r: number, c: number) => {
+      focusedCellRef.current = { row: r, col: c };
+      anchorRef.current = { row: r, col: c };
+      formattingRef.current.setActiveTarget(tableTargetId);
+      formattingRef.current.notifySelectionChange(tableTargetId);
+    },
+    [tableTargetId],
+  );
+
+  const handleCellBlur = useCallback(
+    (r: number, c: number, relatedTarget: EventTarget | null) => {
+      const related = relatedTarget as HTMLElement | null;
+      const movingInsideTable = Boolean(related && tableRef.current?.contains(related));
+      const movingToToolbar = Boolean(related?.closest?.('[data-testid="formatting-bar"]'));
+
+      if (!movingInsideTable && !movingToToolbar) {
+        if (
+          focusedCellRef.current &&
+          focusedCellRef.current.row === r &&
+          focusedCellRef.current.col === c
+        ) {
+          focusedCellRef.current = null;
+        }
+        if (!selectedRangeRef.current && formattingRef.current.activeTargetId === tableTargetId) {
+          formattingRef.current.setActiveTarget(null);
+        }
+      } else if (movingToToolbar) {
+        formattingRef.current.notifySelectionChange(tableTargetId);
+      }
+    },
+    [tableTargetId],
+  );
+
+  const handleCellSelectionStateChange = useCallback(() => {
+    formattingRef.current.notifySelectionChange(tableTargetId);
+  }, [tableTargetId]);
 
   const handleCellNavigate = useCallback(
     (direction: CellNavDirection, rowIndex: number, colIndex: number) => {
@@ -334,16 +682,8 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
           focusCell(rowIndex + 1, 0, 'end');
         } else {
           const base = getNormalizedContent();
-          const newRow = new Array<string>(colCount).fill('');
-          const newRowHeights = base.rowHeights
-            ? [...base.rowHeights, DEFAULT_ROW_HEIGHT]
-            : undefined;
           pendingFocusRef.current = { row: rowCount, col: 0, caret: 'start' };
-          onChange({
-            ...base,
-            rows: [...base.rows, newRow],
-            ...(newRowHeights !== undefined ? { rowHeights: newRowHeights } : {}),
-          });
+          onChange(insertRowAt(base, base.rows.length - 1, 'below'));
         }
         return;
       }
@@ -390,8 +730,10 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
   const handleEscapeToSelect = useCallback((rowIndex: number, colIndex: number) => {
     const coord = { row: rowIndex, col: colIndex };
     anchorRef.current = coord;
-    setSelectedRange({ start: coord, end: coord });
-  }, []);
+    focusedCellRef.current = null;
+    updateSelectedRange({ start: coord, end: coord });
+    formattingRef.current.setActiveTarget(tableTargetId);
+  }, [tableTargetId, updateSelectedRange]);
 
   const handleCellMouseDown = (e: React.MouseEvent, r: number, c: number) => {
     if (e.button !== 0) return;
@@ -402,22 +744,23 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
 
     if (e.shiftKey) {
       e.preventDefault();
-      blurActiveEditable();
-      window.getSelection()?.removeAllRanges();
       const anchor =
         anchorRef.current ??
         focusedCellRef.current ??
         selectedRange?.start ??
         { row: r, col: c };
       anchorRef.current = anchor;
-      setSelectedRange({ start: anchor, end: { row: r, col: c } });
+      focusedCellRef.current = null;
+      updateSelectedRange({ start: anchor, end: { row: r, col: c } });
+      blurActiveEditable();
+      window.getSelection()?.removeAllRanges();
       return;
     }
 
     dragStartRef.current = { row: r, col: c };
     anchorRef.current = { row: r, col: c };
     setIsSelecting(true);
-    setSelectedRange(null);
+    updateSelectedRange(null);
   };
 
   const handleCellMouseEnter = (r: number, c: number) => {
@@ -426,9 +769,10 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
     if (!isSelecting || !dragStartRef.current) return;
     const start = dragStartRef.current;
     if (start.row !== r || start.col !== c || selectedRange !== null) {
+      focusedCellRef.current = null;
+      updateSelectedRange({ start, end: { row: r, col: c } });
       blurActiveEditable();
       window.getSelection()?.removeAllRanges();
-      setSelectedRange({ start, end: { row: r, col: c } });
     }
   };
 
@@ -556,12 +900,13 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
         return;
       }
 
-      blurActiveEditable();
-      window.getSelection()?.removeAllRanges();
-      setSelectedRange({
+      focusedCellRef.current = null;
+      updateSelectedRange({
         start: { row: ri, col: 0 },
         end: { row: ri, col: columnsRef.current.length - 1 },
       });
+      blurActiveEditable();
+      window.getSelection()?.removeAllRanges();
 
       const currentMenu = activeMenuRef.current;
       if (currentMenu?.type === 'row' && currentMenu.index === ri) {
@@ -628,12 +973,13 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
         return;
       }
 
-      blurActiveEditable();
-      window.getSelection()?.removeAllRanges();
-      setSelectedRange({
+      focusedCellRef.current = null;
+      updateSelectedRange({
         start: { row: -1, col: ci },
         end: { row: rowsRef.current.length - 1, col: ci },
       });
+      blurActiveEditable();
+      window.getSelection()?.removeAllRanges();
 
       const currentMenu = activeMenuRef.current;
       if (currentMenu?.type === 'col' && currentMenu.index === ci) {
@@ -665,7 +1011,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
       if (selectedRangeRef.current && !isEditingCell && !activeMenuRef.current) {
         e.preventDefault();
         e.stopPropagation();
-        setSelectedRange(null);
+        updateSelectedRange(null);
       }
     };
 
@@ -745,7 +1091,9 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
         !e.altKey
       ) {
         e.preventDefault();
-        const cellEl = getCellEditable(minR, minC);
+        const handle = cellHandlesRef.current.get(`${minR},${minC}`);
+        handle?.clearPendingStyle();
+        const cellEl = handle?.getElement() ?? getCellEditable(minR, minC);
         if (cellEl) {
           cellEl.textContent = e.key;
           cellEl.focus();
@@ -753,16 +1101,26 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
           anchorRef.current = { row: minR, col: minC };
           placeCaret(cellEl, 'end');
         }
-        setSelectedRange(null);
-        updateCellValue(minR, minC, e.key);
+        updateSelectedRange(null);
+        updateCellValue(minR, minC, e.key, undefined);
       }
     };
 
     const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest?.('[data-testid="formatting-bar"]') ||
+        target?.closest?.('[data-testid="formatting-bar-toggle"]')
+      ) {
+        return;
+      }
       if (tableRef.current && !tableRef.current.contains(e.target as Node)) {
-        setSelectedRange(null);
+        updateSelectedRange(null);
         anchorRef.current = null;
         focusedCellRef.current = null;
+        if (formattingRef.current.activeTargetId === tableTargetId) {
+          formattingRef.current.setActiveTarget(null);
+        }
       }
     };
 
@@ -785,60 +1143,28 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
     onChange,
     getCellEditable,
     updateCellValue,
+    updateSelectedRange,
+    tableTargetId,
   ]);
 
   // Outside-edge + actions
   const addColumn = () => {
     const base = getNormalizedContent();
-    const newCols = [...base.columns, ''];
-    const newRows = base.rows.map((r) => [...r, '']);
-    const newColWidths = base.columnWidths
-      ? [...base.columnWidths, DEFAULT_COL_WIDTH]
-      : undefined;
     pendingFocusRef.current = { row: -1, col: base.columns.length, caret: 'start' };
-    onChange({
-      ...base,
-      columns: newCols,
-      rows: newRows,
-      ...(newColWidths !== undefined ? { columnWidths: newColWidths } : {}),
-    });
+    onChange(insertColAt(base, base.columns.length - 1, 'right'));
   };
 
   const addRow = () => {
     const base = getNormalizedContent();
-    const newRow = new Array<string>(base.columns.length).fill('');
-    const newRowHeights = base.rowHeights
-      ? [...base.rowHeights, DEFAULT_ROW_HEIGHT]
-      : undefined;
     pendingFocusRef.current = { row: base.rows.length, col: 0, caret: 'start' };
-    onChange({
-      ...base,
-      rows: [...base.rows, newRow],
-      ...(newRowHeights !== undefined ? { rowHeights: newRowHeights } : {}),
-    });
+    onChange(insertRowAt(base, base.rows.length - 1, 'below'));
   };
 
   const addRowAndColumn = () => {
     const base = getNormalizedContent();
-    const newCols = [...base.columns, ''];
-    const newRows = [
-      ...base.rows.map((r) => [...r, '']),
-      new Array<string>(newCols.length).fill(''),
-    ];
-    const newColWidths = base.columnWidths
-      ? [...base.columnWidths, DEFAULT_COL_WIDTH]
-      : undefined;
-    const newRowHeights = base.rowHeights
-      ? [...base.rowHeights, DEFAULT_ROW_HEIGHT]
-      : undefined;
     pendingFocusRef.current = { row: base.rows.length, col: base.columns.length, caret: 'start' };
-    onChange({
-      ...base,
-      columns: newCols,
-      rows: newRows,
-      ...(newColWidths !== undefined ? { columnWidths: newColWidths } : {}),
-      ...(newRowHeights !== undefined ? { rowHeights: newRowHeights } : {}),
-    });
+    const withRow = insertRowAt(base, base.rows.length - 1, 'below');
+    onChange(insertColAt(withRow, base.columns.length - 1, 'right'));
   };
 
   // Clipboard Copy / Cut / Paste
@@ -902,7 +1228,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
             selectedHeaders
               .map((th) => {
                 const editable = th.querySelector<HTMLElement>('[contenteditable]');
-                return escapeTsvCell(readEditableText(editable ?? (th as HTMLElement)));
+                return escapeTsvCell(readPlainEditableText(editable ?? (th as HTMLElement)));
               })
               .join('\t')
           );
@@ -917,7 +1243,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
               selectedRowTd
                 .map((td) => {
                   const editable = td.querySelector<HTMLElement>('[contenteditable]');
-                  return escapeTsvCell(readEditableText(editable ?? (td as HTMLElement)));
+                  return escapeTsvCell(readPlainEditableText(editable ?? (td as HTMLElement)));
                 })
                 .join('\t')
             );
@@ -989,68 +1315,8 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
     const tableData = parseClipboardTableData(text, html);
     if (tableData && tableData.rawGrid.length > 0) {
       e.preventDefault();
-      const pasteGrid = tableData.rawGrid;
-      const pasteRowCount = pasteGrid.length;
-      const pasteColCount = pasteGrid[0].length;
-
-      if (startRow === -1) {
-        const reqCols = Math.max(base.columns.length, startCol + pasteColCount);
-        const reqRows = Math.max(base.rows.length, pasteRowCount - 1);
-
-        const newCols = [...base.columns];
-        while (newCols.length < reqCols) {
-          newCols.push(`Column ${newCols.length + 1}`);
-        }
-        for (let c = 0; c < pasteColCount; c++) {
-          newCols[startCol + c] = pasteGrid[0][c] || newCols[startCol + c];
-        }
-
-        const newRows = base.rows.map((r) => {
-          const rowCopy = [...r];
-          while (rowCopy.length < reqCols) rowCopy.push('');
-          return rowCopy;
-        });
-        while (newRows.length < reqRows) {
-          newRows.push(new Array<string>(reqCols).fill(''));
-        }
-
-        for (let r = 1; r < pasteRowCount; r++) {
-          for (let c = 0; c < pasteColCount; c++) {
-            newRows[r - 1][startCol + c] = pasteGrid[r][c];
-          }
-        }
-
-        onChange({ ...base, columns: newCols, rows: newRows });
-      } else {
-        const actualStartRow = Math.max(0, startRow);
-        const actualStartCol = Math.max(0, startCol);
-
-        const reqCols = Math.max(base.columns.length, actualStartCol + pasteColCount);
-        const reqRows = Math.max(base.rows.length, actualStartRow + pasteRowCount);
-
-        const newCols = [...base.columns];
-        while (newCols.length < reqCols) {
-          newCols.push(`Column ${newCols.length + 1}`);
-        }
-
-        const newRows = base.rows.map((r) => {
-          const rowCopy = [...r];
-          while (rowCopy.length < reqCols) rowCopy.push('');
-          return rowCopy;
-        });
-        while (newRows.length < reqRows) {
-          newRows.push(new Array<string>(reqCols).fill(''));
-        }
-
-        for (let r = 0; r < pasteRowCount; r++) {
-          for (let c = 0; c < pasteColCount; c++) {
-            newRows[actualStartRow + r][actualStartCol + c] = pasteGrid[r][c];
-          }
-        }
-
-        onChange({ ...base, columns: newCols, rows: newRows });
-      }
-
+      e.stopPropagation();
+      onChange(applyGridPaste(base, tableData.rawGrid, startRow, startCol));
       flashPasted();
       return;
     }
@@ -1083,6 +1349,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
     const maxCols = parsedRows.length > 0 ? Math.max(...parsedRows.map((r) => r.length)) : 0;
     if (parsedRows.length >= 2) {
       e.preventDefault();
+      e.stopPropagation();
       const normalizedRows = parsedRows.map((r) => {
         const row = [...r];
         while (row.length < maxCols) row.push('');
@@ -1090,7 +1357,14 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
       });
       const newColumns = normalizedRows[0].map((c, i) => c.trim() || `Column ${i + 1}`);
       const newRows = normalizedRows.slice(1);
-      onChange({ ...base, columns: newColumns, rows: newRows });
+      const { columnRuns: _cr, cellRuns: _csr, ...rest } = base;
+      onChange(
+        trimTableFormatting({
+          ...rest,
+          columns: newColumns,
+          rows: newRows,
+        }),
+      );
       flashPasted();
     }
   };
@@ -1164,7 +1438,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
       onPaste={handlePaste}
       onCopy={handleContainerCopy}
       onCut={handleContainerCut}
-      className="relative w-full my-2 group/table select-none"
+      className="relative w-full my-0.5 group/table select-none"
     >
       {/* Horizontal scroll container */}
       <div className="w-full overflow-x-auto custom-scrollbar">
@@ -1173,7 +1447,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
             setHoveredRow(null);
             setHoveredCol(null);
           }}
-          className={`relative inline-block pt-4 pl-4 pr-6 pb-6 ${
+          className={`relative inline-block pt-3 pl-4 pr-5 pb-1.5 ${
             fitToWidth ? 'min-w-full' : ''
           }`}
         >
@@ -1200,6 +1474,10 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                       const isHeaderStyled = hasHeaderRow || (hasHeaderColumn && ci === 0);
                       const isSelected = isCellInRange(-1, ci, selectedRange);
                       const boxShadow = computeSelectionBoxShadow(-1, ci, selectedRange);
+                      const cellBgHex = resolveBgColorHex(
+                        content.cellBackgrounds?.[`-1,${ci}`],
+                        isDark,
+                      );
 
                       return (
                         <th
@@ -1213,6 +1491,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                             width: `${activeColWidths[ci]}px`,
                             minHeight: `${DEFAULT_ROW_HEIGHT}px`,
                             height: 'auto',
+                            ...(cellBgHex ? { backgroundColor: cellBgHex } : {}),
                             ...(boxShadow ? { boxShadow } : {}),
                           }}
                           onMouseDown={(e) => handleCellMouseDown(e, -1, ci)}
@@ -1220,7 +1499,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                           className={`table-header-cell p-0 align-top text-left relative ${gridBorderClass} transition-colors ${
                             isSelected
                               ? selectedCellFill
-                              : isHeaderStyled
+                              : !cellBgHex && isHeaderStyled
                                 ? headerCellFill
                                 : ''
                           }`}
@@ -1258,17 +1537,19 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                           )}
 
                           <TableCell
+                            ref={(handle) => registerCellHandle(-1, ci, handle)}
                             value={col}
+                            runs={content.columnRuns?.[ci]}
                             rowIndex={-1}
                             colIndex={ci}
                             isHeaderCell={isHeaderStyled}
-                            onChange={(val) => updateCellValue(-1, ci, val)}
+                            isDark={isDark}
+                            onChange={(val, nextRuns) => updateCellValue(-1, ci, val, nextRuns)}
                             onNavigate={handleCellNavigate}
                             onEscapeToSelect={handleEscapeToSelect}
-                            onFocusCell={(r, c) => {
-                              focusedCellRef.current = { row: r, col: c };
-                              anchorRef.current = { row: r, col: c };
-                            }}
+                            onFocusCell={handleCellFocus}
+                            onBlurCell={handleCellBlur}
+                            onSelectionStateChange={handleCellSelectionStateChange}
                             className="px-2.5 py-1.5 min-h-[1.75rem] leading-[1.45]"
                           />
                         </th>
@@ -1288,6 +1569,10 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                           const isHeaderStyled = hasHeaderColumn && ci === 0;
                           const isSelected = isCellInRange(ri, ci, selectedRange);
                           const boxShadow = computeSelectionBoxShadow(ri, ci, selectedRange);
+                          const cellBgHex = resolveBgColorHex(
+                            content.cellBackgrounds?.[`${ri},${ci}`],
+                            isDark,
+                          );
 
                           return (
                             <td
@@ -1298,6 +1583,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                                 width: `${activeColWidths[ci]}px`,
                                 minHeight: `${rowH}px`,
                                 height: 'auto',
+                                ...(cellBgHex ? { backgroundColor: cellBgHex } : {}),
                                 ...(boxShadow ? { boxShadow } : {}),
                               }}
                               onMouseDown={(e) => handleCellMouseDown(e, ri, ci)}
@@ -1305,7 +1591,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                               className={`table-data-cell p-0 align-top relative ${gridBorderClass} transition-colors ${
                                 isSelected
                                   ? selectedCellFill
-                                  : isHeaderStyled
+                                  : !cellBgHex && isHeaderStyled
                                     ? headerCellFill
                                     : ''
                               }`}
@@ -1313,17 +1599,19 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                               {ci === 0 && renderRowPillHandle(ri)}
 
                               <TableCell
+                                ref={(handle) => registerCellHandle(ri, ci, handle)}
                                 value={cell}
+                                runs={content.cellRuns?.[ri]?.[ci]}
                                 rowIndex={ri}
                                 colIndex={ci}
                                 isHeaderCell={isHeaderStyled}
-                                onChange={(val) => updateCellValue(ri, ci, val)}
+                                isDark={isDark}
+                                onChange={(val, nextRuns) => updateCellValue(ri, ci, val, nextRuns)}
                                 onNavigate={handleCellNavigate}
                                 onEscapeToSelect={handleEscapeToSelect}
-                                onFocusCell={(r, c) => {
-                                  focusedCellRef.current = { row: r, col: c };
-                                  anchorRef.current = { row: r, col: c };
-                                }}
+                                onFocusCell={handleCellFocus}
+                                onBlurCell={handleCellBlur}
+                                onSelectionStateChange={handleCellSelectionStateChange}
                                 className="px-2.5 py-1.5 min-h-[1.75rem] leading-[1.45]"
                               />
                             </td>
@@ -1438,11 +1726,12 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
             onCopyTable={copyFullTable}
             onClearTable={() => {
               const base = getNormalizedContent();
-              onChange({
-                ...base,
-                columns: base.columns.map(() => ''),
-                rows: base.rows.map((r) => r.map(() => '')),
-              });
+              onChange(
+                clearRangeCells(base, {
+                  start: { row: -1, col: 0 },
+                  end: { row: base.rows.length - 1, col: base.columns.length - 1 },
+                }),
+              );
             }}
             onClose={() => setActiveMenu(null)}
           />
@@ -1472,7 +1761,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
             onDelete={() => {
               const next = deleteRowAt(getNormalizedContent(), activeMenu.index);
               if (next) {
-                setSelectedRange(null);
+                updateSelectedRange(null);
                 onChange(next);
               }
             }}
@@ -1510,7 +1799,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
             onDelete={() => {
               const next = deleteColAt(getNormalizedContent(), activeMenu.index);
               if (next) {
-                setSelectedRange(null);
+                updateSelectedRange(null);
                 onChange(next);
               }
             }}

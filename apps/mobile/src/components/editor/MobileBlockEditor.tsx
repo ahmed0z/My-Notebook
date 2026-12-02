@@ -1,6 +1,6 @@
 import React, { useReducer, useEffect, useState, useRef } from 'react';
 import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
-import { BlockDto, BlockType } from '@notebook/shared';
+import { BlockDto, BlockType, NestedBlock } from '@notebook/shared';
 import { blockReducer } from './blockReducer';
 import { MobileTextBlock } from './MobileTextBlock';
 import { MobileChecklistBlock } from './MobileChecklistBlock';
@@ -17,6 +17,99 @@ interface MobileBlockEditorProps {
   noteId: string;
   initialBlocks: BlockDto[];
   onOpenNote?: (targetTitleOrId: string) => void;
+}
+
+function normalizeNestedBlock(nb: any): NestedBlock {
+  const type = nb?.type;
+  const raw = nb?.content ?? nb?.contentJson;
+  return {
+    ...nb,
+    content: type ? normalizeMobileBlockContent(type, raw) : raw,
+  };
+}
+
+/** Normalizes parsed mobile block content while preserving optional inline formatting metadata. */
+export function normalizeMobileBlockContent(type: BlockType, rawContent: unknown): any {
+  let parsed: any = rawContent;
+  if (typeof rawContent === 'string') {
+    try {
+      parsed = JSON.parse(rawContent);
+    } catch {
+      parsed = {};
+    }
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    parsed = {};
+  }
+
+  if (type === 'text') {
+    return {
+      text: parsed.text || '',
+      level: parsed.level || 'paragraph',
+      ...(Array.isArray(parsed.runs) && parsed.runs.length > 0 ? { runs: parsed.runs } : {}),
+    };
+  }
+  if (type === 'checklist') {
+    return {
+      items: Array.isArray(parsed.items)
+        ? parsed.items.map((it: any) => ({
+            id: typeof it?.id === 'string' ? it.id : '',
+            text: typeof it?.text === 'string' ? it.text : '',
+            checked: Boolean(it?.checked),
+            ...(Array.isArray(it?.runs) && it.runs.length > 0 ? { runs: it.runs } : {}),
+          }))
+        : [],
+    };
+  }
+  if (type === 'table') {
+    return {
+      columns: Array.isArray(parsed.columns) ? parsed.columns : ['Col 1', 'Col 2'],
+      rows: Array.isArray(parsed.rows) ? parsed.rows : [['', '']],
+      ...(Array.isArray(parsed.columnWidths) ? { columnWidths: parsed.columnWidths } : {}),
+      ...(Array.isArray(parsed.rowHeights) ? { rowHeights: parsed.rowHeights } : {}),
+      ...(typeof parsed.hasHeaderRow === 'boolean' ? { hasHeaderRow: parsed.hasHeaderRow } : {}),
+      ...(typeof parsed.hasHeaderColumn === 'boolean'
+        ? { hasHeaderColumn: parsed.hasHeaderColumn }
+        : {}),
+      ...(typeof parsed.fitToWidth === 'boolean' ? { fitToWidth: parsed.fitToWidth } : {}),
+      ...(Array.isArray(parsed.columnRuns) && parsed.columnRuns.length > 0
+        ? { columnRuns: parsed.columnRuns }
+        : {}),
+      ...(Array.isArray(parsed.cellRuns) && parsed.cellRuns.length > 0
+        ? { cellRuns: parsed.cellRuns }
+        : {}),
+      ...(parsed.cellBackgrounds &&
+      typeof parsed.cellBackgrounds === 'object' &&
+      !Array.isArray(parsed.cellBackgrounds) &&
+      Object.keys(parsed.cellBackgrounds).length > 0
+        ? { cellBackgrounds: parsed.cellBackgrounds }
+        : {}),
+    };
+  }
+  if (type === 'image') {
+    return {
+      url: parsed.url || '',
+      caption: parsed.caption || '',
+      ...(typeof parsed.width === 'number' ? { width: parsed.width } : {}),
+      ...(typeof parsed.height === 'number' ? { height: parsed.height } : {}),
+    };
+  }
+  if (type === 'toggle') {
+    return {
+      title: parsed.title || '',
+      isOpen: Boolean(parsed.isOpen),
+      children: Array.isArray(parsed.children) ? parsed.children.map(normalizeNestedBlock) : [],
+    };
+  }
+  if (type === 'columns') {
+    return {
+      leftRatio: typeof parsed.leftRatio === 'number' ? parsed.leftRatio : 0.5,
+      left: Array.isArray(parsed.left) ? parsed.left.map(normalizeNestedBlock) : [],
+      right: Array.isArray(parsed.right) ? parsed.right.map(normalizeNestedBlock) : [],
+    };
+  }
+
+  return parsed;
 }
 
 export const MobileBlockEditor: React.FC<MobileBlockEditorProps> = ({ noteId, initialBlocks, onOpenNote }) => {
@@ -107,47 +200,10 @@ export const MobileBlockEditor: React.FC<MobileBlockEditorProps> = ({ noteId, in
   return (
     <View style={styles.container}>
       {blocks.map((block, idx) => {
-        let rawContent: any = (block as any).contentJson ?? block.content;
-        let parsed: any = rawContent;
-        if (typeof rawContent === 'string') {
-          try {
-            parsed = JSON.parse(rawContent);
-          } catch {
-            parsed = {};
-          }
-        }
-        if (!parsed || typeof parsed !== 'object') {
-          parsed = {};
-        }
-
-        // Safe defaults
-        if (block.type === 'text') {
-          parsed = { text: parsed.text || '', level: parsed.level || 'paragraph' };
-        } else if (block.type === 'checklist') {
-          parsed = { items: Array.isArray(parsed.items) ? parsed.items : [] };
-        } else if (block.type === 'table') {
-          parsed = {
-            columns: Array.isArray(parsed.columns) ? parsed.columns : ['Col 1', 'Col 2'],
-            rows: Array.isArray(parsed.rows) ? parsed.rows : [['', '']]
-          };
-        } else if (block.type === 'image') {
-          parsed = {
-            url: parsed.url || '',
-            caption: parsed.caption || ''
-          };
-        } else if (block.type === 'toggle') {
-          parsed = {
-            title: parsed.title || '',
-            isOpen: Boolean(parsed.isOpen),
-            children: Array.isArray(parsed.children) ? parsed.children : []
-          };
-        } else if (block.type === 'columns') {
-          parsed = {
-            leftRatio: typeof parsed.leftRatio === 'number' ? parsed.leftRatio : 0.5,
-            left: Array.isArray(parsed.left) ? parsed.left : [],
-            right: Array.isArray(parsed.right) ? parsed.right : []
-          };
-        }
+        const parsed = normalizeMobileBlockContent(
+          block.type,
+          block.content ?? (block as any).contentJson,
+        );
 
         return (
           <View key={block.id} style={[styles.blockRow, { borderBottomColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>

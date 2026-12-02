@@ -311,5 +311,269 @@ describe('validateBlockContent', () => {
       expect(res.valid).toBe(false);
     });
   });
+
+  describe('inline and table formatting validation', () => {
+    it('validates text block with valid runs and empty runs', () => {
+      const res = validateBlockContent('text', {
+        text: 'Hello world',
+        level: 'paragraph',
+        runs: [
+          { start: 0, end: 5, bold: true, italic: false, underline: true, size: 'lg', color: 'blue', bg: 'yellow' },
+          { start: 6, end: 11, size: 'sm', color: 'default', bg: 'none' },
+        ],
+      });
+      expect(res.valid).toBe(true);
+
+      const emptyRes = validateBlockContent('text', {
+        text: '',
+        level: 'h1',
+        runs: [],
+      });
+      expect(emptyRes.valid).toBe(true);
+    });
+
+    it('validates checklist block with mixed formatted and unformatted items', () => {
+      const res = validateBlockContent('checklist', {
+        items: [
+          {
+            id: '1',
+            text: 'Buy milk',
+            checked: false,
+            runs: [{ start: 0, end: 3, bold: true, color: 'green' }],
+          },
+          { id: '2', text: 'Call Mom', checked: true },
+        ],
+      });
+      expect(res.valid).toBe(true);
+    });
+
+    it('validates table block with columnRuns, cellRuns, and cellBackgrounds', () => {
+      const res = validateBlockContent('table', {
+        columns: ['Name', 'Role'],
+        rows: [
+          ['Alice', 'Engineer'],
+          ['Bob', 'Designer'],
+        ],
+        columnRuns: [
+          [{ start: 0, end: 4, bold: true }],
+          null,
+        ],
+        cellRuns: [
+          [undefined, [{ start: 0, end: 8, italic: true, bg: 'blue' }]],
+          null,
+        ],
+        cellBackgrounds: {
+          '-1,0': 'gray',
+          '0,1': 'green',
+          '1,0': 'none',
+        },
+      });
+      expect(res.valid).toBe(true);
+    });
+
+    it('rejects text block when runs is not an array or contains invalid bounds/tokens', () => {
+      expect(
+        validateBlockContent('text', { text: 'Hello', level: 'paragraph', runs: 'bad' }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('text', { text: 'Hello', level: 'paragraph', runs: null }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('text', {
+          text: 'Hello',
+          level: 'paragraph',
+          runs: [{ start: -1, end: 2, bold: true }],
+        }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('text', {
+          text: 'Hello',
+          level: 'paragraph',
+          runs: [{ start: 2, end: 2, bold: true }],
+        }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('text', {
+          text: 'Hello',
+          level: 'paragraph',
+          runs: [{ start: 3, end: 1, bold: true }],
+        }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('text', {
+          text: 'Hello',
+          level: 'paragraph',
+          runs: [{ start: 0, end: 6, bold: true }],
+        }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('text', {
+          text: 'Hello',
+          level: 'paragraph',
+          runs: [{ start: 0.5, end: 2, bold: true }],
+        }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('text', {
+          text: 'Hello',
+          level: 'paragraph',
+          runs: [{ start: 0, end: 2, bold: 'yes' }],
+        }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('text', {
+          text: 'Hello',
+          level: 'paragraph',
+          runs: [{ start: 0, end: 2, size: 'xl' }],
+        }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('text', {
+          text: 'Hello',
+          level: 'paragraph',
+          runs: [{ start: 0, end: 2, color: 'pink' }],
+        }).valid
+      ).toBe(false);
+      expect(
+        validateBlockContent('text', {
+          text: 'Hello',
+          level: 'paragraph',
+          runs: [{ start: 0, end: 2, bg: 'orange' }],
+        }).valid
+      ).toBe(false);
+    });
+
+    it('rejects checklist item with out-of-bounds runs or invalid token', () => {
+      const res = validateBlockContent('checklist', {
+        items: [
+          {
+            id: '1',
+            text: 'Hi',
+            checked: false,
+            runs: [{ start: 0, end: 3, color: 'blue' }],
+          },
+        ],
+      });
+      expect(res.valid).toBe(false);
+    });
+
+    it('rejects table with invalid columnRuns shape or bounds', () => {
+      expect(
+        validateBlockContent('table', {
+          columns: ['A', 'B'],
+          rows: [['1', '2']],
+          columnRuns: [[{ start: 0, end: 1, bold: true }]],
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A', 'B'],
+          rows: [['1', '2']],
+          columnRuns: [[{ start: 0, end: 2, bold: true }], null],
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A', 'B'],
+          rows: [['1', '2']],
+          columnRuns: 'bad',
+        }).valid
+      ).toBe(false);
+    });
+
+    it('rejects table with invalid cellRuns shape or bounds', () => {
+      expect(
+        validateBlockContent('table', {
+          columns: ['A', 'B'],
+          rows: [['1', '2']],
+          cellRuns: [],
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A', 'B'],
+          rows: [['1', '2']],
+          cellRuns: [[[{ start: 0, end: 1, bold: true }]]],
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A', 'B'],
+          rows: [['1', '2']],
+          cellRuns: [[[{ start: 0, end: 2, bold: true }], null]],
+        }).valid
+      ).toBe(false);
+    });
+
+    it('rejects table with invalid cellBackgrounds container, keys, bounds, or tokens', () => {
+      expect(
+        validateBlockContent('table', {
+          columns: ['A'],
+          rows: [['1']],
+          cellBackgrounds: ['gray'],
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A'],
+          rows: [['1']],
+          cellBackgrounds: { '-2,0': 'gray' },
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A'],
+          rows: [['1']],
+          cellBackgrounds: { '1,0': 'gray' },
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A'],
+          rows: [['1']],
+          cellBackgrounds: { '0,1': 'gray' },
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A'],
+          rows: [['1']],
+          cellBackgrounds: { '01,0': 'gray' },
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A'],
+          rows: [['1']],
+          cellBackgrounds: { '0,0\n': 'gray' },
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A'],
+          rows: [['1']],
+          cellBackgrounds: { '١,0': 'gray' },
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateBlockContent('table', {
+          columns: ['A'],
+          rows: [['1']],
+          cellBackgrounds: { '0,0': 'orange' },
+        }).valid
+      ).toBe(false);
+    });
+  });
 });
 

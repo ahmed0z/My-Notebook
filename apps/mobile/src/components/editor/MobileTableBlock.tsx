@@ -1,57 +1,227 @@
 import React from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
-import { TableBlockContent } from '@notebook/shared';
+import {
+  StyleRun,
+  TableBlockContent,
+  resolveBgColorHex,
+  splitTextByRuns,
+} from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
+import {
+  mapInlineStyleToTextStyle,
+  remapMobileTableOnAddCol,
+  remapMobileTableOnAddRow,
+  remapMobileTableOnDeleteCol,
+  remapMobileTableOnDeleteRow,
+  updateMobileTableCellBg,
+  updateMobileTableCellRuns,
+  useMobileRichTextTarget,
+  useSafeEffect,
+  useSafeId,
+  useSafeRef,
+  useSafeState,
+} from './formattingUtils';
 
 interface MobileTableBlockProps {
   content: TableBlockContent;
   onChange: (updated: TableBlockContent) => void;
 }
 
-export const MobileTableBlock: React.FC<MobileTableBlockProps> = ({ content, onChange }) => {
-  const { colors } = useTheme();
-  const columns = content?.columns?.length ? content.columns : ['Col 1', 'Col 2'];
-  const rows = content?.rows?.length ? content.rows : [['', '']];
+interface TableCellCoord {
+  row: number;
+  col: number;
+}
 
-  const updateColumnName = (colIndex: number, text: string) => {
-    const newCols = [...columns];
-    newCols[colIndex] = text;
-    onChange({ ...content, columns: newCols, rows });
+const TABLE_BASE_FONT_SIZE = 12;
+
+function renderFormattedTableSpans(
+  text: string,
+  runs: StyleRun[] | undefined,
+  isDark: boolean,
+) {
+  return splitTextByRuns(text, runs).map((seg) => (
+    <Text
+      key={`${seg.start}-${seg.end}`}
+      style={mapInlineStyleToTextStyle(seg.style, TABLE_BASE_FONT_SIZE, isDark)}
+    >
+      {seg.text}
+    </Text>
+  ));
+}
+
+export const MobileTableBlock: React.FC<MobileTableBlockProps> = ({ content, onChange }) => {
+  const { isDark, colors } = useTheme();
+  const columns = content?.columns?.length ? content.columns : ['Col 1', 'Col 2'];
+  const rows = content?.rows?.length
+    ? content.rows
+    : [new Array(Math.max(1, columns.length)).fill('')];
+
+  const [editingCell, setEditingCell] = useSafeState<TableCellCoord | null>(null);
+  const editingCellRef = useSafeRef<TableCellCoord | null>(null);
+  const contentRef = useSafeRef(content);
+  contentRef.current = content;
+  const onChangeRef = useSafeRef(onChange);
+  onChangeRef.current = onChange;
+
+  const isCellValid =
+    editingCell !== null &&
+    editingCell.col >= 0 &&
+    editingCell.col < columns.length &&
+    editingCell.row >= -1 &&
+    editingCell.row < rows.length;
+
+  const validEditingCell = isCellValid ? editingCell : null;
+  if (editingCell !== null && !isCellValid) {
+    editingCellRef.current = null;
+  }
+
+  const activeText = validEditingCell
+    ? validEditingCell.row === -1
+      ? (columns[validEditingCell.col] ?? '')
+      : (rows[validEditingCell.row]?.[validEditingCell.col] ?? '')
+    : '';
+
+  const activeRuns = validEditingCell
+    ? validEditingCell.row === -1
+      ? content?.columnRuns?.[validEditingCell.col]
+      : content?.cellRuns?.[validEditingCell.row]?.[validEditingCell.col]
+    : undefined;
+
+  const activeCellBg = validEditingCell
+    ? content?.cellBackgrounds?.[`${validEditingCell.row},${validEditingCell.col}`]
+    : undefined;
+
+  const targetId = useSafeId('mobile-table');
+  const richText = useMobileRichTextTarget({
+    targetId,
+    fieldKey: validEditingCell ? `${validEditingCell.row},${validEditingCell.col}` : 'none',
+    text: activeText,
+    runs: activeRuns,
+    isCellTarget: true,
+    cellBg: activeCellBg,
+    onTextAndRunsChange: (nextText, nextRuns) => {
+      const cell = editingCellRef.current;
+      if (!cell) return;
+      const latest = contentRef.current;
+      const latestCols = latest?.columns?.length ? [...latest.columns] : ['Col 1', 'Col 2'];
+      const latestRows = latest?.rows?.length
+        ? latest.rows.map((r) => [...r])
+        : [new Array(latestCols.length).fill('')];
+
+      if (cell.col < 0 || cell.col >= latestCols.length || cell.row < -1 || cell.row >= latestRows.length) {
+        return;
+      }
+
+      let nextContent: TableBlockContent = {
+        ...latest,
+        columns: latestCols,
+        rows: latestRows,
+      };
+      if (cell.row === -1) {
+        latestCols[cell.col] = nextText;
+        nextContent = { ...nextContent, columns: latestCols };
+      } else {
+        latestRows[cell.row][cell.col] = nextText;
+        nextContent = { ...nextContent, rows: latestRows };
+      }
+
+      nextContent = updateMobileTableCellRuns(nextContent, cell.row, cell.col, nextRuns);
+      contentRef.current = nextContent;
+      onChangeRef.current(nextContent);
+    },
+    onApplyCellBg: (bg) => {
+      const cell = editingCellRef.current;
+      if (!cell) return;
+      const nextContent = updateMobileTableCellBg(contentRef.current, cell.row, cell.col, bg);
+      contentRef.current = nextContent;
+      onChangeRef.current(nextContent);
+    },
+    onClearCellFormatting: (nextRuns) => {
+      const cell = editingCellRef.current;
+      if (!cell) return;
+      const withoutBg = updateMobileTableCellBg(contentRef.current, cell.row, cell.col, 'none');
+      const nextContent = updateMobileTableCellRuns(withoutBg, cell.row, cell.col, nextRuns);
+      contentRef.current = nextContent;
+      onChangeRef.current(nextContent);
+    },
+  });
+
+  useSafeEffect(() => {
+    if (editingCell !== null && !isCellValid) {
+      editingCellRef.current = null;
+      setEditingCell(null);
+      richText.handleBlur();
+    }
+  }, [editingCell, isCellValid, richText.handleBlur]);
+
+  const startEditingCell = (row: number, col: number) => {
+    const cellText = row === -1 ? (columns[col] ?? '') : (rows[row]?.[col] ?? '');
+    const coord = { row, col };
+    editingCellRef.current = coord;
+    setEditingCell(coord);
+    richText.activateField(cellText.length);
   };
 
-  const updateCell = (rowIndex: number, colIndex: number, text: string) => {
-    const newRows = rows.map((r, ri) =>
-      ri === rowIndex ? r.map((c, ci) => (ci === colIndex ? text : c)) : r
-    );
-    onChange({ ...content, columns, rows: newRows });
+  const handleCellBlur = (row: number, col: number) => {
+    if (editingCellRef.current?.row === row && editingCellRef.current?.col === col) {
+      editingCellRef.current = null;
+      setEditingCell(null);
+      richText.handleBlur();
+    }
   };
 
   const addColumn = () => {
-    const newCols = [...columns, `Col ${columns.length + 1}`];
-    const newRows = rows.map(r => [...r, '']);
-    const newColWidths = content.columnWidths ? [...content.columnWidths, 110] : undefined;
-    onChange({ ...content, columns: newCols, rows: newRows, columnWidths: newColWidths });
+    const updated = remapMobileTableOnAddCol(contentRef.current);
+    contentRef.current = updated;
+    onChangeRef.current(updated);
   };
 
   const addRow = () => {
-    const newRow = new Array(columns.length).fill('');
-    const newRowHeights = content.rowHeights ? [...content.rowHeights, 36] : undefined;
-    onChange({ ...content, columns, rows: [...rows, newRow], rowHeights: newRowHeights });
+    const updated = remapMobileTableOnAddRow(contentRef.current);
+    contentRef.current = updated;
+    onChangeRef.current(updated);
   };
 
   const deleteColumn = (colIndex: number) => {
     if (columns.length <= 1) return;
-    const newCols = columns.filter((_, ci) => ci !== colIndex);
-    const newRows = rows.map(r => r.filter((_, ci) => ci !== colIndex));
-    const newColWidths = content.columnWidths ? content.columnWidths.filter((_, ci) => ci !== colIndex) : undefined;
-    onChange({ ...content, columns: newCols, rows: newRows, columnWidths: newColWidths });
+    if (editingCellRef.current) {
+      if (editingCellRef.current.col === colIndex) {
+        editingCellRef.current = null;
+        setEditingCell(null);
+        richText.handleBlur();
+      } else if (editingCellRef.current.col > colIndex) {
+        const shifted = {
+          row: editingCellRef.current.row,
+          col: editingCellRef.current.col - 1,
+        };
+        editingCellRef.current = shifted;
+        setEditingCell(shifted);
+      }
+    }
+    const updated = remapMobileTableOnDeleteCol(contentRef.current, colIndex);
+    contentRef.current = updated;
+    onChangeRef.current(updated);
   };
 
   const deleteRow = (rowIndex: number) => {
     if (rows.length <= 1) return;
-    const newRows = rows.filter((_, ri) => ri !== rowIndex);
-    const newRowHeights = content.rowHeights ? content.rowHeights.filter((_, ri) => ri !== rowIndex) : undefined;
-    onChange({ ...content, columns, rows: newRows, rowHeights: newRowHeights });
+    if (editingCellRef.current && editingCellRef.current.row >= 0) {
+      if (editingCellRef.current.row === rowIndex) {
+        editingCellRef.current = null;
+        setEditingCell(null);
+        richText.handleBlur();
+      } else if (editingCellRef.current.row > rowIndex) {
+        const shifted = {
+          row: editingCellRef.current.row - 1,
+          col: editingCellRef.current.col,
+        };
+        editingCellRef.current = shifted;
+        setEditingCell(shifted);
+      }
+    }
+    const updated = remapMobileTableOnDeleteRow(contentRef.current, rowIndex);
+    contentRef.current = updated;
+    onChangeRef.current(updated);
   };
 
   return (
@@ -60,27 +230,71 @@ export const MobileTableBlock: React.FC<MobileTableBlockProps> = ({ content, onC
         <View style={[styles.table, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           {/* Header */}
           <View style={[styles.headerRow, { backgroundColor: colors.inputBg, borderBottomColor: colors.border }]}>
-            {columns.map((col, ci) => (
-              <View key={ci} style={[styles.headerCell, { borderRightColor: colors.border }]}>
-                <TextInput
-                  style={[styles.headerInput, { color: colors.text }]}
-                  value={col}
-                  placeholder={`Col ${ci + 1}`}
-                  placeholderTextColor={colors.textMuted}
-                  onChangeText={(text) => updateColumnName(ci, text)}
-                />
-                {columns.length > 1 && (
-                  <TouchableOpacity
-                    onPress={() => deleteColumn(ci)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={styles.deleteColBtn}
-                    accessibilityLabel={`Delete column ${col || ci + 1}`}
-                  >
-                    <Text style={[styles.deleteBtnText, { color: colors.textMuted }]}>×</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            ))}
+            {columns.map((col, ci) => {
+              const isEditing = validEditingCell?.row === -1 && validEditingCell?.col === ci;
+              const headerBgHex = resolveBgColorHex(
+                content?.cellBackgrounds?.[`-1,${ci}`],
+                isDark,
+              );
+
+              return (
+                <View
+                  key={ci}
+                  testID={`mobile-table-header-cell-${ci}`}
+                  style={[
+                    styles.headerCell,
+                    { borderRightColor: colors.border },
+                    headerBgHex ? { backgroundColor: headerBgHex } : null,
+                  ]}
+                >
+                  {isEditing ? (
+                    <TextInput
+                      autoFocus
+                      style={[styles.headerInput, { color: colors.text }]}
+                      value={col}
+                      placeholder={`Col ${ci + 1}`}
+                      placeholderTextColor={colors.textMuted}
+                      onFocus={richText.handleFocus}
+                      onBlur={() => handleCellBlur(-1, ci)}
+                      onSelectionChange={(e: { nativeEvent?: { selection?: { start: number; end: number } } }) => {
+                        if (e?.nativeEvent?.selection) {
+                          richText.handleSelectionChange(e.nativeEvent.selection);
+                        }
+                      }}
+                      onChangeText={richText.handleChangeText}
+                    />
+                  ) : (
+                    <TouchableOpacity
+                      testID={`mobile-table-header-touch-${ci}`}
+                      activeOpacity={0.8}
+                      onPress={() => startEditingCell(-1, ci)}
+                      style={styles.headerCellTouch}
+                    >
+                      {col.length === 0 ? (
+                        <Text style={[styles.headerText, { color: colors.textMuted }]}>
+                          {`Col ${ci + 1}`}
+                        </Text>
+                      ) : (
+                        <Text style={[styles.headerText, { color: colors.text }]}>
+                          {renderFormattedTableSpans(col, content?.columnRuns?.[ci], isDark)}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  )}
+
+                  {columns.length > 1 && (
+                    <TouchableOpacity
+                      onPress={() => deleteColumn(ci)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      style={styles.deleteColBtn}
+                      accessibilityLabel={`Delete column ${col || ci + 1}`}
+                    >
+                      <Text style={[styles.deleteBtnText, { color: colors.textMuted }]}>×</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })}
             <TouchableOpacity
               onPress={addColumn}
               style={[styles.addColBtn, { borderRightColor: colors.border }]}
@@ -94,17 +308,58 @@ export const MobileTableBlock: React.FC<MobileTableBlockProps> = ({ content, onC
           {/* Rows */}
           {rows.map((row, ri) => (
             <View key={ri} style={[styles.row, { borderBottomColor: colors.border }]}>
-              {row.map((cell, ci) => (
-                <View key={ci} style={[styles.cell, { borderRightColor: colors.border }]}>
-                  <TextInput
-                    style={[styles.cellInput, { color: colors.text }]}
-                    value={cell}
-                    placeholder="Empty"
-                    placeholderTextColor={colors.textMuted}
-                    onChangeText={(text) => updateCell(ri, ci, text)}
-                  />
-                </View>
-              ))}
+              {row.map((cell, ci) => {
+                const isEditing = validEditingCell?.row === ri && validEditingCell?.col === ci;
+                const cellBgHex = resolveBgColorHex(
+                  content?.cellBackgrounds?.[`${ri},${ci}`],
+                  isDark,
+                );
+
+                return (
+                  <View
+                    key={ci}
+                    testID={`mobile-table-cell-${ri}-${ci}`}
+                    style={[
+                      styles.cell,
+                      { borderRightColor: colors.border },
+                      cellBgHex ? { backgroundColor: cellBgHex } : null,
+                    ]}
+                  >
+                    {isEditing ? (
+                      <TextInput
+                        autoFocus
+                        style={[styles.cellInput, { color: colors.text }]}
+                        value={cell}
+                        placeholder="Empty"
+                        placeholderTextColor={colors.textMuted}
+                        onFocus={richText.handleFocus}
+                        onBlur={() => handleCellBlur(ri, ci)}
+                        onSelectionChange={(e: { nativeEvent?: { selection?: { start: number; end: number } } }) => {
+                          if (e?.nativeEvent?.selection) {
+                            richText.handleSelectionChange(e.nativeEvent.selection);
+                          }
+                        }}
+                        onChangeText={richText.handleChangeText}
+                      />
+                    ) : (
+                      <TouchableOpacity
+                        testID={`mobile-table-cell-touch-${ri}-${ci}`}
+                        activeOpacity={0.8}
+                        onPress={() => startEditingCell(ri, ci)}
+                        style={styles.cellTouch}
+                      >
+                        {cell.length === 0 ? (
+                          <Text style={[styles.cellText, { color: colors.textMuted }]}>Empty</Text>
+                        ) : (
+                          <Text style={[styles.cellText, { color: colors.text }]}>
+                            {renderFormattedTableSpans(cell, content?.cellRuns?.[ri]?.[ci], isDark)}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })}
               <View style={[styles.addColSpacer, { borderRightColor: colors.border }]} />
               <View style={styles.deleteRowCell}>
                 {rows.length > 1 && (
@@ -164,12 +419,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 4,
   },
+  headerCellTouch: {
+    flex: 1,
+    padding: 2,
+    justifyContent: 'center',
+  },
+  headerText: {
+    fontWeight: '600',
+    fontSize: 12,
+  },
   cell: {
     width: 110,
     borderRightWidth: 1,
     paddingHorizontal: 6,
     paddingVertical: 4,
     justifyContent: 'center',
+  },
+  cellTouch: {
+    width: '100%',
+    padding: 2,
+    justifyContent: 'center',
+  },
+  cellText: {
+    fontSize: 12,
   },
   headerInput: {
     flex: 1,

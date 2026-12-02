@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
+import React, { createRef, useState } from 'react';
 import { render, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TableCell, CellNavDirection } from '../src/components/editor/blocks/TableCell';
+import { StyleRun } from '@notebook/shared';
+import { TableCell, TableCellHandle, CellNavDirection } from '../src/components/editor/blocks/TableCell';
+import {
+  getEditableSelectionOffsets,
+  setEditableSelectionOffsets,
+} from '../src/components/editor/formatting/formattingContext';
+import { ThemeProvider, THEME_STORAGE_KEY } from '../src/context/ThemeContext';
 
 function setCaret(el: HTMLElement, offset: number) {
   const selection = window.getSelection();
@@ -494,5 +500,263 @@ describe('TableCell', () => {
         delete (Range.prototype as unknown as Record<string, unknown>).getClientRects;
       }
     }
+  });
+
+  it('renders styled runs spans with light and dark theme-aware colors and sizes', () => {
+    const runs: StyleRun[] = [
+      { start: 0, end: 5, bold: true, italic: true, underline: true, color: 'red', bg: 'yellow' },
+      { start: 6, end: 9, size: 'lg' },
+      { start: 10, end: 15, size: 'sm', color: 'blue' },
+    ];
+
+    localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    const { container, unmount } = render(
+      <ThemeProvider>
+        <TableCell
+          value="Hello big world"
+          runs={runs}
+          rowIndex={0}
+          colIndex={0}
+          onChange={vi.fn()}
+          onNavigate={vi.fn()}
+          onEscapeToSelect={vi.fn()}
+        />
+      </ThemeProvider>
+    );
+
+    const cell = getEditableCell(container);
+    const spans = Array.from(cell.querySelectorAll('span'));
+    expect(spans.map((s) => s.textContent)).toEqual(['Hello', ' ', 'big', ' ', 'world']);
+    expect(spans[0].style.fontWeight).toBe('700');
+    expect(spans[0].style.fontStyle).toBe('italic');
+    expect(spans[0].style.textDecoration).toContain('underline');
+    expect(spans[0].style.color).toBe('rgb(220, 38, 38)');
+    expect(spans[0].style.backgroundColor).toBe('rgb(254, 243, 199)');
+    expect(spans[2].style.fontSize).toBe('18px');
+    expect(spans[4].style.fontSize).toBe('12px');
+    expect(spans[4].style.color).toBe('rgb(37, 99, 235)');
+    unmount();
+
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+    const { container: darkContainer } = render(
+      <ThemeProvider>
+        <TableCell
+          value="Hello big world"
+          runs={runs}
+          rowIndex={-1}
+          colIndex={0}
+          isHeaderCell
+          onChange={vi.fn()}
+          onNavigate={vi.fn()}
+          onEscapeToSelect={vi.fn()}
+        />
+      </ThemeProvider>
+    );
+
+    const darkCell = getEditableCell(darkContainer);
+    const darkSpans = Array.from(darkCell.querySelectorAll('span'));
+    expect(darkSpans[0].style.color).toBe('rgb(248, 113, 113)');
+    expect(darkSpans[0].style.backgroundColor).toBe('rgb(113, 63, 18)');
+    expect(darkSpans[2].style.fontSize).toBe('15px');
+    expect(darkSpans[4].style.fontSize).toBe('10px');
+  });
+
+  it('updates runs on text input via adjustRunsForTextChange and clears runs when emptied', () => {
+    const onChangeSpy = vi.fn();
+
+    const RichCellHarness = () => {
+      const [val, setVal] = useState('Hello world');
+      const [runs, setRuns] = useState<StyleRun[] | undefined>([
+        { start: 0, end: 5, bold: true, color: 'red' },
+      ]);
+      return (
+        <TableCell
+          value={val}
+          runs={runs}
+          rowIndex={0}
+          colIndex={0}
+          onChange={(nextVal, nextRuns) => {
+            setVal(nextVal);
+            setRuns(nextRuns);
+            onChangeSpy(nextVal, nextRuns);
+          }}
+          onNavigate={vi.fn()}
+          onEscapeToSelect={vi.fn()}
+        />
+      );
+    };
+
+    const { container } = render(<RichCellHarness />);
+    const cell = getEditableCell(container);
+    cell.focus();
+
+    // Type inside/at end of bold run ("Hello" -> "Hello!")
+    cell.textContent = 'Hello! world';
+    setEditableSelectionOffsets(cell, 6, 6);
+    fireEvent.input(cell);
+
+    expect(onChangeSpy).toHaveBeenLastCalledWith('Hello! world', [
+      { start: 0, end: 6, bold: true, color: 'red' },
+    ]);
+
+    // Delete entire text -> runs cleared to undefined and DOM has no spans
+    cell.textContent = '';
+    setEditableSelectionOffsets(cell, 0, 0);
+    fireEvent.input(cell);
+
+    expect(onChangeSpy).toHaveBeenLastCalledWith('', undefined);
+    expect(cell.querySelectorAll('span')).toHaveLength(0);
+  });
+
+  it('supports pendingStyle at collapsed caret, overrides preceding style, and clears on caret move or blur', () => {
+    const onChangeSpy = vi.fn();
+    const cellRef = createRef<TableCellHandle>();
+
+    const PendingHarness = () => {
+      const [val, setVal] = useState('Hello');
+      const [runs, setRuns] = useState<StyleRun[] | undefined>([
+        { start: 0, end: 5, bold: true },
+      ]);
+      return (
+        <TableCell
+          ref={cellRef}
+          value={val}
+          runs={runs}
+          rowIndex={0}
+          colIndex={0}
+          onChange={(nextVal, nextRuns) => {
+            setVal(nextVal);
+            setRuns(nextRuns);
+            onChangeSpy(nextVal, nextRuns);
+          }}
+          onNavigate={vi.fn()}
+          onEscapeToSelect={vi.fn()}
+        />
+      );
+    };
+
+    const { container } = render(<PendingHarness />);
+    const cell = getEditableCell(container);
+    cell.focus();
+    setEditableSelectionOffsets(cell, 5, 5);
+    fireEvent.mouseUp(cell);
+
+    expect(cellRef.current!.getActiveInlineState()).toEqual({
+      style: { bold: true },
+      mixed: {},
+      isCollapsed: true,
+    });
+
+    // Toggle Bold OFF and Italic ON at collapsed caret 5
+    cellRef.current!.applyInlineStyle({ bold: false });
+    cellRef.current!.applyInlineStyle({ italic: true });
+    expect(cellRef.current!.getActiveInlineState().style).toEqual({ italic: true });
+
+    // Simulate selectionchange firing after DOM edit before onInput
+    cell.textContent = 'Hello!';
+    setEditableSelectionOffsets(cell, 6, 6);
+    fireEvent(document, new Event('selectionchange'));
+    fireEvent.input(cell);
+
+    expect(onChangeSpy).toHaveBeenLastCalledWith('Hello!', [
+      { start: 0, end: 5, bold: true },
+      { start: 5, end: 6, italic: true },
+    ]);
+
+    // Arm underline, then move caret -> pendingStyle cleared
+    cellRef.current!.applyInlineStyle({ underline: true });
+    expect(cellRef.current!.getActiveInlineState().style.underline).toBe(true);
+    setEditableSelectionOffsets(cell, 2, 2);
+    fireEvent.keyUp(cell, { key: 'ArrowLeft' });
+    expect(cellRef.current!.getActiveInlineState().style.underline).toBeUndefined();
+
+    // Arm color red, then blur -> pendingStyle cleared
+    cellRef.current!.applyInlineStyle({ color: 'red' });
+    expect(cellRef.current!.getActiveInlineState().style.color).toBe('red');
+    fireEvent.blur(cell);
+    fireEvent.focus(cell);
+    setEditableSelectionOffsets(cell, 2, 2);
+    expect(cellRef.current!.getActiveInlineState().style.color).toBeUndefined();
+  });
+
+  it('preserves arrow navigation across styled spans and multiline rich cells', () => {
+    const onNavigate = vi.fn();
+    const { container } = render(
+      <TableCell
+        value={'line1\nline2'}
+        runs={[
+          { start: 0, end: 5, bold: true },
+          { start: 6, end: 11, italic: true, color: 'blue' },
+        ]}
+        rowIndex={1}
+        colIndex={1}
+        onChange={vi.fn()}
+        onNavigate={onNavigate}
+        onEscapeToSelect={vi.fn()}
+      />
+    );
+
+    const cell = getEditableCell(container);
+    expect(cell.querySelectorAll('span').length).toBeGreaterThanOrEqual(2);
+    cell.focus();
+
+    // Caret at start (0): ArrowLeft and ArrowUp navigate, ArrowRight and ArrowDown stay
+    setEditableSelectionOffsets(cell, 0, 0);
+    expect(fireEvent.keyDown(cell, { key: 'ArrowRight' })).toBe(true);
+    expect(fireEvent.keyDown(cell, { key: 'ArrowDown' })).toBe(true);
+    expect(fireEvent.keyDown(cell, { key: 'ArrowLeft' })).toBe(false);
+    expect(onNavigate).toHaveBeenLastCalledWith('left', 1, 1);
+    expect(fireEvent.keyDown(cell, { key: 'ArrowUp' })).toBe(false);
+    expect(onNavigate).toHaveBeenLastCalledWith('up', 1, 1);
+
+    // Middle of first span (2): ArrowLeft does not navigate
+    setEditableSelectionOffsets(cell, 2, 2);
+    expect(fireEvent.keyDown(cell, { key: 'ArrowLeft' })).toBe(true);
+    expect(getEditableSelectionOffsets(cell)).toEqual({ start: 2, end: 2 });
+
+    // End of text (11): ArrowRight and ArrowDown navigate
+    onNavigate.mockClear();
+    setEditableSelectionOffsets(cell, 11, 11);
+    expect(fireEvent.keyDown(cell, { key: 'ArrowUp' })).toBe(true);
+    expect(fireEvent.keyDown(cell, { key: 'ArrowRight' })).toBe(false);
+    expect(onNavigate).toHaveBeenLastCalledWith('right', 1, 1);
+    expect(fireEvent.keyDown(cell, { key: 'ArrowDown' })).toBe(false);
+    expect(onNavigate).toHaveBeenLastCalledWith('down', 1, 1);
+  });
+
+  it('renders styled runs safely without ThemeProvider and handles range apply/clear via handle', () => {
+    const onChangeSpy = vi.fn();
+    const cellRef = createRef<TableCellHandle>();
+
+    const { container } = render(
+      <TableCell
+        ref={cellRef}
+        value="Alpha Beta"
+        runs={[{ start: 0, end: 5, bold: true }]}
+        rowIndex={0}
+        colIndex={0}
+        onChange={onChangeSpy}
+        onNavigate={vi.fn()}
+        onEscapeToSelect={vi.fn()}
+      />
+    );
+
+    const cell = getEditableCell(container);
+    expect(cell.querySelectorAll('span')).toHaveLength(2);
+
+    cell.focus();
+    setEditableSelectionOffsets(cell, 6, 10);
+    fireEvent.mouseUp(cell);
+    cellRef.current!.applyInlineStyle({ italic: true, bg: 'yellow' });
+
+    expect(onChangeSpy).toHaveBeenLastCalledWith('Alpha Beta', [
+      { start: 0, end: 5, bold: true },
+      { start: 6, end: 10, italic: true, bg: 'yellow' },
+    ]);
+
+    cellRef.current!.clearInlineFormatting(false);
+    expect(onChangeSpy).toHaveBeenLastCalledWith('Alpha Beta', [
+      { start: 0, end: 5, bold: true },
+    ]);
   });
 });

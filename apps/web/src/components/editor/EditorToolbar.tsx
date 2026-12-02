@@ -17,7 +17,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 }) => {
   return (
     <div
-      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/90 dark:bg-stone-900/90 backdrop-blur-md border border-stone-200/80 dark:border-stone-800 shadow-lg shadow-stone-950/5 text-xs text-stone-600 dark:text-stone-300 transition-all ${className}`}
+      className={`inline-flex flex-wrap items-center gap-1 px-3 py-1.5 rounded-full bg-white/90 dark:bg-stone-900/90 backdrop-blur-md border border-stone-200/80 dark:border-stone-800 shadow-lg shadow-stone-950/5 text-xs text-stone-600 dark:text-stone-300 transition-all max-w-full ${className}`}
     >
       <button
         type="button"
@@ -71,7 +71,11 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
       <div className="h-3.5 w-px bg-stone-200 dark:border-stone-800 mx-1" />
 
-      <div className="flex items-center gap-1 pl-1 pr-1 text-stone-400 dark:text-stone-500" aria-live="polite">
+      <div
+        data-testid="save-status-indicator"
+        className="flex items-center justify-center gap-1 w-[72px] shrink-0 whitespace-nowrap text-stone-400 dark:text-stone-500"
+        aria-live="polite"
+      >
         {isSaving ? (
           <>
             <Loader2 className="w-3 h-3 animate-spin text-stone-500 dark:text-stone-400" aria-hidden="true" />

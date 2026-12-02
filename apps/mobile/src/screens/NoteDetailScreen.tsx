@@ -14,6 +14,11 @@ import {
 import { NoteDto, BlockDto, SpaceDto } from '@notebook/shared';
 import { MobileApiClient } from '../api/mobileClient';
 import { MobileBlockEditor } from '../components/editor/MobileBlockEditor';
+import { MobileFormattingBar } from '../components/editor/MobileFormattingBar';
+import {
+  MobileFormattingProvider,
+  useMobileFormatting,
+} from '../components/editor/formattingUtils';
 import { useTheme } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 
@@ -24,19 +29,26 @@ interface NoteDetailScreenProps {
   spaces?: SpaceDto[];
 }
 
-export const NoteDetailScreen: React.FC<NoteDetailScreenProps> = ({ noteId, onBack, onOpenNote, spaces: initialSpaces }) => {
+const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBack, onOpenNote, spaces: initialSpaces }) => {
   const { defaultView } = useSettings();
+  const { activeState, applyStyle, applyBgColor, clearFormatting, setActiveTarget } =
+    useMobileFormatting();
   const [activeNoteId, setActiveNoteId] = useState(noteId);
   const [note, setNote] = useState<NoteDto | null>(null);
   const [blocks, setBlocks] = useState<BlockDto[]>([]);
   const [spaces, setSpaces] = useState<SpaceDto[]>(initialSpaces || []);
   const [loading, setLoading] = useState(true);
   const [isFullScreen, setIsFullScreen] = useState(defaultView === 'fullscreen');
+  const [isFormattingBarOpen, setIsFormattingBarOpen] = useState(false);
   const [showSpaceModal, setShowSpaceModal] = useState(false);
 
   useEffect(() => {
     setActiveNoteId(noteId);
   }, [noteId]);
+
+  useEffect(() => {
+    setActiveTarget(null);
+  }, [activeNoteId, setActiveTarget]);
 
   useEffect(() => {
     const fetchNote = async () => {
@@ -153,6 +165,23 @@ export const NoteDetailScreen: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
 
         <View style={styles.headerActions}>
           <TouchableOpacity
+            onPress={() => setIsFormattingBarOpen((prev) => !prev)}
+            style={[
+              styles.iconBtn,
+              isFormattingBarOpen && {
+                backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
+                borderRadius: 6,
+              },
+            ]}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Text formatting"
+            accessibilityState={{ expanded: isFormattingBarOpen }}
+            testID="toggle-formatting-bar-btn"
+          >
+            <Text style={[styles.iconText, styles.formattingIconText, { color: colors.text }]}>Aa</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
             onPress={() => setIsFullScreen(prev => !prev)}
             style={styles.iconBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -187,6 +216,14 @@ export const NoteDetailScreen: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
           </TouchableOpacity>
         </View>
       </View>
+
+      <MobileFormattingBar
+        isOpen={isFormattingBarOpen}
+        activeState={activeState}
+        onApplyStyle={applyStyle}
+        onApplyBgColor={applyBgColor}
+        onClearFormatting={clearFormatting}
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <TextInput
@@ -277,6 +314,12 @@ export const NoteDetailScreen: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
   );
 };
 
+export const NoteDetailScreen: React.FC<NoteDetailScreenProps> = (props) => (
+  <MobileFormattingProvider>
+    <NoteDetailScreenContent {...props} />
+  </MobileFormattingProvider>
+);
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -327,6 +370,10 @@ const styles = StyleSheet.create({
   },
   iconText: {
     fontSize: 16,
+  },
+  formattingIconText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   scrollContent: {
     padding: 20,

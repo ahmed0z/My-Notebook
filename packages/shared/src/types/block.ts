@@ -1,5 +1,39 @@
 import { ImageBlockContent } from './imageBlock.js';
 
+export type TextSizeToken = 'sm' | 'md' | 'lg';
+
+export type TextColorToken =
+  | 'default'
+  | 'gray'
+  | 'red'
+  | 'orange'
+  | 'green'
+  | 'blue'
+  | 'purple';
+
+export type BgColorToken =
+  | 'none'
+  | 'gray'
+  | 'red'
+  | 'yellow'
+  | 'green'
+  | 'blue'
+  | 'purple';
+
+export interface InlineStyle {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  size?: TextSizeToken;
+  color?: TextColorToken;
+  bg?: BgColorToken;
+}
+
+export interface StyleRun extends InlineStyle {
+  start: number;
+  end: number;
+}
+
 export type BlockType = 'text' | 'checklist' | 'table' | 'image' | 'toggle' | 'columns';
 
 export type NestedBlockType = Exclude<BlockType, 'columns'>;
@@ -7,12 +41,14 @@ export type NestedBlockType = Exclude<BlockType, 'columns'>;
 export interface TextBlockContent {
   text: string;
   level: 'paragraph' | 'h1' | 'h2' | 'h3';
+  runs?: StyleRun[];
 }
 
 export interface ChecklistItem {
   id: string;
   text: string;
   checked: boolean;
+  runs?: StyleRun[];
 }
 
 export interface ChecklistBlockContent {
@@ -27,6 +63,9 @@ export interface TableBlockContent {
   hasHeaderRow?: boolean;
   hasHeaderColumn?: boolean;
   fitToWidth?: boolean;
+  columnRuns?: (StyleRun[] | undefined)[];
+  cellRuns?: (StyleRun[] | undefined)[][];
+  cellBackgrounds?: Record<string, BgColorToken>;
 }
 
 export interface ToggleBlockContent {

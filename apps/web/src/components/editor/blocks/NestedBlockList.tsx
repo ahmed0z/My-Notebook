@@ -21,12 +21,14 @@ import { ToggleBlock } from './ToggleBlock';
 import { SlashCommandOption } from '../SlashCommandMenu';
 import { BlockActionsMenu } from '../BlockActionsMenu';
 import { DropIndicatorLine } from '../DropIndicatorLine';
+import { readPlainEditableText } from '../formatting/formattingContext';
 import {
   generateBlockId,
   convertBlockContent,
   copyBlockContentToClipboard,
   cloneNestedBlockWithFreshIds,
 } from '../utils/blockActions';
+import { parseClipboardTableData } from '../utils/clipboardTableParser';
 import {
   setActiveDrag,
   getActiveDrag,
@@ -36,6 +38,7 @@ import {
   isNoOpInsert,
   computeDropTargetIndex,
   hasAncestorBlockId,
+  isOnTopLevelWrapperEdge,
 } from '../utils/dragState';
 
 export interface NestedBlockListProps {
@@ -113,10 +116,10 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
       resetLocalDragState();
       clearActiveDrag();
     };
-    window.addEventListener('drop', resetLocalDragState, { capture: true });
+    window.addEventListener('drop', resetLocalDragState);
     window.addEventListener('dragend', resetAllDragState, { capture: true });
     return () => {
-      window.removeEventListener('drop', resetLocalDragState, { capture: true });
+      window.removeEventListener('drop', resetLocalDragState);
       window.removeEventListener('dragend', resetAllDragState, { capture: true });
     };
   }, []);
@@ -164,8 +167,15 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
     if (targetType === 'toggle' && !canAddToggle) return;
 
     if (current.type === 'text' && targetType === 'text') {
-      const currentText = (current.content as TextBlockContent)?.text ?? '';
-      handleUpdateBlock(blockId, { text: currentText, level: targetLevel || 'paragraph' });
+      const textContent = current.content as TextBlockContent;
+      const currentText = textContent?.text ?? '';
+      handleUpdateBlock(blockId, {
+        text: currentText,
+        level: targetLevel || 'paragraph',
+        ...(Array.isArray(textContent?.runs) && textContent.runs.length > 0
+          ? { runs: textContent.runs }
+          : {}),
+      });
       return;
     }
 
@@ -314,10 +324,77 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
     }
   };
 
+  const handleContainerPaste = (e: React.ClipboardEvent) => {
+    if (e.defaultPrevented) {
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (target?.closest?.('table') || target?.closest?.('input')) {
+      return;
+    }
+
+    const editable = target?.closest?.('textarea, [contenteditable="true"]') as HTMLElement | null;
+    const editableText = editable
+      ? editable instanceof HTMLTextAreaElement
+        ? editable.value
+        : readPlainEditableText(editable)
+      : '';
+    if (editable && editableText.trim().length > 0) {
+      return;
+    }
+
+    const textPlain = e.clipboardData?.getData?.('text/plain') || '';
+    const textHtml = e.clipboardData?.getData?.('text/html') || '';
+    const tableData = parseClipboardTableData(textPlain, textHtml);
+    if (!tableData || !tableData.isTable) {
+      return;
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const newTableBlock: NestedBlock = {
+      id: generateBlockId(),
+      type: 'table',
+      content: {
+        columns: tableData.columns,
+        rows: tableData.rows,
+        hasHeaderRow: true,
+        hasHeaderColumn: false,
+        fitToWidth: false,
+      },
+    };
+
+    const nestedRowId = editable?.closest?.('[data-nested-block-id]')?.getAttribute('data-nested-block-id');
+    if (nestedRowId && blocks.some((b) => b.id === nestedRowId)) {
+      onChange(blocks.map((b) => (b.id === nestedRowId ? newTableBlock : b)));
+      return;
+    }
+
+    onChange([...blocks, newTableBlock]);
+  };
+
+  const shouldDeferToTopLevelEdge = (e: React.DragEvent): boolean => {
+    if (getIsLocalSameListDrag()) return false;
+    const activeDrag = getActiveDrag();
+    const isTopLevelExternal =
+      activeDrag?.kind === 'top-level' ||
+      Boolean(e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('application/x-notebook-block-id')) ||
+      Boolean(e.dataTransfer?.getData?.('application/x-notebook-block-id'));
+    if (!isTopLevelExternal) return false;
+    return isOnTopLevelWrapperEdge(e.currentTarget as HTMLElement, e.clientY, 6);
+  };
+
   return (
     <div
-      className="space-y-2 w-full"
+      data-testid="nested-block-list"
+      className="space-y-1.5 w-full"
+      onPaste={handleContainerPaste}
       onDragOver={(e) => {
+        if (shouldDeferToTopLevelEdge(e)) {
+          if (dragOverIndex !== null) setDragOverIndex(null);
+          return;
+        }
         if (!canAcceptDrag(e)) return;
         e.preventDefault();
         e.stopPropagation();
@@ -343,6 +420,10 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
         }
       }}
       onDrop={(e) => {
+        if (shouldDeferToTopLevelEdge(e)) {
+          setDragOverIndex(null);
+          return;
+        }
         if (!canAcceptDrag(e)) return;
         const rows = Array.from(e.currentTarget.children).filter((el) =>
           el.hasAttribute('data-nested-row')
@@ -358,6 +439,10 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
           data-nested-row="true"
           data-nested-block-id={block.id}
           onDragOver={(e) => {
+            if (shouldDeferToTopLevelEdge(e)) {
+              if (dragOverIndex !== null) setDragOverIndex(null);
+              return;
+            }
             if (!canAcceptDrag(e)) return;
             e.preventDefault();
             e.stopPropagation();
@@ -376,6 +461,10 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
             }
           }}
           onDrop={(e) => {
+            if (shouldDeferToTopLevelEdge(e)) {
+              setDragOverIndex(null);
+              return;
+            }
             if (!canAcceptDrag(e)) return;
             const localDraggedIdx = getIsLocalSameListDrag() ? draggedIdx : null;
             const rect = e.currentTarget.getBoundingClientRect();
@@ -390,13 +479,27 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
           {index === blocks.length - 1 && dragOverIndex === blocks.length && (
             <DropIndicatorLine testId="nested-drag-indicator-line" position="bottom" className="-bottom-1" />
           )}
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               draggable
               data-drag-handle="true"
               onDragStart={(e) => handleDragStart(e, index)}
               onDragEnd={handleDragEnd}
               onMouseDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (openMenuBlockId === block.id) {
+                    setOpenMenuBlockId(null);
+                    setMenuAnchorEl(null);
+                  } else {
+                    setMenuAnchorEl(e.currentTarget);
+                    setOpenMenuBlockId(block.id);
+                  }
+                }
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 if (openMenuBlockId === block.id) {
@@ -409,10 +512,10 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
               }}
               aria-label="Drag to reorder child block"
               title="Drag to reorder or click for options"
-              className="mt-1 p-0.5 rounded text-stone-300 hover:text-stone-600 dark:text-stone-600 dark:hover:text-stone-300 opacity-0 group-hover/nested:opacity-100 focus:opacity-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition-opacity cursor-grab active:cursor-grabbing shrink-0"
+              className="mt-1 p-0.5 rounded text-stone-300 hover:text-stone-600 dark:text-stone-600 dark:hover:text-stone-300 opacity-0 group-hover/nested:opacity-100 focus:opacity-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition-opacity cursor-grab active:cursor-grabbing shrink-0 select-none"
             >
               <GripVertical className="w-3.5 h-3.5 pointer-events-none" />
-            </button>
+            </div>
 
             {openMenuBlockId === block.id && (
               <BlockActionsMenu

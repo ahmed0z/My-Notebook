@@ -1,8 +1,45 @@
+import React, { useState } from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TableBlock } from '../src/components/editor/blocks/TableBlock';
 import { TableBlockContent } from '@notebook/shared';
+import { FormattingBar } from '../src/components/editor/FormattingBar';
+import {
+  FormattingProvider,
+  setEditableSelectionOffsets,
+  useFormatting,
+} from '../src/components/editor/formatting/formattingContext';
+import { ThemeProvider, THEME_STORAGE_KEY } from '../src/context/ThemeContext';
+
+const FormattingBarHost: React.FC = () => {
+  const ctx = useFormatting();
+  return (
+    <FormattingBar
+      isOpen={true}
+      activeState={ctx.activeState}
+      onApplyStyle={ctx.applyStyle}
+      onApplyBgColor={ctx.applyBgColor}
+      onClearFormatting={ctx.clearFormatting}
+    />
+  );
+};
+
+const StatefulTableHarness: React.FC<{
+  initial: TableBlockContent;
+  onChangeSpy?: (next: TableBlockContent) => void;
+}> = ({ initial, onChangeSpy }) => {
+  const [content, setContent] = useState<TableBlockContent>(initial);
+  return (
+    <TableBlock
+      content={content}
+      onChange={(next) => {
+        setContent(next);
+        onChangeSpy?.(next);
+      }}
+    />
+  );
+};
 
 function setCaret(el: HTMLElement, offset: number) {
   const selection = window.getSelection();
@@ -1186,6 +1223,386 @@ describe('TableBlock (Notion Simple Table)', () => {
       expect(colHandle.className).toContain('h-1.5');
       expect(colHandle.className).toContain('hover:h-3');
       expect(colHandle.className).toContain('hover:w-4');
+    });
+
+    it('uses compact bottom spacing without large pb-6 whitespace under the table', () => {
+      const { container } = render(
+        <TableBlock content={{ columns: ['A', 'B'], rows: [['1', '2']] }} onChange={vi.fn()} />
+      );
+      expect(container.querySelector('.pb-6')).toBeNull();
+    });
+  });
+
+  describe('Rich text runs, cellBackgrounds, and FormattingContext integration', () => {
+    it('renders columnRuns, cellRuns, and theme-aware cellBackgrounds on th and td', () => {
+      const content: TableBlockContent = {
+        columns: ['Header', 'Plain'],
+        rows: [['Body cell', 'Second']],
+        columnRuns: [[{ start: 0, end: 6, bold: true, color: 'red' }], undefined],
+        cellRuns: [[[{ start: 0, end: 4, italic: true, bg: 'yellow' }], undefined]],
+        cellBackgrounds: {
+          '-1,0': 'blue',
+          '0,1': 'green',
+        },
+      };
+
+      localStorage.setItem(THEME_STORAGE_KEY, 'light');
+      const { container, unmount } = render(
+        <ThemeProvider>
+          <TableBlock content={content} onChange={vi.fn()} />
+        </ThemeProvider>
+      );
+
+      const th0 = container.querySelector('thead th[data-col-index="0"]') as HTMLElement;
+      const td0 = container.querySelector('tbody td[data-row-index="0"][data-col-index="0"]') as HTMLElement;
+      const td1 = container.querySelector('tbody td[data-row-index="0"][data-col-index="1"]') as HTMLElement;
+
+      expect(th0.style.backgroundColor).toBe('rgb(219, 234, 254)');
+      expect(td1.style.backgroundColor).toBe('rgb(220, 252, 231)');
+
+      const thSpan = th0.querySelector('span') as HTMLElement;
+      expect(thSpan.style.fontWeight).toBe('700');
+      expect(thSpan.style.color).toBe('rgb(220, 38, 38)');
+
+      const tdSpans = Array.from(td0.querySelectorAll('span')) as HTMLElement[];
+      expect(tdSpans.map((s) => s.textContent)).toEqual(['Body', ' cell']);
+      expect(tdSpans[0].style.fontStyle).toBe('italic');
+      expect(tdSpans[0].style.backgroundColor).toBe('rgb(254, 243, 199)');
+      unmount();
+
+      localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+      const { container: darkContainer } = render(
+        <ThemeProvider>
+          <TableBlock content={content} onChange={vi.fn()} />
+        </ThemeProvider>
+      );
+      const darkTh0 = darkContainer.querySelector('thead th[data-col-index="0"]') as HTMLElement;
+      const darkTd1 = darkContainer.querySelector('tbody td[data-row-index="0"][data-col-index="1"]') as HTMLElement;
+      expect(darkTh0.style.backgroundColor).toBe('rgb(30, 58, 138)');
+      expect(darkTd1.style.backgroundColor).toBe('rgb(20, 83, 45)');
+    });
+
+    it('handles collapsed caret in a single cell: cellBackgrounds on bg click, pendingStyle on inline style, and clear formatting clears both', () => {
+      const onChangeSpy = vi.fn();
+
+      const { container } = render(
+        <FormattingProvider>
+          <FormattingBarHost />
+          <StatefulTableHarness
+            initial={{
+              columns: ['H1', 'H2'],
+              rows: [['Hello', 'World']],
+            }}
+            onChangeSpy={onChangeSpy}
+          />
+        </FormattingProvider>
+      );
+
+      const th0 = container.querySelector('thead th[data-col-index="0"]') as HTMLElement;
+      const td0 = container.querySelector('tbody td[data-row-index="0"][data-col-index="0"]') as HTMLElement;
+      const editable0 = td0.querySelector('[contenteditable="true"]') as HTMLElement;
+      const editableTh0 = th0.querySelector('[contenteditable="true"]') as HTMLElement;
+      act(() => {
+        editable0.focus();
+      });
+      setEditableSelectionOffsets(editable0, 5, 5);
+      fireEvent.mouseUp(editable0);
+
+      // Background Color at collapsed caret sets cellBackgrounds["0,0"] on <td>
+      fireEvent.click(screen.getByLabelText('Background color'));
+      fireEvent.click(screen.getByLabelText('Background color: Yellow'));
+
+      let latest = onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0] as TableBlockContent;
+      expect(latest.cellBackgrounds).toEqual({ '0,0': 'yellow' });
+      expect(latest.cellRuns).toBeUndefined();
+      expect(td0.style.backgroundColor).toBe('rgb(254, 243, 199)');
+
+      // Bold and Text Color arm pendingStyle without emitting a run yet
+      const callCountBeforePending = onChangeSpy.mock.calls.length;
+      fireEvent.click(screen.getByLabelText('Bold'));
+      fireEvent.click(screen.getByLabelText('Text color'));
+      fireEvent.click(screen.getByLabelText('Text color: Red'));
+      expect(onChangeSpy).toHaveBeenCalledTimes(callCountBeforePending);
+      expect(screen.getByLabelText('Bold')).toHaveAttribute('aria-pressed', 'true');
+
+      // Next typed character receives the pendingStyle
+      editable0.textContent = 'Hello!';
+      setEditableSelectionOffsets(editable0, 6, 6);
+      fireEvent.input(editable0);
+
+      latest = onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0] as TableBlockContent;
+      expect(latest.rows[0][0]).toBe('Hello!');
+      expect(latest.cellRuns).toEqual([
+        [[{ start: 5, end: 6, bold: true, color: 'red' }], undefined],
+      ]);
+
+      // Switching focus to header cell clears pendingStyle and sets cellBackgrounds["-1,0"] on <th>
+      fireEvent.click(screen.getByLabelText('Italic'));
+      expect(screen.getByLabelText('Italic')).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.blur(editable0, { relatedTarget: editableTh0 });
+      act(() => {
+        editableTh0.focus();
+      });
+      setEditableSelectionOffsets(editableTh0, 2, 2);
+      fireEvent.mouseUp(editableTh0);
+      expect(screen.getByLabelText('Italic')).toHaveAttribute('aria-pressed', 'false');
+
+      fireEvent.click(screen.getByLabelText('Background color'));
+      fireEvent.click(screen.getByLabelText('Background color: Blue'));
+      latest = onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0] as TableBlockContent;
+      expect(latest.cellBackgrounds).toEqual({ '0,0': 'yellow', '-1,0': 'blue' });
+      expect(th0.style.backgroundColor).toBe('rgb(219, 234, 254)');
+
+      // Clear formatting at collapsed caret in (0,0) clears both cellRuns["0,0"] and cellBackgrounds["0,0"]
+      fireEvent.blur(editableTh0, { relatedTarget: editable0 });
+      act(() => {
+        editable0.focus();
+      });
+      setEditableSelectionOffsets(editable0, 6, 6);
+      fireEvent.mouseUp(editable0);
+      fireEvent.click(screen.getByLabelText('Italic'));
+      expect(screen.getByLabelText('Italic')).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(screen.getByLabelText('Clear formatting'));
+      latest = onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0] as TableBlockContent;
+      expect(latest.cellRuns).toBeUndefined();
+      expect(latest.cellBackgrounds).toEqual({ '-1,0': 'blue' });
+      expect(screen.getByLabelText('Italic')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('highlights selected text run when start < end inside a cell without setting cellBackgrounds', () => {
+      const onChangeSpy = vi.fn();
+
+      const { container } = render(
+        <FormattingProvider>
+          <FormattingBarHost />
+          <StatefulTableHarness
+            initial={{
+              columns: ['Col'],
+              rows: [['Hello world']],
+            }}
+            onChangeSpy={onChangeSpy}
+          />
+        </FormattingProvider>
+      );
+
+      const td = container.querySelector('tbody td[data-row-index="0"][data-col-index="0"]') as HTMLElement;
+      const editable = td.querySelector('[contenteditable="true"]') as HTMLElement;
+      act(() => {
+        editable.focus();
+      });
+      setEditableSelectionOffsets(editable, 0, 5);
+      fireEvent.mouseUp(editable);
+
+      fireEvent.click(screen.getByLabelText('Background color'));
+      fireEvent.click(screen.getByLabelText('Background color: Green'));
+      fireEvent.click(screen.getByLabelText('Bold'));
+
+      const latest = onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0] as TableBlockContent;
+      expect(latest.cellBackgrounds).toBeUndefined();
+      expect(latest.cellRuns).toEqual([[[{ start: 0, end: 5, bold: true, bg: 'green' }]]]);
+      expect(td.style.backgroundColor).toBe('');
+      expect(editable.querySelector('span')?.style.backgroundColor).toBe('rgb(220, 252, 231)');
+    });
+
+    it('applies Bold, Size, Text Color, Background Color, and Clear formatting across selectedRange', () => {
+      const onChangeSpy = vi.fn();
+
+      const { container } = render(
+        <FormattingProvider>
+          <FormattingBarHost />
+          <StatefulTableHarness
+            initial={{
+              columns: ['H1', 'H2'],
+              rows: [
+                ['A1', 'B1'],
+                ['A2', 'B2'],
+              ],
+            }}
+            onChangeSpy={onChangeSpy}
+          />
+        </FormattingProvider>
+      );
+
+      const ths = container.querySelectorAll('thead th');
+      const tds = container.querySelectorAll('tbody td');
+      // Drag select (0,0) to (0,1) across first body row
+      fireEvent.mouseDown(tds[0], { button: 0 });
+      fireEvent.mouseEnter(tds[1]);
+      fireEvent.mouseUp(window);
+
+      // Clicking FormattingBar controls must keep selectedRange active
+      fireEvent.click(screen.getByLabelText('Bold'));
+      expect((tds[0] as HTMLElement).className).toContain('bg-[#2383E2]/10');
+      expect((tds[1] as HTMLElement).className).toContain('bg-[#2383E2]/10');
+
+      fireEvent.click(screen.getByLabelText('Large text'));
+      fireEvent.click(screen.getByLabelText('Text color'));
+      fireEvent.click(screen.getByLabelText('Text color: Blue'));
+      fireEvent.click(screen.getByLabelText('Background color'));
+      fireEvent.click(screen.getByLabelText('Background color: Purple'));
+
+      let latest = onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0] as TableBlockContent;
+      expect(latest.cellRuns).toEqual([
+        [
+          [{ start: 0, end: 2, bold: true, size: 'lg', color: 'blue' }],
+          [{ start: 0, end: 2, bold: true, size: 'lg', color: 'blue' }],
+        ],
+        [undefined, undefined],
+      ]);
+      expect(latest.cellBackgrounds).toEqual({
+        '0,0': 'purple',
+        '0,1': 'purple',
+      });
+      expect(ths[0].querySelector('span')).toBeNull();
+
+      // Clear formatting clears both StyleRun[] and cellBackgrounds across selected cells while keeping text
+      fireEvent.click(screen.getByLabelText('Clear formatting'));
+      latest = onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0] as TableBlockContent;
+      expect(latest.rows[0]).toEqual(['A1', 'B1']);
+      expect(latest.cellRuns).toBeUndefined();
+      expect(latest.cellBackgrounds).toBeUndefined();
+
+      // Formatting one cell and then selecting across formatted + unformatted cells reports mixed Bold
+      fireEvent.mouseDown(tds[0], { button: 0, shiftKey: true });
+      fireEvent.click(screen.getByLabelText('Bold'));
+      fireEvent.mouseDown(tds[0], { button: 0 });
+      fireEvent.mouseEnter(tds[1]);
+      fireEvent.mouseUp(window);
+      expect(screen.getByLabelText('Bold')).toHaveAttribute('aria-pressed', 'mixed');
+    });
+
+    it('clears runs while preserving cellBackgrounds on Delete, Ctrl+X, Clear table, and handlePaste', () => {
+      const onChange = vi.fn();
+      const formattedContent: TableBlockContent = {
+        columns: ['H1', 'H2'],
+        rows: [
+          ['A1', 'B1'],
+          ['A2', 'B2'],
+        ],
+        columnRuns: [[{ start: 0, end: 2, bold: true }], undefined],
+        cellRuns: [
+          [[{ start: 0, end: 2, italic: true }], [{ start: 0, end: 2, underline: true }]],
+          [[{ start: 0, end: 2, color: 'red' }], undefined],
+        ],
+        cellBackgrounds: {
+          '-1,0': 'blue',
+          '0,0': 'yellow',
+          '1,1': 'green',
+        },
+      };
+
+      const { container, rerender } = render(
+        <TableBlock content={formattedContent} onChange={onChange} />
+      );
+
+      // 1. Delete and Ctrl+X on selectedRange (0,0) clear cellRuns[0][0] while keeping cellBackgrounds
+      const tds = container.querySelectorAll('tbody td');
+      fireEvent.mouseDown(tds[0], { button: 0, shiftKey: true });
+      fireEvent.keyDown(window, { key: 'Delete' });
+      expect(onChange).toHaveBeenLastCalledWith({
+        columns: ['H1', 'H2'],
+        rows: [
+          ['', 'B1'],
+          ['A2', 'B2'],
+        ],
+        columnRuns: [[{ start: 0, end: 2, bold: true }], undefined],
+        cellRuns: [
+          [undefined, [{ start: 0, end: 2, underline: true }]],
+          [[{ start: 0, end: 2, color: 'red' }], undefined],
+        ],
+        cellBackgrounds: {
+          '-1,0': 'blue',
+          '0,0': 'yellow',
+          '1,1': 'green',
+        },
+      });
+
+      fireEvent.keyDown(window, { key: 'x', ctrlKey: true });
+      expect(onChange).toHaveBeenLastCalledWith({
+        columns: ['H1', 'H2'],
+        rows: [
+          ['', 'B1'],
+          ['A2', 'B2'],
+        ],
+        columnRuns: [[{ start: 0, end: 2, bold: true }], undefined],
+        cellRuns: [
+          [undefined, [{ start: 0, end: 2, underline: true }]],
+          [[{ start: 0, end: 2, color: 'red' }], undefined],
+        ],
+        cellBackgrounds: {
+          '-1,0': 'blue',
+          '0,0': 'yellow',
+          '1,1': 'green',
+        },
+      });
+
+      // 2. Clear table resets columnRuns/cellRuns while preserving cellBackgrounds
+      fireEvent.click(screen.getByRole('button', { name: /^options$/i }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /clear contents/i }));
+      expect(onChange).toHaveBeenLastCalledWith({
+        columns: ['', ''],
+        rows: [
+          ['', ''],
+          ['', ''],
+        ],
+        cellBackgrounds: {
+          '-1,0': 'blue',
+          '0,0': 'yellow',
+          '1,1': 'green',
+        },
+      });
+
+      // 3. Grid-overlay paste overwrites pasted cell runs while preserving untouched runs & cellBackgrounds
+      rerender(<TableBlock content={formattedContent} onChange={onChange} />);
+      const cellA1 = container.querySelector('tbody td[data-row-index="0"][data-col-index="0"] [contenteditable="true"]') as HTMLElement;
+      const gridPaste = new Event('paste', { bubbles: true, cancelable: true });
+      Object.assign(gridPaste, {
+        clipboardData: {
+          getData: (fmt: string) =>
+            fmt === 'text/html' ? '<table><tr><td>X</td><td>Y</td></tr></table>' : '',
+        },
+      });
+      act(() => {
+        cellA1.dispatchEvent(gridPaste);
+      });
+      expect(onChange).toHaveBeenLastCalledWith({
+        columns: ['H1', 'H2'],
+        rows: [
+          ['X', 'Y'],
+          ['A2', 'B2'],
+        ],
+        columnRuns: [[{ start: 0, end: 2, bold: true }], undefined],
+        cellRuns: [
+          [undefined, undefined],
+          [[{ start: 0, end: 2, color: 'red' }], undefined],
+        ],
+        cellBackgrounds: {
+          '-1,0': 'blue',
+          '0,0': 'yellow',
+          '1,1': 'green',
+        },
+      });
+
+      // 4. Whole-table paste shrinking dimensions resets runs and trims out-of-bounds cellBackgrounds
+      const wrapper = container.firstChild as HTMLElement;
+      const tablePaste = new Event('paste', { bubbles: true, cancelable: true });
+      Object.assign(tablePaste, {
+        clipboardData: {
+          getData: (fmt: string) => (fmt === 'text/plain' ? 'OnlyH\nOnlyR' : ''),
+        },
+      });
+      act(() => {
+        wrapper.dispatchEvent(tablePaste);
+      });
+      expect(onChange).toHaveBeenLastCalledWith({
+        columns: ['OnlyH'],
+        rows: [['OnlyR']],
+        cellBackgrounds: {
+          '-1,0': 'blue',
+          '0,0': 'yellow',
+        },
+      });
     });
   });
 });

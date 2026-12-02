@@ -1,118 +1,231 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { ChecklistBlockContent, ChecklistItem } from '@notebook/shared';
+import React, { useState, useRef, useEffect, useId, useCallback } from 'react';
+import { ChecklistBlockContent, ChecklistItem, StyleRun } from '@notebook/shared';
 import { Plus, X, Check } from 'lucide-react';
+import { useTheme } from '../../../context/ThemeContext';
+import {
+  readPlainEditableText,
+  setEditableSelectionOffsets,
+  useFormatting,
+} from '../formatting/formattingContext';
+import { useRichEditable } from '../formatting/useRichEditable';
 
 interface ChecklistBlockProps {
   content: ChecklistBlockContent;
   onChange: (updated: ChecklistBlockContent) => void;
 }
 
-export const ChecklistBlock: React.FC<ChecklistBlockProps> = ({ content, onChange }) => {
-  const items = content?.items || [];
-  const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
-  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+interface ChecklistItemRowProps {
+  item: ChecklistItem;
+  index: number;
+  targetId: string;
+  isDark: boolean;
+  onToggle: (id: string) => void;
+  onUpdateTextAndRuns: (id: string, text: string, runs: StyleRun[] | undefined) => void;
+  onRemove: (id: string) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>, index: number, item: ChecklistItem) => void;
+  registerItemElement: (id: string, el: HTMLDivElement | null) => void;
+}
+
+const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
+  item,
+  index,
+  targetId,
+  isDark,
+  onToggle,
+  onUpdateTextAndRuns,
+  onRemove,
+  onKeyDown,
+  registerItemElement,
+}) => {
+  const { editableRef, editableProps } = useRichEditable({
+    targetId,
+    text: item.text,
+    runs: item.runs,
+    placeholder: 'To-do item...',
+    isDark,
+    baseFontPx: 14,
+    singleLine: true,
+    onTextAndRunsChange: (nextText, nextRuns) => {
+      onUpdateTextAndRuns(item.id, nextText, nextRuns);
+    },
+  });
 
   useEffect(() => {
-    if (focusedItemId && inputRefs.current[focusedItemId]) {
-      inputRefs.current[focusedItemId]?.focus();
+    registerItemElement(item.id, editableRef.current);
+    return () => registerItemElement(item.id, null);
+  }, [item.id, editableRef, registerItemElement]);
+
+  return (
+    <div className="group/item flex items-center gap-2">
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={item.checked}
+        aria-label={item.text || 'To-do item'}
+        onClick={() => onToggle(item.id)}
+        onKeyDown={(e) => {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            onToggle(item.id);
+          }
+        }}
+        className="w-4 h-4 rounded-md border border-stone-400 dark:border-stone-500 bg-transparent flex items-center justify-center shrink-0 cursor-pointer transition-colors focus:outline-none focus:ring-1 focus:ring-stone-400 dark:focus:ring-stone-500"
+      >
+        {item.checked && (
+          <Check className="w-3 h-3 text-stone-700 dark:text-stone-300" strokeWidth={3} />
+        )}
+      </button>
+
+      <div
+        ref={editableRef}
+        {...editableProps}
+        role="textbox"
+        aria-label={item.text ? `To-do item: ${item.text}` : 'To-do item text'}
+        data-value={item.text}
+        data-checklist-item-id={item.id}
+        onKeyDown={(e) => onKeyDown(e, index, item)}
+        className={`flex-1 bg-transparent border-none focus:outline-none text-sm text-stone-800 dark:text-stone-100 select-text whitespace-pre-wrap break-words min-h-[1.25rem] empty:before:content-[attr(placeholder)] empty:before:text-stone-400 dark:empty:before:text-stone-500 empty:before:pointer-events-none ${
+          item.checked ? 'line-through text-stone-400 dark:text-stone-500' : ''
+        }`}
+      />
+
+      <button
+        type="button"
+        onClick={() => onRemove(item.id)}
+        title="Delete item"
+        aria-label="Delete item"
+        className="opacity-0 group-hover/item:opacity-100 p-1 rounded text-stone-400 dark:text-stone-500 hover:text-red-500 transition"
+      >
+        <X className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+};
+
+export const ChecklistBlock: React.FC<ChecklistBlockProps> = ({ content, onChange }) => {
+  const items = content?.items || [];
+  const { isDark } = useTheme();
+  const { notifySelectionChange } = useFormatting();
+  const instanceId = useId();
+  const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
+  const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const itemsRef = useRef<ChecklistItem[]>(items);
+  itemsRef.current = items;
+
+  const registerItemElement = useCallback((id: string, el: HTMLDivElement | null) => {
+    if (el) {
+      itemRefs.current[id] = el;
+    } else {
+      delete itemRefs.current[id];
+    }
+  }, []);
+
+  useEffect(() => {
+    if (focusedItemId && itemRefs.current[focusedItemId]) {
+      const targetEl = itemRefs.current[focusedItemId]!;
+      targetEl.focus();
+      const targetItem = itemsRef.current.find((it) => it.id === focusedItemId);
+      const len = targetItem?.text.length ?? 0;
+      setEditableSelectionOffsets(targetEl, len, len);
+      notifySelectionChange(`checklist-${instanceId}-${focusedItemId}`);
       setFocusedItemId(null);
     }
-  }, [focusedItemId, items]);
+  }, [focusedItemId, items, notifySelectionChange, instanceId]);
 
-  const toggleItem = (id: string) => {
-    const updated = items.map(it => it.id === id ? { ...it, checked: !it.checked } : it);
-    onChange({ items: updated });
-  };
+  const toggleItem = useCallback(
+    (id: string) => {
+      const updated = itemsRef.current.map((it) =>
+        it.id === id ? { ...it, checked: !it.checked } : it,
+      );
+      onChange({ items: updated });
+    },
+    [onChange],
+  );
 
-  const updateItemText = (id: string, text: string) => {
-    const updated = items.map(it => it.id === id ? { ...it, text } : it);
-    onChange({ items: updated });
-  };
+  const updateItemTextAndRuns = useCallback(
+    (id: string, text: string, runs: StyleRun[] | undefined) => {
+      const updated = itemsRef.current.map((it) => {
+        if (it.id !== id) return it;
+        const { runs: _prevRuns, ...rest } = it;
+        return runs && runs.length > 0 ? { ...rest, text, runs } : { ...rest, text };
+      });
+      onChange({ items: updated });
+    },
+    [onChange],
+  );
 
-  const removeItem = (id: string) => {
-    const updated = items.filter(it => it.id !== id);
-    onChange({ items: updated });
-  };
+  const removeItem = useCallback(
+    (id: string) => {
+      const updated = itemsRef.current.filter((it) => it.id !== id);
+      onChange({ items: updated });
+    },
+    [onChange],
+  );
 
-  const insertItemAfter = (index: number) => {
+  const insertItemAfter = useCallback(
+    (index: number) => {
+      const newItem: ChecklistItem = {
+        id: Math.random().toString(36).substring(2, 9),
+        text: '',
+        checked: false,
+      };
+      const updated = [...itemsRef.current];
+      updated.splice(index + 1, 0, newItem);
+      onChange({ items: updated });
+      setFocusedItemId(newItem.id);
+    },
+    [onChange],
+  );
+
+  const addItem = useCallback(() => {
     const newItem: ChecklistItem = {
       id: Math.random().toString(36).substring(2, 9),
       text: '',
-      checked: false
+      checked: false,
     };
-    const updated = [...items];
-    updated.splice(index + 1, 0, newItem);
-    onChange({ items: updated });
+    onChange({ items: [...itemsRef.current, newItem] });
     setFocusedItemId(newItem.id);
-  };
+  }, [onChange]);
 
-  const addItem = () => {
-    const newItem: ChecklistItem = {
-      id: Math.random().toString(36).substring(2, 9),
-      text: '',
-      checked: false
-    };
-    onChange({ items: [...items, newItem] });
-    setFocusedItemId(newItem.id);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number, item: ChecklistItem) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      insertItemAfter(index);
-    } else if (e.key === 'Backspace' && item.text === '' && items.length > 1) {
-      e.preventDefault();
-      const prevItem = items[index - 1];
-      removeItem(item.id);
-      if (prevItem) {
-        setFocusedItemId(prevItem.id);
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>, index: number, item: ChecklistItem) => {
+      if (e.nativeEvent.isComposing) {
+        return;
       }
-    }
-  };
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        insertItemAfter(index);
+      } else if (
+        e.key === 'Backspace' &&
+        readPlainEditableText(e.currentTarget) === '' &&
+        itemsRef.current.length > 1
+      ) {
+        e.preventDefault();
+        const prevItem = itemsRef.current[index - 1];
+        removeItem(item.id);
+        if (prevItem) {
+          setFocusedItemId(prevItem.id);
+        }
+      }
+    },
+    [insertItemAfter, removeItem],
+  );
 
   return (
     <div className="space-y-1.5 w-full">
       {items.map((it, idx) => (
-        <div key={it.id} className="group/item flex items-center gap-2">
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={it.checked}
-            aria-label={it.text || 'To-do item'}
-            onClick={() => toggleItem(it.id)}
-            onKeyDown={(e) => {
-              if (e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault();
-                toggleItem(it.id);
-              }
-            }}
-            className="w-4 h-4 rounded-md border border-stone-400 dark:border-stone-500 bg-transparent flex items-center justify-center shrink-0 cursor-pointer transition-colors focus:outline-none focus:ring-1 focus:ring-stone-400 dark:focus:ring-stone-500"
-          >
-            {it.checked && <Check className="w-3 h-3 text-stone-700 dark:text-stone-300" strokeWidth={3} />}
-          </button>
-          <input
-            ref={(el) => {
-              inputRefs.current[it.id] = el;
-            }}
-            type="text"
-            value={it.text}
-            placeholder="To-do item..."
-            onChange={(e) => updateItemText(it.id, e.target.value)}
-            onKeyDown={(e) => handleKeyDown(e, idx, it)}
-            className={`flex-1 bg-transparent border-none focus:outline-none text-sm text-stone-800 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 ${
-              it.checked ? 'line-through text-stone-400 dark:text-stone-500' : ''
-            }`}
-          />
-          <button
-            type="button"
-            onClick={() => removeItem(it.id)}
-            title="Delete item"
-            aria-label="Delete item"
-            className="opacity-0 group-hover/item:opacity-100 p-1 rounded text-stone-400 dark:text-stone-500 hover:text-red-500 transition"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <ChecklistItemRow
+          key={it.id}
+          item={it}
+          index={idx}
+          targetId={`checklist-${instanceId}-${it.id}`}
+          isDark={isDark}
+          onToggle={toggleItem}
+          onUpdateTextAndRuns={updateItemTextAndRuns}
+          onRemove={removeItem}
+          onKeyDown={handleKeyDown}
+          registerItemElement={registerItemElement}
+        />
       ))}
 
       <button

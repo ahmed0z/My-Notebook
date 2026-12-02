@@ -1,7 +1,14 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { View, TextInput, TouchableOpacity, Text, StyleSheet } from 'react-native';
-import { TextBlockContent } from '@notebook/shared';
+import { TextBlockContent, splitTextByRuns } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
+import {
+  mapInlineStyleToTextStyle,
+  useMobileRichTextTarget,
+  useSafeId,
+  useSafeRef,
+  useSafeState,
+} from './formattingUtils';
 
 interface MobileTextBlockProps {
   content: TextBlockContent;
@@ -9,15 +16,58 @@ interface MobileTextBlockProps {
   onOpenNote?: (targetTitleOrId: string) => void;
 }
 
+const LEVEL_FONT_SIZES: Record<'paragraph' | 'h1' | 'h2' | 'h3', number> = {
+  paragraph: 15,
+  h1: 22,
+  h2: 19,
+  h3: 17,
+};
+
 export const MobileTextBlock: React.FC<MobileTextBlockProps> = ({ content, onChange, onOpenNote }) => {
   const { isDark, colors } = useTheme();
   const levels: Array<'paragraph' | 'h1' | 'h2' | 'h3'> = ['paragraph', 'h1', 'h2', 'h3'];
   const currentLevel = content?.level || 'paragraph';
   const currentText = content?.text || '';
+  const baseFontSize = LEVEL_FONT_SIZES[currentLevel];
+
+  const [isEditing, setIsEditing] = useSafeState(false);
+  const contentRef = useSafeRef(content);
+  contentRef.current = content;
+  const onChangeRef = useSafeRef(onChange);
+  onChangeRef.current = onChange;
+
+  const targetId = useSafeId('mobile-text');
+  const richText = useMobileRichTextTarget({
+    targetId,
+    text: currentText,
+    runs: content?.runs,
+    onTextAndRunsChange: (nextText, nextRuns) => {
+      const latest = contentRef.current;
+      const level = latest?.level || 'paragraph';
+      const updated: TextBlockContent = {
+        level,
+        text: nextText,
+        ...(nextRuns && nextRuns.length > 0 ? { runs: nextRuns } : {}),
+      };
+      contentRef.current = updated;
+      onChangeRef.current(updated);
+    },
+  });
 
   const detectedLinks = currentText
     ? Array.from(new Set((currentText.match(/\[\[(.*?)\]\]/g) || []).map(m => m.slice(2, -2).trim()).filter(Boolean)))
     : [];
+
+  const baseTextStyle = [
+    styles.input,
+    { color: colors.text },
+    currentLevel === 'h1' && styles.h1,
+    currentLevel === 'h2' && styles.h2,
+    currentLevel === 'h3' && styles.h3,
+  ];
+
+  const placeholderText = currentLevel === 'paragraph' ? 'Start typing...' : 'Heading...';
+  const segments = splitTextByRuns(currentText, content?.runs);
 
   return (
     <View style={styles.container}>
@@ -25,7 +75,16 @@ export const MobileTextBlock: React.FC<MobileTextBlockProps> = ({ content, onCha
         {levels.map(lvl => (
           <TouchableOpacity
             key={lvl}
-            onPress={() => onChange({ ...content, level: lvl, text: currentText })}
+            onPress={() => {
+              const latest = contentRef.current;
+              const updated: TextBlockContent = {
+                level: lvl,
+                text: latest?.text || '',
+                ...(latest?.runs && latest.runs.length > 0 ? { runs: latest.runs } : {}),
+              };
+              contentRef.current = updated;
+              onChangeRef.current(updated);
+            }}
             style={[
               styles.levelBtn,
               { backgroundColor: colors.inputBg },
@@ -45,21 +104,53 @@ export const MobileTextBlock: React.FC<MobileTextBlockProps> = ({ content, onCha
         ))}
       </View>
 
-      <TextInput
-        style={[
-          styles.input,
-          { color: colors.text },
-          currentLevel === 'h1' && styles.h1,
-          currentLevel === 'h2' && styles.h2,
-          currentLevel === 'h3' && styles.h3,
-        ]}
-        value={currentText}
-        placeholder={currentLevel === 'paragraph' ? 'Start typing...' : 'Heading...'}
-        placeholderTextColor={colors.textMuted}
-        multiline
-        scrollEnabled={false}
-        onChangeText={(text) => onChange({ ...content, level: currentLevel, text })}
-      />
+      {isEditing ? (
+        <TextInput
+          autoFocus
+          style={baseTextStyle}
+          value={currentText}
+          placeholder={placeholderText}
+          placeholderTextColor={colors.textMuted}
+          multiline
+          scrollEnabled={false}
+          onFocus={richText.handleFocus}
+          onBlur={() => {
+            setIsEditing(false);
+            richText.handleBlur();
+          }}
+          onSelectionChange={(e: { nativeEvent?: { selection?: { start: number; end: number } } }) => {
+            if (e?.nativeEvent?.selection) {
+              richText.handleSelectionChange(e.nativeEvent.selection);
+            }
+          }}
+          onChangeText={richText.handleChangeText}
+        />
+      ) : (
+        <TouchableOpacity
+          testID="mobile-text-display"
+          activeOpacity={0.8}
+          onPress={() => {
+            richText.activateField(currentText.length);
+            setIsEditing(true);
+          }}
+          style={styles.displayTouch}
+        >
+          {currentText.length === 0 ? (
+            <Text style={[baseTextStyle, { color: colors.textMuted }]}>{placeholderText}</Text>
+          ) : (
+            <Text style={baseTextStyle}>
+              {segments.map((seg) => (
+                <Text
+                  key={`${seg.start}-${seg.end}`}
+                  style={mapInlineStyleToTextStyle(seg.style, baseFontSize, isDark)}
+                >
+                  {seg.text}
+                </Text>
+              ))}
+            </Text>
+          )}
+        </TouchableOpacity>
+      )}
 
       {detectedLinks.length > 0 && (
         <View style={styles.linksRow}>
@@ -111,6 +202,10 @@ const styles = StyleSheet.create({
   },
   levelBtnTextActive: {
     color: '#ffffff',
+  },
+  displayTouch: {
+    minHeight: 28,
+    justifyContent: 'center',
   },
   input: {
     fontSize: 15,

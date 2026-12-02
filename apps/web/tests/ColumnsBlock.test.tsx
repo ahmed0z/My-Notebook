@@ -28,8 +28,8 @@ describe('ColumnsBlock (Web)', () => {
 
     render(<ColumnsBlock content={content} onChange={mockOnChange} noteId="note-1" />);
 
-    expect(screen.getByDisplayValue('Left column text')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Right column text')).toBeInTheDocument();
+    expect(screen.getByText('Left column text')).toBeInTheDocument();
+    expect(screen.getByText('Right column text')).toBeInTheDocument();
 
     const leftCol = screen.getByTestId('columns-left-pane');
     const rightCol = screen.getByTestId('columns-right-pane');

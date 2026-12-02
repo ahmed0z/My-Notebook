@@ -1,4 +1,12 @@
-import { TableBlockContent } from '@notebook/shared';
+import {
+  TableBlockContent,
+  StyleRun,
+  InlineStyle,
+  BgColorToken,
+  applyStyleToRange,
+  normalizeRuns,
+  getActiveStyleAtRange,
+} from '@notebook/shared';
 
 export interface CellCoord {
   /** -1 represents the top row (`columns`), 0..rows.length - 1 represent body rows. */
@@ -19,9 +27,36 @@ export interface NormalizedRange {
   maxC: number;
 }
 
+export interface TableRangeActiveStyleResult {
+  style: InlineStyle;
+  mixed: Partial<Record<keyof InlineStyle, boolean>>;
+  cellBg?: BgColorToken;
+  cellBgMixed?: boolean;
+}
+
+type UnifiedRunRow = (StyleRun[] | undefined)[];
+type UnifiedBgRow = (BgColorToken | undefined)[];
+
+interface UnifiedTableState {
+  rows: string[][];
+  heights?: number[];
+  widths?: number[];
+  runs?: UnifiedRunRow[];
+  bgs?: UnifiedBgRow[];
+}
+
 const DEFAULT_COLUMN_WIDTH = 150;
 const DEFAULT_ROW_HEIGHT = 32;
 const SELECTION_BORDER_COLOR = '#2383E2';
+const CELL_COORD_KEY_RE = /^(-1|0|[1-9]\d*),(0|[1-9]\d*)$/;
+const INLINE_STYLE_KEYS: readonly (keyof InlineStyle)[] = [
+  'bold',
+  'italic',
+  'underline',
+  'size',
+  'color',
+  'bg',
+];
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -40,6 +75,15 @@ function moveItem<T>(items: T[], fromIndex: number, toIndex: number): T[] {
   return next;
 }
 
+function cloneRuns(runs: StyleRun[] | undefined | null): StyleRun[] | undefined {
+  if (!runs || runs.length === 0) return undefined;
+  return runs.map((r) => ({ ...r }));
+}
+
+function rowHasRuns(row: UnifiedRunRow): boolean {
+  return row.some((cell) => cell !== undefined && cell.length > 0);
+}
+
 function toUnifiedRows(content: TableBlockContent): string[][] {
   return [content.columns, ...content.rows];
 }
@@ -52,30 +96,192 @@ function toUnifiedHeights(content: TableBlockContent): number[] | undefined {
   ];
 }
 
-function fromUnifiedRows(
-  content: TableBlockContent,
-  allRows: string[][],
-  allHeights?: number[]
-): TableBlockContent {
-  const updated: TableBlockContent = {
-    ...content,
-    columns: allRows[0] ?? [],
-    rows: allRows.slice(1),
-  };
-  if (allHeights !== undefined) {
-    updated.rowHeights = allHeights.slice(1);
-  }
-  return updated;
-}
-
 function normalizedColumnWidths(content: TableBlockContent): number[] | undefined {
   if (!content.columnWidths) return undefined;
   return content.columns.map((_, i) => content.columnWidths![i] ?? DEFAULT_COLUMN_WIDTH);
 }
 
-function withColumnWidths(content: TableBlockContent, widths?: number[]): TableBlockContent {
-  if (widths === undefined) return content;
-  return { ...content, columnWidths: widths };
+function toUnifiedRuns(content: TableBlockContent): UnifiedRunRow[] | undefined {
+  if (!content.columnRuns && !content.cellRuns) return undefined;
+  const colCount = content.columns.length;
+  return [
+    Array.from({ length: colCount }, (_, c) => cloneRuns(content.columnRuns?.[c])),
+    ...content.rows.map((_, r) =>
+      Array.from({ length: colCount }, (_, c) => cloneRuns(content.cellRuns?.[r]?.[c]))
+    ),
+  ];
+}
+
+function parseCellCoordKey(key: string): CellCoord | null {
+  const match = CELL_COORD_KEY_RE.exec(key);
+  if (!match) return null;
+  return { row: Number(match[1]), col: Number(match[2]) };
+}
+
+function toUnifiedBackgrounds(content: TableBlockContent): UnifiedBgRow[] | undefined {
+  if (!content.cellBackgrounds) return undefined;
+  const rowCount = content.rows.length;
+  const colCount = content.columns.length;
+  const grid: UnifiedBgRow[] = Array.from({ length: rowCount + 1 }, () =>
+    Array<BgColorToken | undefined>(colCount).fill(undefined)
+  );
+  let hasAny = false;
+  for (const [key, bg] of Object.entries(content.cellBackgrounds)) {
+    if (!bg || bg === 'none') continue;
+    const coord = parseCellCoordKey(key);
+    if (!coord || coord.row < -1 || coord.row >= rowCount || coord.col < 0 || coord.col >= colCount) {
+      continue;
+    }
+    grid[coord.row + 1][coord.col] = bg;
+    hasAny = true;
+  }
+  return hasAny ? grid : undefined;
+}
+
+function fromUnifiedBackgrounds(
+  grid: UnifiedBgRow[] | undefined
+): Record<string, BgColorToken> | undefined {
+  if (!grid) return undefined;
+  const result: Record<string, BgColorToken> = {};
+  for (let uIdx = 0; uIdx < grid.length; uIdx++) {
+    const row = grid[uIdx];
+    for (let c = 0; c < row.length; c++) {
+      const bg = row[c];
+      if (bg && bg !== 'none') {
+        result[`${uIdx - 1},${c}`] = bg;
+      }
+    }
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+function applyOptionalField<K extends keyof TableBlockContent>(
+  target: TableBlockContent,
+  key: K,
+  value: TableBlockContent[K] | undefined
+): void {
+  if (value !== undefined) {
+    target[key] = value;
+  } else {
+    delete target[key];
+  }
+}
+
+function toUnifiedTable(content: TableBlockContent): UnifiedTableState {
+  return {
+    rows: toUnifiedRows(content),
+    heights: toUnifiedHeights(content),
+    widths: normalizedColumnWidths(content),
+    runs: toUnifiedRuns(content),
+    bgs: toUnifiedBackgrounds(content),
+  };
+}
+
+function fromUnifiedTable(
+  content: TableBlockContent,
+  state: UnifiedTableState
+): TableBlockContent {
+  const updated: TableBlockContent = {
+    ...content,
+    columns: state.rows[0] ?? [],
+    rows: state.rows.slice(1),
+  };
+  if (state.heights !== undefined) {
+    updated.rowHeights = state.heights.slice(1);
+  }
+  if (state.widths !== undefined) {
+    updated.columnWidths = state.widths;
+  }
+
+  const nextColRuns = state.runs?.[0];
+  applyOptionalField(
+    updated,
+    'columnRuns',
+    nextColRuns && rowHasRuns(nextColRuns) ? nextColRuns : undefined
+  );
+
+  const nextBodyRuns = state.runs?.slice(1);
+  applyOptionalField(
+    updated,
+    'cellRuns',
+    nextBodyRuns && nextBodyRuns.some(rowHasRuns) ? nextBodyRuns : undefined
+  );
+
+  applyOptionalField(updated, 'cellBackgrounds', fromUnifiedBackgrounds(state.bgs));
+
+  return updated;
+}
+
+function mapUnifiedRows(
+  state: UnifiedTableState,
+  transformRows: <T>(rows: T[]) => T[]
+): UnifiedTableState {
+  return {
+    ...state,
+    rows: transformRows(state.rows),
+    heights: state.heights ? transformRows(state.heights) : undefined,
+    runs: state.runs ? transformRows(state.runs) : undefined,
+    bgs: state.bgs ? transformRows(state.bgs) : undefined,
+  };
+}
+
+function mapUnifiedCols(
+  state: UnifiedTableState,
+  transformRow: <T>(row: T[]) => T[]
+): UnifiedTableState {
+  return {
+    ...state,
+    rows: state.rows.map((row) => transformRow(row)),
+    widths: state.widths ? transformRow(state.widths) : undefined,
+    runs: state.runs?.map((row) => transformRow(row)),
+    bgs: state.bgs?.map((row) => transformRow(row)),
+  };
+}
+
+function clearMatchingCells(
+  content: TableBlockContent,
+  shouldClear: (r: number, c: number) => boolean
+): TableBlockContent {
+  const state = toUnifiedTable(content);
+  return fromUnifiedTable(content, {
+    ...state,
+    rows: state.rows.map((row, uIdx) =>
+      row.map((cell, c) => (shouldClear(uIdx - 1, c) ? '' : cell))
+    ),
+    runs: state.runs?.map((row, uIdx) =>
+      row.map((cellRuns, c) => (shouldClear(uIdx - 1, c) ? undefined : cellRuns))
+    ),
+  });
+}
+
+function clampRangeToTable(
+  content: TableBlockContent,
+  range: CellRange
+): NormalizedRange | null {
+  const norm = normalizeRange(range);
+  const minR = Math.max(-1, norm.minR);
+  const maxR = Math.min(content.rows.length - 1, norm.maxR);
+  const minC = Math.max(0, norm.minC);
+  const maxC = Math.min(content.columns.length - 1, norm.maxC);
+  if (minR > maxR || minC > maxC) return null;
+  return { minR, maxR, minC, maxC };
+}
+
+function getEffectiveStyleValue(style: InlineStyle, key: keyof InlineStyle): string | boolean {
+  switch (key) {
+    case 'bold':
+      return Boolean(style.bold);
+    case 'italic':
+      return Boolean(style.italic);
+    case 'underline':
+      return Boolean(style.underline);
+    case 'size':
+      return style.size ?? 'md';
+    case 'color':
+      return style.color ?? 'default';
+    case 'bg':
+      return style.bg ?? 'none';
+  }
 }
 
 /** Normalizes any CellRange into ascending row/column bounds. */
@@ -149,18 +355,22 @@ export function insertRowAt(
   visualRowIndex: number,
   position: 'above' | 'below'
 ): TableBlockContent {
-  const allRows = toUnifiedRows(content);
+  const state = toUnifiedTable(content);
   const uIdx = visualRowIndex + 1;
-  const insertIdx = clamp(position === 'above' ? uIdx : uIdx + 1, 0, allRows.length);
-  const emptyRow = Array<string>(content.columns.length).fill('');
-  const nextAllRows = insertItem(allRows, insertIdx, emptyRow);
+  const insertIdx = clamp(position === 'above' ? uIdx : uIdx + 1, 0, state.rows.length);
+  const colCount = content.columns.length;
 
-  const allHeights = toUnifiedHeights(content);
-  const nextAllHeights = allHeights
-    ? insertItem(allHeights, insertIdx, DEFAULT_ROW_HEIGHT)
-    : undefined;
-
-  return fromUnifiedRows(content, nextAllRows, nextAllHeights);
+  return fromUnifiedTable(content, {
+    ...state,
+    rows: insertItem(state.rows, insertIdx, Array<string>(colCount).fill('')),
+    heights: state.heights ? insertItem(state.heights, insertIdx, DEFAULT_ROW_HEIGHT) : undefined,
+    runs: state.runs
+      ? insertItem(state.runs, insertIdx, Array<StyleRun[] | undefined>(colCount).fill(undefined))
+      : undefined,
+    bgs: state.bgs
+      ? insertItem(state.bgs, insertIdx, Array<BgColorToken | undefined>(colCount).fill(undefined))
+      : undefined,
+  });
 }
 
 /** Duplicates the row at `rowIndex` (-1 for top row) immediately below it. */
@@ -168,32 +378,28 @@ export function duplicateRowAt(
   content: TableBlockContent,
   rowIndex: number
 ): TableBlockContent {
-  const allRows = toUnifiedRows(content);
+  const state = toUnifiedTable(content);
   const uIdx = rowIndex + 1;
-  if (uIdx < 0 || uIdx >= allRows.length) return content;
+  if (uIdx < 0 || uIdx >= state.rows.length) return content;
 
-  const nextAllRows = insertItem(allRows, uIdx + 1, [...allRows[uIdx]]);
-  const allHeights = toUnifiedHeights(content);
-  const nextAllHeights = allHeights
-    ? insertItem(allHeights, uIdx + 1, allHeights[uIdx])
-    : undefined;
-
-  return fromUnifiedRows(content, nextAllRows, nextAllHeights);
+  return fromUnifiedTable(content, {
+    ...state,
+    rows: insertItem(state.rows, uIdx + 1, [...state.rows[uIdx]]),
+    heights: state.heights ? insertItem(state.heights, uIdx + 1, state.heights[uIdx]) : undefined,
+    runs: state.runs
+      ? insertItem(state.runs, uIdx + 1, state.runs[uIdx].map(cloneRuns))
+      : undefined,
+    bgs: state.bgs ? insertItem(state.bgs, uIdx + 1, [...state.bgs[uIdx]]) : undefined,
+  });
 }
 
-/** Clears all cell values in `rowIndex` (-1 for top row) to empty strings. */
+/** Clears all cell values and inline runs in `rowIndex` (-1 for top row), preserving cellBackgrounds. */
 export function clearRowAt(
   content: TableBlockContent,
   rowIndex: number
 ): TableBlockContent {
-  const allRows = toUnifiedRows(content);
-  const uIdx = rowIndex + 1;
-  if (uIdx < 0 || uIdx >= allRows.length) return content;
-
-  const nextAllRows = allRows.map((row, idx) =>
-    idx === uIdx ? row.map(() => '') : row
-  );
-  return fromUnifiedRows(content, nextAllRows);
+  if (rowIndex < -1 || rowIndex >= content.rows.length) return content;
+  return clearMatchingCells(content, (r) => r === rowIndex);
 }
 
 /**
@@ -204,45 +410,41 @@ export function deleteRowAt(
   content: TableBlockContent,
   rowIndex: number
 ): TableBlockContent | null {
-  const allRows = toUnifiedRows(content);
-  if (allRows.length <= 1) return null;
+  const state = toUnifiedTable(content);
+  if (state.rows.length <= 1) return null;
 
   const uIdx = rowIndex + 1;
-  if (uIdx < 0 || uIdx >= allRows.length) return content;
+  if (uIdx < 0 || uIdx >= state.rows.length) return content;
 
-  const nextAllRows = allRows.filter((_, idx) => idx !== uIdx);
-  const allHeights = toUnifiedHeights(content);
-  const nextAllHeights = allHeights
-    ? allHeights.filter((_, idx) => idx !== uIdx)
-    : undefined;
-
-  return fromUnifiedRows(content, nextAllRows, nextAllHeights);
+  return fromUnifiedTable(
+    content,
+    mapUnifiedRows(state, (items) => items.filter((_, idx) => idx !== uIdx))
+  );
 }
 
-/** Reorders a row across the unified `-1..rows.length - 1` space, keeping `rowHeights` aligned. */
+/** Reorders a row across the unified `-1..rows.length - 1` space, keeping `rowHeights` and formatting aligned. */
 export function reorderRow(
   content: TableBlockContent,
   fromIndex: number,
   toIndex: number
 ): TableBlockContent {
-  const allRows = toUnifiedRows(content);
+  const state = toUnifiedTable(content);
   const fromU = fromIndex + 1;
   const toU = toIndex + 1;
   if (
     fromU === toU ||
     fromU < 0 ||
-    fromU >= allRows.length ||
+    fromU >= state.rows.length ||
     toU < 0 ||
-    toU >= allRows.length
+    toU >= state.rows.length
   ) {
     return content;
   }
 
-  const nextAllRows = moveItem(allRows, fromU, toU);
-  const allHeights = toUnifiedHeights(content);
-  const nextAllHeights = allHeights ? moveItem(allHeights, fromU, toU) : undefined;
-
-  return fromUnifiedRows(content, nextAllRows, nextAllHeights);
+  return fromUnifiedTable(
+    content,
+    mapUnifiedRows(state, (items) => moveItem(items, fromU, toU))
+  );
 }
 
 /** Inserts an empty column to the left or right of `colIndex`. */
@@ -251,12 +453,16 @@ export function insertColAt(
   colIndex: number,
   side: 'left' | 'right'
 ): TableBlockContent {
+  const state = toUnifiedTable(content);
   const insertIdx = clamp(side === 'left' ? colIndex : colIndex + 1, 0, content.columns.length);
-  const nextAllRows = toUnifiedRows(content).map((row) => insertItem(row, insertIdx, ''));
-  const widths = normalizedColumnWidths(content);
-  const nextWidths = widths ? insertItem(widths, insertIdx, DEFAULT_COLUMN_WIDTH) : undefined;
 
-  return withColumnWidths(fromUnifiedRows(content, nextAllRows), nextWidths);
+  return fromUnifiedTable(content, {
+    ...state,
+    rows: state.rows.map((row) => insertItem(row, insertIdx, '')),
+    widths: state.widths ? insertItem(state.widths, insertIdx, DEFAULT_COLUMN_WIDTH) : undefined,
+    runs: state.runs?.map((row) => insertItem(row, insertIdx, undefined)),
+    bgs: state.bgs?.map((row) => insertItem(row, insertIdx, undefined)),
+  });
 }
 
 /** Duplicates column `colIndex` immediately to its right. */
@@ -265,32 +471,29 @@ export function duplicateColAt(
   colIndex: number
 ): TableBlockContent {
   if (colIndex < 0 || colIndex >= content.columns.length) return content;
+  const state = toUnifiedTable(content);
 
-  const nextAllRows = toUnifiedRows(content).map((row) =>
-    insertItem(row, colIndex + 1, row[colIndex] ?? '')
-  );
-  const widths = normalizedColumnWidths(content);
-  const nextWidths = widths
-    ? insertItem(widths, colIndex + 1, widths[colIndex] ?? DEFAULT_COLUMN_WIDTH)
-    : undefined;
-
-  return withColumnWidths(fromUnifiedRows(content, nextAllRows), nextWidths);
+  return fromUnifiedTable(content, {
+    ...state,
+    rows: state.rows.map((row) => insertItem(row, colIndex + 1, row[colIndex] ?? '')),
+    widths: state.widths
+      ? insertItem(state.widths, colIndex + 1, state.widths[colIndex] ?? DEFAULT_COLUMN_WIDTH)
+      : undefined,
+    runs: state.runs?.map((row) => insertItem(row, colIndex + 1, cloneRuns(row[colIndex]))),
+    bgs: state.bgs?.map((row) => insertItem(row, colIndex + 1, row[colIndex])),
+  });
 }
 
-/** Clears all cells (including top row) in column `colIndex`. */
+/** Clears all cells and inline runs (including top row) in column `colIndex`, preserving cellBackgrounds. */
 export function clearColAt(
   content: TableBlockContent,
   colIndex: number
 ): TableBlockContent {
   if (colIndex < 0 || colIndex >= content.columns.length) return content;
-
-  const nextAllRows = toUnifiedRows(content).map((row) =>
-    row.map((cell, ci) => (ci === colIndex ? '' : cell))
-  );
-  return fromUnifiedRows(content, nextAllRows);
+  return clearMatchingCells(content, (_, c) => c === colIndex);
 }
 
-/** Deletes column `colIndex` and its width, or returns null if `columns.length <= 1`. */
+/** Deletes column `colIndex`, its width, and its formatting, or returns null if `columns.length <= 1`. */
 export function deleteColAt(
   content: TableBlockContent,
   colIndex: number
@@ -298,13 +501,11 @@ export function deleteColAt(
   if (content.columns.length <= 1) return null;
   if (colIndex < 0 || colIndex >= content.columns.length) return content;
 
-  const nextAllRows = toUnifiedRows(content).map((row) =>
-    row.filter((_, ci) => ci !== colIndex)
+  const state = toUnifiedTable(content);
+  return fromUnifiedTable(
+    content,
+    mapUnifiedCols(state, (row) => row.filter((_, ci) => ci !== colIndex))
   );
-  const widths = normalizedColumnWidths(content);
-  const nextWidths = widths ? widths.filter((_, ci) => ci !== colIndex) : undefined;
-
-  return withColumnWidths(fromUnifiedRows(content, nextAllRows), nextWidths);
 }
 
 /**
@@ -318,6 +519,7 @@ export function sortCol(
 ): TableBlockContent {
   if (colIndex < 0 || colIndex >= content.columns.length) return content;
 
+  const state = toUnifiedTable(content);
   const compare = (rowA: string[], rowB: string[]): number => {
     const cmp = (rowA[colIndex] ?? '').localeCompare(rowB[colIndex] ?? '', undefined, {
       numeric: true,
@@ -326,37 +528,22 @@ export function sortCol(
     return direction === 'asc' ? cmp : -cmp;
   };
 
-  const allHeights = toUnifiedHeights(content);
+  const startIdx = content.hasHeaderRow === false ? 0 : 1;
+  const indices = Array.from(
+    { length: state.rows.length - startIdx },
+    (_, i) => startIdx + i
+  );
+  indices.sort((a, b) => compare(state.rows[a], state.rows[b]));
 
-  if (content.hasHeaderRow === false) {
-    const paired = toUnifiedRows(content).map((row, idx) => ({
-      row,
-      height: allHeights ? allHeights[idx] : DEFAULT_ROW_HEIGHT,
-    }));
-    paired.sort((a, b) => compare(a.row, b.row));
+  const order = startIdx === 1 ? [0, ...indices] : indices;
 
-    return fromUnifiedRows(
-      content,
-      paired.map((p) => p.row),
-      allHeights ? paired.map((p) => p.height) : undefined
-    );
-  }
-
-  const bodyHeights = allHeights ? allHeights.slice(1) : undefined;
-  const pairedBody = content.rows.map((row, idx) => ({
-    row,
-    height: bodyHeights ? bodyHeights[idx] : DEFAULT_ROW_HEIGHT,
-  }));
-  pairedBody.sort((a, b) => compare(a.row, b.row));
-
-  return {
-    ...content,
-    rows: pairedBody.map((p) => p.row),
-    ...(bodyHeights ? { rowHeights: pairedBody.map((p) => p.height) } : {}),
-  };
+  return fromUnifiedTable(
+    content,
+    mapUnifiedRows(state, (items) => order.map((idx) => items[idx]))
+  );
 }
 
-/** Moves column `fromIndex` to `toIndex`, updating `columns`, every row, and `columnWidths`. */
+/** Moves column `fromIndex` to `toIndex`, updating `columns`, every row, `columnWidths`, and formatting. */
 export function reorderCol(
   content: TableBlockContent,
   fromIndex: number,
@@ -372,25 +559,198 @@ export function reorderCol(
     return content;
   }
 
-  const nextAllRows = toUnifiedRows(content).map((row) =>
-    moveItem(row, fromIndex, toIndex)
+  const state = toUnifiedTable(content);
+  return fromUnifiedTable(
+    content,
+    mapUnifiedCols(state, (row) => moveItem(row, fromIndex, toIndex))
   );
-  const widths = normalizedColumnWidths(content);
-  const nextWidths = widths ? moveItem(widths, fromIndex, toIndex) : undefined;
-
-  return withColumnWidths(fromUnifiedRows(content, nextAllRows), nextWidths);
 }
 
-/** Clears all cells within `range` (spanning row `-1` and body rows) to empty strings. */
+/** Clears all cell values and inline runs within `range`, preserving `cellBackgrounds`. */
 export function clearRangeCells(
   content: TableBlockContent,
   range: CellRange
 ): TableBlockContent {
   const { minR, maxR, minC, maxC } = normalizeRange(range);
-  const nextAllRows = toUnifiedRows(content).map((row, uIdx) => {
-    const r = uIdx - 1;
-    if (r < minR || r > maxR) return row;
-    return row.map((cell, c) => (c >= minC && c <= maxC ? '' : cell));
-  });
-  return fromUnifiedRows(content, nextAllRows);
+  return clearMatchingCells(
+    content,
+    (r, c) => r >= minR && r <= maxR && c >= minC && c <= maxC
+  );
+}
+
+/** Applies a partial `InlineStyle` patch across `0..cellText.length` for every cell in `range`. */
+export function applyStyleToTableRange(
+  content: TableBlockContent,
+  range: CellRange,
+  patch: Partial<InlineStyle>
+): TableBlockContent {
+  const bounds = clampRangeToTable(content, range);
+  if (!bounds) return content;
+
+  const state = toUnifiedTable(content);
+  const colCount = content.columns.length;
+  const runsGrid: UnifiedRunRow[] =
+    state.runs ??
+    state.rows.map(() => Array<StyleRun[] | undefined>(colCount).fill(undefined));
+
+  for (let r = bounds.minR; r <= bounds.maxR; r++) {
+    const uIdx = r + 1;
+    for (let c = bounds.minC; c <= bounds.maxC; c++) {
+      const cellText = state.rows[uIdx][c] ?? '';
+      const nextRuns = applyStyleToRange(
+        runsGrid[uIdx][c],
+        0,
+        cellText.length,
+        patch,
+        cellText.length
+      );
+      runsGrid[uIdx][c] = nextRuns.length > 0 ? nextRuns : undefined;
+    }
+  }
+
+  return fromUnifiedTable(content, { ...state, runs: runsGrid });
+}
+
+/** Sets `cellBackgrounds["row,col"] = bg`, or deletes keys when `bg === 'none'`, pruning empty objects. */
+export function applyCellBackgroundToRange(
+  content: TableBlockContent,
+  range: CellRange,
+  bg: BgColorToken
+): TableBlockContent {
+  const bounds = clampRangeToTable(content, range);
+  if (!bounds) return content;
+  if (bg === 'none' && !content.cellBackgrounds) return content;
+
+  const nextBg: Record<string, BgColorToken> = { ...(content.cellBackgrounds ?? {}) };
+  for (let r = bounds.minR; r <= bounds.maxR; r++) {
+    for (let c = bounds.minC; c <= bounds.maxC; c++) {
+      const key = `${r},${c}`;
+      if (bg === 'none') {
+        delete nextBg[key];
+      } else {
+        nextBg[key] = bg;
+      }
+    }
+  }
+
+  const updated: TableBlockContent = { ...content };
+  applyOptionalField(
+    updated,
+    'cellBackgrounds',
+    Object.keys(nextBg).length > 0 ? nextBg : undefined
+  );
+  return updated;
+}
+
+/** Clears both `StyleRun[]` (`columnRuns`/`cellRuns`) and `cellBackgrounds` for every cell in `range`. */
+export function clearFormattingInTableRange(
+  content: TableBlockContent,
+  range: CellRange
+): TableBlockContent {
+  const bounds = clampRangeToTable(content, range);
+  if (!bounds) return content;
+
+  const state = toUnifiedTable(content);
+  if (!state.runs && !state.bgs) return content;
+
+  for (let r = bounds.minR; r <= bounds.maxR; r++) {
+    const uIdx = r + 1;
+    for (let c = bounds.minC; c <= bounds.maxC; c++) {
+      if (state.runs) state.runs[uIdx][c] = undefined;
+      if (state.bgs) state.bgs[uIdx][c] = undefined;
+    }
+  }
+
+  return fromUnifiedTable(content, state);
+}
+
+/** Aggregates inline styles (across non-empty cells) and cell backgrounds (across all cells) in `range`. */
+export function getActiveStyleInTableRange(
+  content: TableBlockContent,
+  range: CellRange
+): TableRangeActiveStyleResult {
+  const bounds = clampRangeToTable(content, range);
+  if (!bounds) return { style: {}, mixed: {} };
+
+  const cellStyles: Array<{
+    style: InlineStyle;
+    mixed: Partial<Record<keyof InlineStyle, boolean>>;
+  }> = [];
+  let firstBg: BgColorToken | undefined;
+  let cellBgMixed = false;
+
+  for (let r = bounds.minR; r <= bounds.maxR; r++) {
+    for (let c = bounds.minC; c <= bounds.maxC; c++) {
+      const bg = content.cellBackgrounds?.[`${r},${c}`] ?? 'none';
+      if (firstBg === undefined) {
+        firstBg = bg;
+      } else if (bg !== firstBg) {
+        cellBgMixed = true;
+      }
+
+      const cellText = r === -1 ? (content.columns[c] ?? '') : (content.rows[r]?.[c] ?? '');
+      if (cellText.length === 0) continue;
+
+      const cellRuns = r === -1 ? content.columnRuns?.[c] : content.cellRuns?.[r]?.[c];
+      cellStyles.push(getActiveStyleAtRange(cellRuns, 0, cellText.length));
+    }
+  }
+
+  const style: InlineStyle = {};
+  const mixed: Partial<Record<keyof InlineStyle, boolean>> = {};
+
+  if (cellStyles.length > 0) {
+    for (const key of INLINE_STYLE_KEYS) {
+      if (cellStyles.some((cs) => cs.mixed[key])) {
+        mixed[key] = true;
+        continue;
+      }
+      const firstVal = getEffectiveStyleValue(cellStyles[0].style, key);
+      const disagrees = cellStyles.some(
+        (cs) => getEffectiveStyleValue(cs.style, key) !== firstVal
+      );
+      if (disagrees) {
+        mixed[key] = true;
+      } else if (
+        (key === 'bold' || key === 'italic' || key === 'underline') &&
+        firstVal === true
+      ) {
+        style[key] = true;
+      } else if (key === 'size' && firstVal !== 'md') {
+        style.size = firstVal as InlineStyle['size'];
+      } else if (key === 'color' && firstVal !== 'default') {
+        style.color = firstVal as InlineStyle['color'];
+      } else if (key === 'bg' && firstVal !== 'none') {
+        style.bg = firstVal as InlineStyle['bg'];
+      }
+    }
+  }
+
+  const result: TableRangeActiveStyleResult = { style, mixed };
+  if (cellBgMixed) {
+    result.cellBgMixed = true;
+  } else if (firstBg && firstBg !== 'none') {
+    result.cellBg = firstBg;
+  }
+  return result;
+}
+
+/** Clamps and prunes `columnRuns`, `cellRuns`, and out-of-bounds `cellBackgrounds` to current grid dimensions. */
+export function trimTableFormatting(content: TableBlockContent): TableBlockContent {
+  if (!content.columnRuns && !content.cellRuns && !content.cellBackgrounds) {
+    return { ...content };
+  }
+
+  const state = toUnifiedTable(content);
+  if (state.runs) {
+    state.runs = state.runs.map((row, uIdx) =>
+      row.map((cellRuns, c) => {
+        const len = (state.rows[uIdx]?.[c] ?? '').length;
+        const normalized = normalizeRuns(cellRuns, len);
+        return normalized.length > 0 ? normalized : undefined;
+      })
+    );
+  }
+
+  return fromUnifiedTable(content, state);
 }

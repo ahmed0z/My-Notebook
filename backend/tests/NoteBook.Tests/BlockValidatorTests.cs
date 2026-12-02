@@ -333,4 +333,117 @@ public class BlockValidatorTests {
         Assert.False(nestedResult.IsValid);
         Assert.Contains("Unknown block type", nestedResult.Error, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void Validate_FormattedTextChecklistAndTable_ReturnsTrue() {
+        var textJson = JsonSerializer.Serialize(new {
+            text = "Hello world",
+            level = "paragraph",
+            runs = new object[] {
+                new { start = 0, end = 5, bold = true, italic = false, underline = true, size = "lg", color = "blue", bg = "yellow" },
+                new { start = 6, end = 11, size = "sm", color = "default", bg = "none" }
+            }
+        });
+        var textResult = BlockValidator.Validate("text", textJson);
+        Assert.True(textResult.IsValid, textResult.Error);
+
+        var checklistJson = JsonSerializer.Serialize(new {
+            items = new object[] {
+                new {
+                    id = "1",
+                    text = "Buy milk",
+                    checked_ = false,
+                    runs = new object[] { new { start = 0, end = 3, bold = true, color = "green" } }
+                },
+                new {
+                    id = "2",
+                    text = "Call Mom",
+                    checked_ = true
+                }
+            }
+        }).Replace("checked_", "checked");
+        var checklistResult = BlockValidator.Validate("checklist", checklistJson);
+        Assert.True(checklistResult.IsValid, checklistResult.Error);
+
+        var tableJson = JsonSerializer.Serialize(new {
+            columns = new[] { "Name", "Role" },
+            rows = new[] {
+                new[] { "Alice", "Engineer" },
+                new[] { "Bob", "Designer" }
+            },
+            columnRuns = new object?[] {
+                new object[] { new { start = 0, end = 4, bold = true } },
+                null
+            },
+            cellRuns = new object?[] {
+                new object?[] { null, new object[] { new { start = 0, end = 8, italic = true, bg = "blue" } } },
+                null
+            },
+            cellBackgrounds = new Dictionary<string, string> {
+                { "-1,0", "gray" },
+                { "0,1", "green" },
+                { "1,0", "none" }
+            }
+        });
+        var tableResult = BlockValidator.Validate("table", tableJson);
+        Assert.True(tableResult.IsValid, tableResult.Error);
+    }
+
+    [Fact]
+    public void Validate_LegacyBlocksWithoutFormattingFields_ReturnsTrue() {
+        Assert.True(BlockValidator.Validate("text", "{\"text\":\"Plain\",\"level\":\"paragraph\"}").IsValid);
+        Assert.True(BlockValidator.Validate("checklist", "{\"items\":[{\"id\":\"1\",\"text\":\"Item\",\"checked\":false}]}").IsValid);
+        Assert.True(BlockValidator.Validate("table", "{\"columns\":[\"A\"],\"rows\":[[\"1\"]]}").IsValid);
+    }
+
+    [Theory]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":\"bad\"}")]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":null}")]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":[{\"start\":-1,\"end\":2,\"bold\":true}]}")]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":[{\"start\":2,\"end\":2,\"bold\":true}]}")]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":[{\"start\":3,\"end\":1,\"bold\":true}]}")]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":[{\"start\":0,\"end\":6,\"bold\":true}]}")]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":[{\"start\":0.5,\"end\":2,\"bold\":true}]}")]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":[{\"start\":0,\"end\":2,\"bold\":\"yes\"}]}")]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":[{\"start\":0,\"end\":2,\"size\":\"xl\"}]}")]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":[{\"start\":0,\"end\":2,\"color\":\"pink\"}]}")]
+    [InlineData("{\"text\":\"Hello\",\"level\":\"paragraph\",\"runs\":[{\"start\":0,\"end\":2,\"bg\":\"orange\"}]}")]
+    public void Validate_InvalidTextRuns_ReturnsFalse(string json) {
+        var result = BlockValidator.Validate("text", json);
+        Assert.False(result.IsValid);
+        Assert.False(string.IsNullOrWhiteSpace(result.Error));
+    }
+
+    [Fact]
+    public void Validate_ChecklistWithInvalidRuns_ReturnsFalse() {
+        var json = "{\"items\":[{\"id\":\"1\",\"text\":\"Hi\",\"checked\":false,\"runs\":[{\"start\":0,\"end\":3,\"color\":\"blue\"}]}]}";
+        var result = BlockValidator.Validate("checklist", json);
+        Assert.False(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("{\"columns\":[\"A\",\"B\"],\"rows\":[[\"1\",\"2\"]],\"columnRuns\":\"bad\"}")]
+    [InlineData("{\"columns\":[\"A\",\"B\"],\"rows\":[[\"1\",\"2\"]],\"columnRuns\":[[]]}")]
+    [InlineData("{\"columns\":[\"A\",\"B\"],\"rows\":[[\"1\",\"2\"]],\"columnRuns\":[[{\"start\":0,\"end\":2,\"bold\":true}],null]}")]
+    [InlineData("{\"columns\":[\"A\",\"B\"],\"rows\":[[\"1\",\"2\"]],\"cellRuns\":[]}")]
+    [InlineData("{\"columns\":[\"A\",\"B\"],\"rows\":[[\"1\",\"2\"]],\"cellRuns\":[[[{\"start\":0,\"end\":1,\"bold\":true}]]]}")]
+    [InlineData("{\"columns\":[\"A\",\"B\"],\"rows\":[[\"1\",\"2\"]],\"cellRuns\":[[[{\"start\":0,\"end\":2,\"bold\":true}],null]]}")]
+    public void Validate_TableWithInvalidColumnOrCellRuns_ReturnsFalse(string json) {
+        var result = BlockValidator.Validate("table", json);
+        Assert.False(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("{\"columns\":[\"A\"],\"rows\":[[\"1\"]],\"cellBackgrounds\":[\"gray\"]}")]
+    [InlineData("{\"columns\":[\"A\"],\"rows\":[[\"1\"]],\"cellBackgrounds\":{\"-2,0\":\"gray\"}}")]
+    [InlineData("{\"columns\":[\"A\"],\"rows\":[[\"1\"]],\"cellBackgrounds\":{\"1,0\":\"gray\"}}")]
+    [InlineData("{\"columns\":[\"A\"],\"rows\":[[\"1\"]],\"cellBackgrounds\":{\"0,1\":\"gray\"}}")]
+    [InlineData("{\"columns\":[\"A\"],\"rows\":[[\"1\"]],\"cellBackgrounds\":{\"01,0\":\"gray\"}}")]
+    [InlineData("{\"columns\":[\"A\"],\"rows\":[[\"1\"]],\"cellBackgrounds\":{\"0,0\\n\":\"gray\"}}")]
+    [InlineData("{\"columns\":[\"A\"],\"rows\":[[\"1\"]],\"cellBackgrounds\":{\"١,0\":\"gray\"}}")]
+    [InlineData("{\"columns\":[\"A\"],\"rows\":[[\"1\"]],\"cellBackgrounds\":{\"0,0\":\"orange\"}}")]
+    public void Validate_TableWithInvalidCellBackgrounds_ReturnsFalse(string json) {
+        var result = BlockValidator.Validate("table", json);
+        Assert.False(result.IsValid);
+    }
 }

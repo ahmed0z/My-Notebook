@@ -1,10 +1,11 @@
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BlockEditorModal } from '../src/components/editor/BlockEditorModal';
 import { SettingsProvider } from '../src/context/SettingsContext';
 import { NoteDto } from '@notebook/shared';
 import { ApiClient } from '../src/api/client';
+import { setEditableSelectionOffsets } from '../src/components/editor/formatting/formattingContext';
 
 // Mock ApiClient
 vi.mock('../src/api/client', () => ({
@@ -115,7 +116,7 @@ describe('BlockEditorModal', () => {
 
     render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
     expect(screen.getByDisplayValue('Modal Test Note')).toBeInTheDocument();
-    expect(await screen.findByDisplayValue('Block item content')).toBeInTheDocument();
+    expect(await screen.findByText('Block item content')).toBeInTheDocument();
   });
 
   it('toggles fullscreen mode when clicking fullscreen button', async () => {
@@ -179,7 +180,7 @@ describe('BlockEditorModal', () => {
     };
 
     render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
-    expect(await screen.findByDisplayValue('Block item content')).toBeInTheDocument();
+    expect(await screen.findByText('Block item content')).toBeInTheDocument();
 
     // Click To-Do
     const todoBtn = screen.getByRole('button', { name: /to-do/i });
@@ -255,8 +256,8 @@ describe('BlockEditorModal', () => {
     };
 
     render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
-    expect(await screen.findByDisplayValue('Block 1')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Block 2')).toBeInTheDocument();
+    expect(await screen.findByText('Block 1')).toBeInTheDocument();
+    expect(screen.getByText('Block 2')).toBeInTheDocument();
 
     const handleButtons = screen.getAllByRole('button', { name: /drag to move or click for options/i });
     const blockWrappers = handleButtons.map(btn => btn.closest('[data-testid="block-wrapper"]')!);
@@ -348,7 +349,7 @@ describe('BlockEditorModal', () => {
     };
 
     render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
-    expect(await screen.findByDisplayValue('Block First')).toBeInTheDocument();
+    expect(await screen.findByText('Block First')).toBeInTheDocument();
 
     const handleButtons = screen.getAllByRole('button', { name: /drag to move or click for options/i });
 
@@ -403,16 +404,16 @@ describe('BlockEditorModal', () => {
     };
 
     render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
-    expect(await screen.findByDisplayValue('Convertible text')).toBeInTheDocument();
+    expect(await screen.findByText('Convertible text')).toBeInTheDocument();
 
     // 1. External trash icon beside the 6-dots grip handle must NOT exist
-    const blockContainer = screen.getByDisplayValue('Convertible text').closest('.group')!;
-    const gripHandle = blockContainer.querySelector('button[aria-label="Drag to move or click for options"]');
+    const blockContainer = screen.getByText('Convertible text').closest('.group') as HTMLElement;
+    const gripHandle = within(blockContainer).getByRole('button', { name: 'Drag to move or click for options' });
     expect(gripHandle).toBeInTheDocument();
 
     // No sibling delete button beside grip handle in the handle bar
-    const handleBar = gripHandle!.parentElement!;
-    expect(handleBar.querySelectorAll('button').length).toBe(1);
+    const handleBar = gripHandle.parentElement!;
+    expect(within(handleBar).getAllByRole('button').length).toBe(1);
 
     // 2. Click 6-dots grip handle to open popover menu
     fireEvent.click(gripHandle!);
@@ -526,8 +527,8 @@ describe('BlockEditorModal', () => {
       />
     );
 
-    expect(await screen.findByDisplayValue('Block 1 text')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Block 2 text')).toBeInTheDocument();
+    expect(await screen.findByText('Block 1 text')).toBeInTheDocument();
+    expect(screen.getByText('Block 2 text')).toBeInTheDocument();
 
     rerender(
       <BlockEditorModal
@@ -537,9 +538,9 @@ describe('BlockEditorModal', () => {
       />
     );
 
-    expect(await screen.findByDisplayValue('Single block in Note 2')).toBeInTheDocument();
-    expect(screen.queryByDisplayValue('Block 1 text')).not.toBeInTheDocument();
-    expect(screen.queryByDisplayValue('Block 2 text')).not.toBeInTheDocument();
+    expect(await screen.findByText('Single block in Note 2')).toBeInTheDocument();
+    expect(screen.queryByText('Block 1 text')).not.toBeInTheDocument();
+    expect(screen.queryByText('Block 2 text')).not.toBeInTheDocument();
   });
 
   it('renders in embedded mode with breadcrumb and edge scrollbar container', async () => {
@@ -1090,15 +1091,17 @@ describe('BlockEditorModal', () => {
     render(<BlockEditorModal note={noteWithToggleAndCols} onClose={() => {}} onNoteUpdated={() => {}} />);
 
     expect(await screen.findByDisplayValue('Existing Toggle')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Toggle child')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Col Left')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Col Right')).toBeInTheDocument();
+    expect(screen.getByText('Toggle child')).toBeInTheDocument();
+    expect(screen.getByText('Col Left')).toBeInTheDocument();
+    expect(screen.getByText('Col Right')).toBeInTheDocument();
     expect(screen.getByRole('separator')).toBeInTheDocument();
 
     // Test /columns slash command on the empty text block
-    const textareas = screen.getAllByPlaceholderText('Type something or type "/" for commands...');
-    const emptyTextarea = textareas[textareas.length - 1];
-    fireEvent.change(emptyTextarea, { target: { value: '/columns' } });
+    const editables = screen.getAllByPlaceholderText('Type something or type "/" for commands...');
+    const emptyEditable = editables[editables.length - 1] as HTMLDivElement;
+    emptyEditable.textContent = '/columns';
+    setEditableSelectionOffsets(emptyEditable, 8, 8);
+    fireEvent.input(emptyEditable);
     const columnsOption = await screen.findByText('2 Columns');
     fireEvent.click(columnsOption);
 
@@ -1152,9 +1155,11 @@ describe('BlockEditorModal', () => {
 
       render(<BlockEditorModal note={splitNote} onClose={() => {}} onNoteUpdated={() => {}} />);
 
-      const draggedTextarea = await screen.findByDisplayValue('Dragged Block');
+      const draggedText = await screen.findByText('Dragged Block');
+      const draggedEditable = draggedText.closest('[role="textbox"]') as HTMLDivElement;
       // Trigger a pending debounce timer on b-dragged
-      fireEvent.change(draggedTextarea, { target: { value: 'Dragged Block Updated' } });
+      draggedEditable.textContent = 'Dragged Block Updated';
+      fireEvent.input(draggedEditable);
 
       const handles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
       const dataTransfer = {
@@ -1243,7 +1248,7 @@ describe('BlockEditorModal', () => {
 
     render(<BlockEditorModal note={noSplitNote} onClose={() => {}} onNoteUpdated={() => {}} />);
 
-    await screen.findByDisplayValue('Other Block');
+    await screen.findByText('Other Block');
     // Columns block should NOT render a right-side split drop zone
     const rightDropZones = screen.queryAllByTestId('block-right-drop-zone');
     // Only the non-columns block (b-other) should have a right-side drop zone
@@ -1294,8 +1299,8 @@ describe('BlockEditorModal', () => {
 
     render(<BlockEditorModal note={toggleNote} onClose={() => {}} onNoteUpdated={() => {}} />);
 
-    await screen.findByDisplayValue('Top level block');
-    const existingChildInput = screen.getByDisplayValue('Existing child');
+    await screen.findByText('Top level block');
+    const existingChildInput = screen.getByText('Existing child');
     const nestedRow = existingChildInput.closest('.group\\/nested')!;
 
     const dataTransfer = {
@@ -1315,7 +1320,7 @@ describe('BlockEditorModal', () => {
     });
 
     // Top-level block is now rendered inside the toggle and no longer at top level
-    expect(screen.getAllByDisplayValue('Top level block')).toHaveLength(1);
+    expect(screen.getAllByText('Top level block')).toHaveLength(1);
   });
 
   it('moves a top-level block into a ColumnsBlock pane when dropped onto it', async () => {
@@ -1362,8 +1367,8 @@ describe('BlockEditorModal', () => {
 
     render(<BlockEditorModal note={colsNote} onClose={() => {}} onNoteUpdated={() => {}} />);
 
-    await screen.findByDisplayValue('Move into right col');
-    const rightItem = screen.getByDisplayValue('Right item');
+    await screen.findByText('Move into right col');
+    const rightItem = screen.getByText('Right item');
     const rightNestedRow = rightItem.closest('.group\\/nested')!;
 
     const dataTransfer = {
@@ -1383,7 +1388,7 @@ describe('BlockEditorModal', () => {
     });
 
     const rightPane = screen.getByTestId('columns-right-pane');
-    expect(within(rightPane).getByDisplayValue('Move into right col')).toBeInTheDocument();
+    expect(within(rightPane).getByText('Move into right col')).toBeInTheDocument();
   });
 
   it('moves a nested block from a ToggleBlock into a ColumnsBlock pane and vice versa', async () => {
@@ -1436,10 +1441,10 @@ describe('BlockEditorModal', () => {
 
     render(<BlockEditorModal note={nestedMoveNote} onClose={() => {}} onNoteUpdated={() => {}} />);
 
-    await screen.findByDisplayValue('Toggle child');
+    await screen.findByText('Toggle child');
 
     // 1. Move 't1' from ToggleBlock into ColumnsBlock right pane
-    const rightItem = screen.getByDisplayValue('Right item');
+    const rightItem = screen.getByText('Right item');
     const rightNestedRow = rightItem.closest('.group\\/nested')!;
 
     const toggleToColsTransfer = {
@@ -1466,14 +1471,14 @@ describe('BlockEditorModal', () => {
     });
 
     const rightPane = screen.getByTestId('columns-right-pane');
-    expect(within(rightPane).getByDisplayValue('Toggle child')).toBeInTheDocument();
-    expect(screen.getAllByDisplayValue('Toggle child')).toHaveLength(1);
+    expect(within(rightPane).getByText('Toggle child')).toBeInTheDocument();
+    expect(screen.getAllByText('Toggle child')).toHaveLength(1);
 
     // 2. Move 'l1' from ColumnsBlock left pane into ToggleBlock
     (ApiClient.patchBlock as any).mockClear();
     const toggleTitleInput = screen.getByDisplayValue('My Toggle');
     const toggleBlockWrapper = toggleTitleInput.closest('[data-testid="block-wrapper"]')!;
-    const toggleNestedList = toggleBlockWrapper.querySelector('.space-y-2.w-full')!;
+    const toggleNestedList = toggleBlockWrapper.querySelector('[data-testid="nested-block-list"]')!;
 
     const colsToToggleTransfer = {
       effectAllowed: 'move',
@@ -1499,8 +1504,8 @@ describe('BlockEditorModal', () => {
     });
 
     const leftPane = screen.getByTestId('columns-left-pane');
-    expect(within(leftPane).queryByDisplayValue('Left item')).not.toBeInTheDocument();
-    expect(within(toggleBlockWrapper as HTMLElement).getByDisplayValue('Left item')).toBeInTheDocument();
+    expect(within(leftPane).queryByText('Left item')).not.toBeInTheDocument();
+    expect(within(toggleBlockWrapper as HTMLElement).getByText('Left item')).toBeInTheDocument();
   });
 
   it('auto-opens a collapsed ToggleBlock on drop and inserts into nested ToggleBlock rather than outer container', async () => {
@@ -1602,7 +1607,7 @@ describe('BlockEditorModal', () => {
     const collapsedWrapper = screen
       .getByDisplayValue('Collapsed Outer')
       .closest('[data-testid="toggle-block-wrapper"]')!;
-    expect(within(collapsedWrapper as HTMLElement).getByDisplayValue('Move into collapsed')).toBeInTheDocument();
+    expect(within(collapsedWrapper as HTMLElement).getByText('Move into collapsed')).toBeInTheDocument();
 
     // 2. Drop b-src-2 onto nested ToggleBlock -> opens nested toggle and inserts into nested-toggle-1 (NOT b-outer-open)
     const innerHeader = screen
@@ -1629,7 +1634,7 @@ describe('BlockEditorModal', () => {
     const innerWrapper = screen
       .getByDisplayValue('Inner Collapsed Toggle')
       .closest('[data-testid="toggle-block-wrapper"]')!;
-    expect(within(innerWrapper as HTMLElement).getByDisplayValue('Move into nested')).toBeInTheDocument();
+    expect(within(innerWrapper as HTMLElement).getByText('Move into nested')).toBeInTheDocument();
   });
 
   it('closes nested BlockActionsMenu on Escape without exiting fullscreen or closing BlockEditorModal', async () => {
@@ -1666,7 +1671,7 @@ describe('BlockEditorModal', () => {
 
     render(<BlockEditorModal note={nestedMenuNote} onClose={onClose} onNoteUpdated={() => {}} />);
 
-    await screen.findByDisplayValue('Nested child');
+    await screen.findByText('Nested child');
 
     // Enter fullscreen
     fireEvent.click(screen.getByTitle('Full screen'));
@@ -1713,7 +1718,7 @@ describe('BlockEditorModal', () => {
 
     render(<BlockEditorModal note={checklistNote} onClose={() => {}} onNoteUpdated={() => {}} />);
 
-    await screen.findByDisplayValue('Keep me');
+    await screen.findByText('Keep me');
 
     const handleBtn = screen.getByRole('button', { name: /drag to move or click for options/i });
     fireEvent.click(handleBtn);
@@ -1724,7 +1729,7 @@ describe('BlockEditorModal', () => {
     expect(screen.queryByTestId('block-options-menu')).not.toBeInTheDocument();
     expect(ApiClient.deleteBlock).not.toHaveBeenCalled();
     expect(ApiClient.addBlock).not.toHaveBeenCalled();
-    expect(screen.getByDisplayValue('Keep me')).toBeInTheDocument();
+    expect(screen.getByText('Keep me')).toBeInTheDocument();
   });
 
   it('supports Copy content and Turn Into on columns blocks', async () => {
@@ -1766,7 +1771,7 @@ describe('BlockEditorModal', () => {
 
     render(<BlockEditorModal note={colsNote} onClose={() => {}} onNoteUpdated={() => {}} />);
 
-    await screen.findByDisplayValue('Left col text');
+    await screen.findByText('Left col text');
 
     // 1. Copy content on columns block
     const handleBtn = screen.getByRole('button', { name: /drag to move or click for options/i });
@@ -1823,7 +1828,7 @@ describe('BlockEditorModal', () => {
     };
 
     render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
-    await screen.findByDisplayValue('Row 1');
+    await screen.findByText('Row 1');
 
     const wrappers = screen.getAllByTestId('block-wrapper');
     const handles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
@@ -1899,7 +1904,7 @@ describe('BlockEditorModal', () => {
     (ApiClient.addBlock as any).mockClear();
 
     render(<BlockEditorModal note={unwrapNote} onClose={() => {}} onNoteUpdated={() => {}} />);
-    await screen.findByDisplayValue('Last left block');
+    await screen.findByText('Last left block');
 
     const leftPane = screen.getByTestId('columns-left-pane');
     const leftHandle = leftPane.querySelector('[data-drag-handle="true"]')!;
@@ -1937,8 +1942,8 @@ describe('BlockEditorModal', () => {
     });
 
     expect(screen.queryByTestId('columns-block-container')).not.toBeInTheDocument();
-    expect(screen.getByDisplayValue('Remaining right block')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Last left block')).toBeInTheDocument();
+    expect(screen.getByText('Remaining right block')).toBeInTheDocument();
+    expect(screen.getByText('Last left block')).toBeInTheDocument();
   });
 
   it('supports splitting a nested block onto block-right-drop-zone and ignores columns-block-container divider dragover', async () => {
@@ -1998,7 +2003,7 @@ describe('BlockEditorModal', () => {
     (ApiClient.addBlock as any).mockClear();
 
     render(<BlockEditorModal note={nestedSplitNote} onClose={() => {}} onNoteUpdated={() => {}} />);
-    await screen.findByDisplayValue('Nested to split');
+    await screen.findByText('Nested to split');
 
     const emptyDataTransfer = {
       effectAllowed: 'move',
@@ -2017,7 +2022,7 @@ describe('BlockEditorModal', () => {
     fireEvent.dragEnd(topHandles[1], { dataTransfer: emptyDataTransfer });
 
     // Drag nested block from toggle onto b-target's right drop zone
-    const nestedChildRow = screen.getByDisplayValue('Nested to split').closest('[data-nested-row="true"]')!;
+    const nestedChildRow = screen.getByText('Nested to split').closest('[data-nested-row="true"]')!;
     const nestedHandle = nestedChildRow.querySelector('[data-drag-handle="true"]')!;
     const rightZones = screen.getAllByTestId('block-right-drop-zone');
     const targetRightZone = rightZones[1];
@@ -2088,7 +2093,7 @@ describe('BlockEditorModal', () => {
     (ApiClient.deleteBlock as any).mockClear();
 
     render(<BlockEditorModal note={moveNote} onClose={() => {}} onNoteUpdated={() => {}} />);
-    await screen.findByDisplayValue('Move me immediately');
+    await screen.findByText('Move me immediately');
 
     const topHandles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
     const toggleHeader = screen
@@ -2126,6 +2131,811 @@ describe('BlockEditorModal', () => {
 
     await waitFor(() => {
       expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-src');
+    });
+  });
+
+  it('reorders top-level blocks upward and downward using non-button drag handles and fallback source resolution', async () => {
+    const note: NoteDto = {
+      id: 'n-drag-fallback',
+      title: 'Drag Fallback',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        { id: 'b1', noteId: 'n-drag-fallback', type: 'text', content: { text: 'First', level: 'paragraph' }, position: 0, createdAt: '', updatedAt: '' },
+        { id: 'b2', noteId: 'n-drag-fallback', type: 'text', content: { text: 'Second', level: 'paragraph' }, position: 1, createdAt: '', updatedAt: '' },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.addBlock as any).mockClear();
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByText('First');
+
+    const handles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    expect(handles[0].tagName).not.toBe('BUTTON');
+    const wrappers = handles.map(h => h.closest('[data-testid="block-wrapper"]')!);
+
+    vi.spyOn(wrappers[0], 'getBoundingClientRect').mockReturnValue({ top: 100, height: 40, bottom: 140, left: 0, right: 400, width: 400, x: 0, y: 100, toJSON: () => {} });
+    vi.spyOn(wrappers[1], 'getBoundingClientRect').mockReturnValue({ top: 150, height: 40, bottom: 190, left: 0, right: 400, width: 400, x: 0, y: 150, toJSON: () => {} });
+
+    const dataTransfer = {
+      effectAllowed: 'move',
+      dropEffect: 'move',
+      setData: vi.fn(),
+      getData: vi.fn((k: string) => (k === 'application/x-notebook-block-id' ? 'b2' : '')),
+      types: ['application/x-notebook-block-id'],
+    };
+    fireEvent.dragStart(handles[1], { dataTransfer });
+    fireEvent.dragOver(wrappers[0], { clientY: 105, dataTransfer });
+    fireEvent.drop(wrappers[0], { clientY: 105, dataTransfer });
+
+    await waitFor(() => {
+      expect(ApiClient.reorderBlocks).toHaveBeenCalledWith('n-drag-fallback', ['b2', 'b1']);
+    });
+
+    fireEvent.keyDown(handles[0], { key: 'Enter' });
+    expect(screen.getByTestId('block-options-menu')).toBeInTheDocument();
+  });
+
+  it('pastes a table inside a toggle list child without deleting the outer toggle block', async () => {
+    const note: NoteDto = {
+      id: 'n-toggle-paste',
+      title: 'Toggle Paste Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-toggle',
+          noteId: 'n-toggle-paste',
+          type: 'toggle',
+          content: {
+            title: 'Section',
+            isOpen: true,
+            children: [{ id: 'c-empty', type: 'text', content: { text: '', level: 'paragraph' } }],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.addBlock as any).mockClear();
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    const childTextarea = await screen.findByPlaceholderText(/type something/i);
+
+    fireEvent.paste(childTextarea, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? 'Name\tScore\nAli\t10' : ''),
+      },
+    });
+
+    expect(ApiClient.deleteBlock).not.toHaveBeenCalled();
+    expect(ApiClient.addBlock).not.toHaveBeenCalledWith('n-toggle-paste', 'table', expect.anything(), expect.anything());
+    expect(screen.getByDisplayValue('Section')).toBeInTheDocument();
+    expect(await screen.findByText('Name')).toBeInTheDocument();
+    expect(screen.getByText('Ali')).toBeInTheDocument();
+  });
+
+  it('renders unified hover-to-add-block strip below the last block and adds a text block on click', async () => {
+    const note: NoteDto = {
+      id: 'n-hover-add',
+      title: 'Hover Add',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        { id: 'b1', noteId: 'n-hover-add', type: 'text', content: { text: 'Last block', level: 'paragraph' }, position: 0, createdAt: '', updatedAt: '' },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    (ApiClient.addBlock as any).mockClear().mockResolvedValueOnce({
+      id: 'b2',
+      noteId: 'n-hover-add',
+      type: 'text',
+      contentJson: JSON.stringify({ text: '', level: 'paragraph' }),
+      position: 1,
+      createdAt: '',
+      updatedAt: '',
+    });
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByText('Last block');
+
+    const hoverStrip = screen.getByTestId('top-level-add-block-hover');
+    expect(hoverStrip).toHaveClass('min-h-[28px]', 'rounded', 'transition-colors');
+    fireEvent.click(hoverStrip);
+
+    await waitFor(() => {
+      expect(ApiClient.addBlock).toHaveBeenCalledWith(
+        'n-hover-add',
+        'text',
+        JSON.stringify({ text: '', level: 'paragraph' }),
+        1
+      );
+    });
+  });
+
+  it('renders EditorToolbar inside the BacklinksPanel row with a fixed-width save status badge', async () => {
+    const note: NoteDto = {
+      id: 'n-toolbar-row',
+      title: 'Toolbar Row',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [{ id: 'b1', noteId: 'n-toolbar-row', type: 'text', content: { text: 'Hi', level: 'paragraph' }, position: 0, createdAt: '', updatedAt: '' }],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByText('Hi');
+
+    const backlinksToggle = screen.getByTestId('backlinks-toggle');
+    const saveStatus = screen.getByTestId('save-status-indicator');
+    expect(backlinksToggle.parentElement).toContainElement(saveStatus);
+    expect(saveStatus).toHaveClass('w-[72px]', 'shrink-0', 'whitespace-nowrap');
+  });
+
+  it('allows dragging a top-level block onto top-level-add-block-hover to move it to the end', async () => {
+    const note: NoteDto = {
+      id: 'n-hover-drop',
+      title: 'Hover Drop',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        { id: 'b1', noteId: 'n-hover-drop', type: 'text', content: { text: 'First', level: 'paragraph' }, position: 0, createdAt: '', updatedAt: '' },
+        { id: 'b2', noteId: 'n-hover-drop', type: 'text', content: { text: 'Second', level: 'paragraph' }, position: 1, createdAt: '', updatedAt: '' },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    (ApiClient.reorderBlocks as any).mockClear();
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByText('First');
+
+    const handles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    const wrappers = handles.map(h => h.closest('[data-testid="block-wrapper"]')!);
+    vi.spyOn(wrappers[0], 'getBoundingClientRect').mockReturnValue({ top: 100, height: 40, bottom: 140, left: 0, right: 400, width: 400, x: 0, y: 100, toJSON: () => {} });
+    vi.spyOn(wrappers[1], 'getBoundingClientRect').mockReturnValue({ top: 146, height: 40, bottom: 186, left: 0, right: 400, width: 400, x: 0, y: 146, toJSON: () => {} });
+
+    const hoverStrip = screen.getByTestId('top-level-add-block-hover');
+    const dataTransfer = {
+      effectAllowed: 'move',
+      dropEffect: 'move',
+      setData: vi.fn(),
+      getData: vi.fn((k: string) => (k === 'application/x-notebook-block-id' ? 'b1' : '')),
+      types: ['application/x-notebook-block-id'],
+    };
+
+    const dispatchDrag = (target: Element, type: 'dragover' | 'drop', clientY: number) => {
+      const ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
+      Object.defineProperty(ev, 'dataTransfer', { value: dataTransfer });
+      fireEvent(target, ev);
+    };
+
+    fireEvent.dragStart(handles[0], { dataTransfer });
+    dispatchDrag(hoverStrip, 'dragover', 200);
+    expect(screen.getByTestId('drag-indicator-line')).toBeInTheDocument();
+
+    dispatchDrag(hoverStrip, 'drop', 200);
+    await waitFor(() => {
+      expect(ApiClient.reorderBlocks).toHaveBeenCalledWith('n-hover-drop', ['b2', 'b1']);
+    });
+  });
+
+  it('defers outer edge drags over open ToggleBlock and ColumnsBlock panes to top-level reordering', async () => {
+    const note: NoteDto = {
+      id: 'n-edge-reorder',
+      title: 'Edge Reorder',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-toggle',
+          noteId: 'n-edge-reorder',
+          type: 'toggle',
+          content: {
+            title: 'Open Toggle',
+            isOpen: true,
+            children: [{ id: 'tc-1', type: 'text', content: { text: 'Child in toggle', level: 'paragraph' } }],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-cols',
+          noteId: 'n-edge-reorder',
+          type: 'columns',
+          content: {
+            leftRatio: 0.5,
+            left: [{ id: 'cl-1', type: 'text', content: { text: 'Left col', level: 'paragraph' } }],
+            right: [{ id: 'cr-1', type: 'text', content: { text: 'Right col', level: 'paragraph' } }],
+          },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-src',
+          noteId: 'n-edge-reorder',
+          type: 'text',
+          content: { text: 'Source block', level: 'paragraph' },
+          position: 2,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    (ApiClient.reorderBlocks as any).mockClear();
+    (ApiClient.patchBlock as any).mockClear();
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByText('Source block');
+
+    const wrappers = screen.getAllByTestId('block-wrapper');
+    const toggleWrapper = wrappers[0];
+    const colsWrapper = wrappers[1];
+    const toggleHeader = screen.getByTestId('toggle-block-header');
+    const leftPaneList = within(screen.getByTestId('columns-left-pane')).getByTestId('nested-block-list');
+
+    vi.spyOn(toggleWrapper, 'getBoundingClientRect').mockReturnValue({ top: 100, height: 100, bottom: 200, left: 0, right: 400, width: 400, x: 0, y: 100, toJSON: () => {} });
+    vi.spyOn(toggleHeader, 'getBoundingClientRect').mockReturnValue({ top: 104, height: 32, bottom: 136, left: 0, right: 400, width: 400, x: 0, y: 104, toJSON: () => {} });
+    vi.spyOn(colsWrapper, 'getBoundingClientRect').mockReturnValue({ top: 210, height: 80, bottom: 290, left: 0, right: 400, width: 400, x: 0, y: 210, toJSON: () => {} });
+
+    const handles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    const srcHandle = handles[handles.length - 1];
+    const dataTransfer = {
+      effectAllowed: 'move',
+      dropEffect: 'move',
+      setData: vi.fn(),
+      getData: vi.fn((k: string) => (k === 'application/x-notebook-block-id' ? 'b-src' : '')),
+      types: ['application/x-notebook-block-id'],
+    };
+
+    const dispatchDrag = (target: Element, type: 'dragover' | 'drop', clientY: number) => {
+      const ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
+      Object.defineProperty(ev, 'dataTransfer', { value: dataTransfer });
+      fireEvent(target, ev);
+    };
+
+    // Dragging over bottom 4px of an open toggle header should STILL drop INSIDE the toggle (not bubble above toggle)
+    fireEvent.dragStart(srcHandle, { dataTransfer });
+    dispatchDrag(toggleHeader, 'dragover', 134);
+    expect(screen.getByTestId('toggle-drop-indicator')).toBeInTheDocument();
+    fireEvent.dragEnd(srcHandle, { dataTransfer });
+
+    // Dragging over top 4px edge of a ColumnsBlock child pane should bubble to block-wrapper and reorder above ColumnsBlock
+    fireEvent.dragStart(srcHandle, { dataTransfer });
+    dispatchDrag(leftPaneList, 'dragover', 212);
+    expect(colsWrapper.querySelector('[data-testid="drag-indicator-line"]')).toBeInTheDocument();
+    dispatchDrag(leftPaneList, 'drop', 212);
+
+    await waitFor(() => {
+      expect(ApiClient.reorderBlocks).toHaveBeenCalledWith('n-edge-reorder', ['b-toggle', 'b-src', 'b-cols']);
+    });
+    expect(ApiClient.patchBlock).not.toHaveBeenCalled();
+  });
+
+  it('does not duplicate a table when pasting TSV while focused on a TableBlock Add row button', async () => {
+    const note: NoteDto = {
+      id: 'n-table-btn-paste',
+      title: 'Table Button Paste',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-table',
+          noteId: 'n-table-btn-paste',
+          type: 'table',
+          content: { columns: ['A', 'B'], rows: [['1', '2']] },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    (ApiClient.addBlock as any).mockClear();
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    const addRowBtn = await screen.findByRole('button', { name: 'Add row' });
+
+    fireEvent.paste(addRowBtn, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? 'X\tY\n9\t8' : ''),
+      },
+    });
+
+    expect(ApiClient.addBlock).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getByText('9')).toBeInTheDocument();
+  });
+
+  it('collapses FormattingBar by default and toggles it via the header Text formatting button', async () => {
+    const note: NoteDto = {
+      id: 'n-fmt-toggle',
+      title: 'Formatting Toggle Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-text',
+          noteId: 'n-fmt-toggle',
+          type: 'text',
+          content: { text: 'Hello formatting', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByText('Hello formatting');
+
+    // Collapsed by default
+    expect(screen.queryByTestId('formatting-bar')).not.toBeInTheDocument();
+    const toggleBtn = screen.getByRole('button', { name: 'Text formatting' });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+
+    // Click to open directly below header
+    fireEvent.click(toggleBtn);
+    const bar = screen.getByTestId('formatting-bar');
+    expect(bar).toBeInTheDocument();
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const modalDialog = screen.getByTestId('block-editor-modal-dialog');
+    const contentArea = screen.getByTestId('modal-editor-content-area');
+    expect(modalDialog.contains(bar)).toBe(true);
+    expect(bar.compareDocumentPosition(contentArea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Click again to collapse
+    fireEvent.click(toggleBtn);
+    expect(screen.queryByTestId('formatting-bar')).not.toBeInTheDocument();
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps TableBlock selectedRange active when clicking the header formatting-bar-toggle button', async () => {
+    const note: NoteDto = {
+      id: 'n-table-toggle',
+      title: 'Table Selection Toggle Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-table-1',
+          noteId: 'n-table-toggle',
+          type: 'table',
+          content: { columns: ['H1', 'H2'], rows: [['A1', 'B1']] },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+
+    const { container } = render(
+      <BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />,
+    );
+    await screen.findByText('A1');
+
+    const tds = container.querySelectorAll('tbody td');
+    expect(tds).toHaveLength(2);
+
+    fireEvent.mouseDown(tds[0], { button: 0 });
+    fireEvent.mouseEnter(tds[1]);
+    fireEvent.mouseUp(window);
+
+    expect((tds[0] as HTMLElement).className).toContain('bg-[#2383E2]/10');
+    expect((tds[1] as HTMLElement).className).toContain('bg-[#2383E2]/10');
+
+    const toggleBtn = screen.getByTestId('formatting-bar-toggle');
+    fireEvent.mouseDown(toggleBtn);
+    fireEvent.click(toggleBtn);
+
+    expect(screen.getByTestId('formatting-bar')).toBeInTheDocument();
+    expect((tds[0] as HTMLElement).className).toContain('bg-[#2383E2]/10');
+    expect((tds[1] as HTMLElement).className).toContain('bg-[#2383E2]/10');
+
+    fireEvent.click(screen.getByLabelText('Bold'));
+    expect((tds[0].querySelector('span') as HTMLElement).style.fontWeight).toBe('700');
+    expect((tds[1].querySelector('span') as HTMLElement).style.fontWeight).toBe('700');
+  });
+
+  it('persists formatting via ApiClient.patchBlock across top-level TextBlock, ChecklistBlock, TableBlock, ToggleBlock, and ColumnsBlock', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const note: NoteDto = {
+        id: 'n-fmt-persist',
+        title: 'Formatting Persist Note',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [
+          {
+            id: 'b-text',
+            noteId: 'n-fmt-persist',
+            type: 'text',
+            content: { text: 'Hello world', level: 'paragraph' },
+            position: 0,
+            createdAt: '',
+            updatedAt: '',
+          },
+          {
+            id: 'b-check',
+            noteId: 'n-fmt-persist',
+            type: 'checklist',
+            content: { items: [{ id: 'ci-1', text: 'Buy milk', checked: false }] },
+            position: 1,
+            createdAt: '',
+            updatedAt: '',
+          },
+          {
+            id: 'b-table',
+            noteId: 'n-fmt-persist',
+            type: 'table',
+            content: { columns: ['Item', 'Price'], rows: [['Tea', '$5']] },
+            position: 2,
+            createdAt: '',
+            updatedAt: '',
+          },
+          {
+            id: 'b-toggle',
+            noteId: 'n-fmt-persist',
+            type: 'toggle',
+            content: {
+              title: 'Toggle Section',
+              isOpen: true,
+              children: [
+                {
+                  id: 'nested-t1',
+                  type: 'text',
+                  content: { text: 'Nested item', level: 'paragraph' },
+                },
+              ],
+            },
+            position: 3,
+            createdAt: '',
+            updatedAt: '',
+          },
+          {
+            id: 'b-cols',
+            noteId: 'n-fmt-persist',
+            type: 'columns',
+            content: {
+              leftRatio: 0.5,
+              left: [
+                {
+                  id: 'col-t1',
+                  type: 'text',
+                  content: { text: 'Column item', level: 'paragraph' },
+                },
+              ],
+              right: [
+                {
+                  id: 'col-t2',
+                  type: 'text',
+                  content: { text: 'Other side', level: 'paragraph' },
+                },
+              ],
+            },
+            position: 4,
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      };
+
+      (ApiClient.getNote as any).mockResolvedValueOnce(note);
+      (ApiClient.patchBlock as any).mockClear();
+
+      render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+      await screen.findByText('Hello world');
+
+      // Open header FormattingBar
+      fireEvent.click(screen.getByRole('button', { name: 'Text formatting' }));
+      expect(screen.getByTestId('formatting-bar')).toBeInTheDocument();
+
+      // 1. Top-level TextBlock: Bold + Text color Red on "Hello"
+      const topTextEditable = screen.getByText('Hello world').closest('[role="textbox"]') as HTMLElement;
+      act(() => {
+        topTextEditable.focus();
+      });
+      setEditableSelectionOffsets(topTextEditable, 0, 5);
+      fireEvent.mouseUp(topTextEditable);
+      fireEvent.click(screen.getByLabelText('Bold'));
+      fireEvent.click(screen.getByLabelText('Text color'));
+      fireEvent.click(screen.getByLabelText('Text color: Red'));
+
+      // 2. Top-level ChecklistBlock: Italic + Large text on "milk"
+      const checkEditable = screen.getByText('Buy milk').closest('[role="textbox"]') as HTMLElement;
+      act(() => {
+        checkEditable.focus();
+      });
+      setEditableSelectionOffsets(checkEditable, 4, 8);
+      fireEvent.mouseUp(checkEditable);
+      fireEvent.click(screen.getByLabelText('Italic'));
+      fireEvent.click(screen.getByLabelText('Large text'));
+
+      // 3. Top-level TableBlock: Bold on "Tea" + cell Background color Green on cell (0,0)
+      const tableCellEditable = screen.getByText('Tea').closest('[contenteditable="true"]') as HTMLElement;
+      act(() => {
+        tableCellEditable.focus();
+      });
+      setEditableSelectionOffsets(tableCellEditable, 0, 3);
+      fireEvent.mouseUp(tableCellEditable);
+      fireEvent.click(screen.getByLabelText('Bold'));
+      setEditableSelectionOffsets(tableCellEditable, 3, 3);
+      fireEvent.mouseUp(tableCellEditable);
+      fireEvent.click(screen.getByLabelText('Background color'));
+      fireEvent.click(screen.getByLabelText('Background color: Green'));
+
+      // 4. Nested TextBlock inside ToggleBlock: Underline + Text color Blue on "Nested"
+      const toggleChildEditable = screen.getByText('Nested item').closest('[role="textbox"]') as HTMLElement;
+      act(() => {
+        toggleChildEditable.focus();
+      });
+      setEditableSelectionOffsets(toggleChildEditable, 0, 6);
+      fireEvent.mouseUp(toggleChildEditable);
+      fireEvent.click(screen.getByLabelText('Underline'));
+      fireEvent.click(screen.getByLabelText('Text color'));
+      fireEvent.click(screen.getByLabelText('Text color: Blue'));
+
+      // 5. Nested TextBlock inside ColumnsBlock: Small text + Background color Yellow on "Column"
+      const colChildEditable = screen.getByText('Column item').closest('[role="textbox"]') as HTMLElement;
+      act(() => {
+        colChildEditable.focus();
+      });
+      setEditableSelectionOffsets(colChildEditable, 0, 6);
+      fireEvent.mouseUp(colChildEditable);
+      fireEvent.click(screen.getByLabelText('Small text'));
+      fireEvent.click(screen.getByLabelText('Background color'));
+      fireEvent.click(screen.getByLabelText('Background color: Yellow'));
+
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+
+      await waitFor(() => {
+        expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-text', {
+          contentJson: JSON.stringify({
+            text: 'Hello world',
+            level: 'paragraph',
+            runs: [{ start: 0, end: 5, bold: true, color: 'red' }],
+          }),
+        });
+        expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-check', {
+          contentJson: JSON.stringify({
+            items: [
+              {
+                id: 'ci-1',
+                text: 'Buy milk',
+                checked: false,
+                runs: [{ start: 4, end: 8, italic: true, size: 'lg' }],
+              },
+            ],
+          }),
+        });
+        expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-table', {
+          contentJson: JSON.stringify({
+            columns: ['Item', 'Price'],
+            rows: [['Tea', '$5']],
+            cellRuns: [[[{ start: 0, end: 3, bold: true }], undefined]],
+            cellBackgrounds: { '0,0': 'green' },
+          }),
+        });
+        expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-toggle', {
+          contentJson: JSON.stringify({
+            title: 'Toggle Section',
+            isOpen: true,
+            children: [
+              {
+                id: 'nested-t1',
+                type: 'text',
+                content: {
+                  text: 'Nested item',
+                  level: 'paragraph',
+                  runs: [{ start: 0, end: 6, underline: true, color: 'blue' }],
+                },
+              },
+            ],
+          }),
+        });
+        expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-cols', {
+          contentJson: JSON.stringify({
+            leftRatio: 0.5,
+            left: [
+              {
+                id: 'col-t1',
+                type: 'text',
+                content: {
+                  text: 'Column item',
+                  level: 'paragraph',
+                  runs: [{ start: 0, end: 6, size: 'sm', bg: 'yellow' }],
+                },
+              },
+            ],
+            right: [
+              {
+                id: 'col-t2',
+                type: 'text',
+                content: { text: 'Other side', level: 'paragraph' },
+              },
+            ],
+          }),
+        });
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserves text runs during block normalization and text-to-text Turn Into conversion', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const styledNote: NoteDto = {
+        id: 'n-runs-preserve',
+        title: 'Preserve Runs',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [
+          {
+            id: 'b-styled',
+            noteId: 'n-runs-preserve',
+            type: 'text',
+            content: {
+              text: 'Styled text',
+              level: 'paragraph',
+              runs: [{ start: 0, end: 6, bold: true, color: 'purple' }],
+            },
+            position: 0,
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      };
+
+      (ApiClient.getNote as any).mockResolvedValueOnce(styledNote);
+      (ApiClient.patchBlock as any).mockClear();
+
+      render(<BlockEditorModal note={styledNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+      const styledSpan = await screen.findByText('Styled');
+      expect(styledSpan.style.fontWeight).toBe('700');
+
+      const handleBtn = screen.getByRole('button', { name: /drag to move or click for options/i });
+      fireEvent.click(handleBtn);
+      const menu = screen.getByTestId('block-options-menu');
+      fireEvent.click(within(menu).getByRole('button', { name: /heading 1/i }));
+
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+
+      await waitFor(() => {
+        expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-styled', {
+          contentJson: JSON.stringify({
+            text: 'Styled text',
+            level: 'h1',
+            runs: [{ start: 0, end: 6, bold: true, color: 'purple' }],
+          }),
+        });
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('replaces an empty top-level contentEditable TextBlock with a table on tabular paste', async () => {
+    const note: NoteDto = {
+      id: 'n-top-paste',
+      title: 'Top Paste Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-empty',
+          noteId: 'n-top-paste',
+          type: 'text',
+          content: { text: '', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-keep',
+          noteId: 'n-top-paste',
+          type: 'text',
+          content: { text: 'Keep me', level: 'paragraph' },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.addBlock as any).mockClear();
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    const editables = await screen.findAllByPlaceholderText('Type something or type "/" for commands...');
+    const emptyEditable = editables[0];
+
+    // Clicking inside a contentEditable block must not trigger canvas addBlock
+    fireEvent.click(screen.getByText('Keep me'));
+    expect(ApiClient.addBlock).not.toHaveBeenCalled();
+
+    // Pasting TSV inside empty top-level contentEditable TextBlock replaces it with a table
+    fireEvent.paste(emptyEditable, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? 'Col 1\tCol 2\nVal 1\tVal 2' : ''),
+      },
+    });
+
+    await waitFor(() => {
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-empty');
+      expect(ApiClient.addBlock).toHaveBeenCalledWith(
+        'n-top-paste',
+        'table',
+        JSON.stringify({
+          columns: ['Col 1', 'Col 2'],
+          rows: [['Val 1', 'Val 2']],
+          hasHeaderRow: true,
+          hasHeaderColumn: false,
+          fitToWidth: false,
+        }),
+        expect.any(Number)
+      );
     });
   });
 });

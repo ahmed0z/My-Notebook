@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { NoteDto, BlockDto, BlockType, SpaceDto, NestedBlock, NestedBlockType, ColumnsBlockContent } from '@notebook/shared';
+import { NoteDto, BlockDto, BlockType, SpaceDto, NestedBlock, NestedBlockType, ColumnsBlockContent, StyleRun } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { TextBlock } from './blocks/TextBlock';
 import { ChecklistBlock } from './blocks/ChecklistBlock';
@@ -9,6 +9,12 @@ import { ToggleBlock } from './blocks/ToggleBlock';
 import { ColumnsBlock } from './blocks/ColumnsBlock';
 import { BacklinksPanel } from './BacklinksPanel';
 import { EditorToolbar } from './EditorToolbar';
+import { FormattingBar } from './FormattingBar';
+import {
+  FormattingProvider,
+  readPlainEditableText,
+  useFormatting,
+} from './formatting/formattingContext';
 import { ColorPicker } from '../ColorPicker';
 import { SlashCommandOption } from './SlashCommandMenu';
 import { useTheme } from '../../context/ThemeContext';
@@ -36,7 +42,8 @@ import {
   Minimize2,
   GripVertical,
   Folder,
-  PanelLeft
+  PanelLeft,
+  ALargeSmall
 } from 'lucide-react';
 
 interface BlockEditorModalProps {
@@ -52,7 +59,20 @@ interface BlockEditorModalProps {
   isMasterSidebarOpen?: boolean;
 }
 
-export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
+/** Builds normalized text block content while preserving non-empty inline style runs. */
+function buildTextBlockContent(
+  text: string | undefined,
+  level: 'paragraph' | 'h1' | 'h2' | 'h3' | undefined,
+  runs: StyleRun[] | undefined,
+) {
+  return {
+    text: text || '',
+    level: level || 'paragraph',
+    ...(Array.isArray(runs) && runs.length > 0 ? { runs } : {}),
+  };
+}
+
+const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   note: initialNote,
   onClose,
   onNoteUpdated,
@@ -64,6 +84,8 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
   onToggleMasterSidebar,
   isMasterSidebarOpen = false
 }) => {
+  const formatting = useFormatting();
+  const [isFormattingBarOpen, setIsFormattingBarOpen] = useState(false);
   const [note, setNote] = useState<NoteDto>(initialNote);
   const [blocks, setBlocks] = useState<BlockDto[]>([]);
   const [allNotes, setAllNotes] = useState<NoteDto[]>(propNotes || []);
@@ -115,10 +137,10 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
       resetLocalDragState();
       clearActiveDrag();
     };
-    window.addEventListener('drop', resetLocalDragState, { capture: true });
+    window.addEventListener('drop', resetLocalDragState);
     window.addEventListener('dragend', resetAllDragState, { capture: true });
     return () => {
-      window.removeEventListener('drop', resetLocalDragState, { capture: true });
+      window.removeEventListener('drop', resetLocalDragState);
       window.removeEventListener('dragend', resetAllDragState, { capture: true });
     };
   }, []);
@@ -395,10 +417,9 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
   const handleAddBlock = async (type: BlockType, extraContent?: any) => {
     let initialContentJson = '{}';
     if (type === 'text') {
-      initialContentJson = JSON.stringify({
-        text: extraContent?.text || '',
-        level: extraContent?.level || 'paragraph'
-      });
+      initialContentJson = JSON.stringify(
+        buildTextBlockContent(extraContent?.text, extraContent?.level, extraContent?.runs)
+      );
     } else if (type === 'checklist') {
       initialContentJson = JSON.stringify({
         items: [{ id: Math.random().toString(36).substring(2, 9), text: extraContent?.text || '', checked: false }]
@@ -604,7 +625,7 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
 
     // If both source and target are 'text', update in-place without recreating block
     if (currentBlock.type === 'text' && targetType === 'text') {
-      const newContent = { text: extractedText, level: targetLevel || 'paragraph' };
+      const newContent = buildTextBlockContent(extractedText, targetLevel, parsedContent?.runs);
       handleBlockChange(blockId, newContent);
       setActiveMenuBlockId(null);
       setMenuAnchorEl(null);
@@ -1009,6 +1030,21 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
       e.dataTransfer?.getData?.('application/x-notebook-nested-source')
     );
 
+  const resolveTopLevelSourceIndex = (e?: React.DragEvent): number | null => {
+    if (draggedIndex !== null) return draggedIndex;
+    const activeDrag = getActiveDrag();
+    if (activeDrag?.kind === 'top-level') {
+      const byId = blocksRef.current.findIndex(b => b.id === activeDrag.blockId);
+      return byId !== -1 ? byId : activeDrag.index;
+    }
+    const blockId = e?.dataTransfer?.getData?.('application/x-notebook-block-id');
+    if (blockId) {
+      const idx = blocksRef.current.findIndex(b => b.id === blockId);
+      if (idx !== -1) return idx;
+    }
+    return null;
+  };
+
   // Drag and drop block reordering - initiated strictly via 6-dots handle
   const handleDragStart = (e: React.DragEvent, index: number) => {
     setActiveMenuBlockId(null);
@@ -1036,7 +1072,8 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
 
   const handleDragOver = (e: React.DragEvent, index: number) => {
     const activeDrag = getActiveDrag();
-    if (draggedIndex === null && !activeDrag && !isNestedDragEvent(e)) return;
+    const sourceIdx = resolveTopLevelSourceIndex(e);
+    if (sourceIdx === null && !activeDrag && !isNestedDragEvent(e)) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.dataTransfer) {
@@ -1044,8 +1081,8 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
     }
     setDragOverRightBlockId(null);
     const rect = e.currentTarget.getBoundingClientRect();
-    const insertIndex = computeInsertIndexFromPointer(e.clientY, rect, index, draggedIndex);
-    if (isNoOpInsert(draggedIndex, insertIndex)) {
+    const insertIndex = computeInsertIndexFromPointer(e.clientY, rect, index, sourceIdx);
+    if (isNoOpInsert(sourceIdx, insertIndex)) {
       setDragOverIndex(null);
       return;
     }
@@ -1053,8 +1090,9 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
   };
 
   const handleContainerDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    const nested = draggedIndex === null && isNestedDragEvent(e);
-    if (draggedIndex === null && !nested) return;
+    const sourceIdx = resolveTopLevelSourceIndex(e);
+    const nested = sourceIdx === null && isNestedDragEvent(e);
+    if (sourceIdx === null && !nested) return;
     e.preventDefault();
     if (e.dataTransfer) {
       e.dataTransfer.dropEffect = 'move';
@@ -1064,7 +1102,7 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
       (el) => el.getAttribute('data-testid') === 'block-wrapper'
     );
     const insertIndex = computeInsertIndexFromContainer(e.clientY, wrappers);
-    if (isNoOpInsert(draggedIndex, insertIndex)) {
+    if (isNoOpInsert(sourceIdx, insertIndex)) {
       setDragOverIndex(null);
       return;
     }
@@ -1072,8 +1110,9 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
   };
 
   const handleContainerDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    const nested = draggedIndex === null && isNestedDragEvent(e);
-    if (draggedIndex === null && !nested) return;
+    const sourceIdx = resolveTopLevelSourceIndex(e);
+    const nested = sourceIdx === null && isNestedDragEvent(e);
+    if (sourceIdx === null && !nested) return;
     e.preventDefault();
     e.stopPropagation();
     const wrappers = Array.from(e.currentTarget.children).filter(
@@ -1608,7 +1647,7 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
     e.preventDefault();
     const opNoteId = currentNoteIdRef.current;
     const activeDrag = getActiveDrag();
-    const sourceIndex = draggedIndex;
+    const sourceIndex = resolveTopLevelSourceIndex(e);
     setDragOverIndex(null);
     setDraggedIndex(null);
     setDragOverRightBlockId(null);
@@ -1733,7 +1772,7 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
 
   // Canvas click to add block anywhere (Notion style)
   const handleCanvasClick = (e: React.MouseEvent) => {
-    if (e.target !== e.currentTarget && (e.target as HTMLElement).closest('button, input, textarea, a, table, th, td')) {
+    if (e.target !== e.currentTarget && (e.target as HTMLElement).closest('button, input, textarea, [contenteditable="true"], a, table, th, td')) {
       return;
     }
     if (blocks.length === 0) {
@@ -1752,27 +1791,35 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
   };
 
   const handleCanvasPaste = (e: React.ClipboardEvent) => {
-    const target = e.target as HTMLElement;
-    if (target?.closest && target.closest('table')) {
+    if (e.defaultPrevented) {
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (target?.closest && (target.closest('table') || target.closest('[data-nested-block-id]'))) {
       return;
     }
 
-    const textarea = target?.closest ? (target.closest('textarea') as HTMLTextAreaElement | null) : null;
-    if (textarea && textarea.value.trim().length > 0) {
+    const editable = target?.closest?.('textarea, [contenteditable="true"]') as HTMLElement | null;
+    const editableText = editable
+      ? editable instanceof HTMLTextAreaElement
+        ? editable.value
+        : readPlainEditableText(editable)
+      : '';
+    if (editable && editableText.trim().length > 0) {
       return;
     }
     if (target?.closest && target.closest('input')) {
       return;
     }
 
-    const textPlain = e.clipboardData.getData('text/plain');
-    const textHtml = e.clipboardData.getData('text/html');
+    const textPlain = e.clipboardData?.getData?.('text/plain') || '';
+    const textHtml = e.clipboardData?.getData?.('text/html') || '';
     const tableData = parseClipboardTableData(textPlain, textHtml);
 
     if (tableData && tableData.isTable) {
       e.preventDefault();
-      if (textarea) {
-        const blockWrapper = textarea.closest('[data-block-id]');
+      if (editable) {
+        const blockWrapper = editable.closest('[data-block-id]');
         const emptyBlockId = blockWrapper?.getAttribute('data-block-id');
         if (emptyBlockId) {
           handleDeleteBlock(emptyBlockId);
@@ -1840,6 +1887,23 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 ml-2">
+          <button
+            type="button"
+            data-testid="formatting-bar-toggle"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setIsFormattingBarOpen((prev) => !prev)}
+            title="Text formatting"
+            aria-label="Text formatting"
+            aria-expanded={isFormattingBarOpen}
+            className={`p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition ${
+              isFormattingBarOpen
+                ? 'bg-black/5 dark:bg-white/10 text-stone-900 dark:text-stone-100'
+                : 'text-stone-500 dark:text-stone-400'
+            }`}
+          >
+            <ALargeSmall className="w-4 h-4" />
+          </button>
+
           <button
             type="button"
             onClick={handlePinToggle}
@@ -1912,6 +1976,16 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
         </div>
       </div>
 
+      {/* Collapsible Header Formatting Bar */}
+      <FormattingBar
+        isOpen={isFormattingBarOpen}
+        activeState={formatting.activeState}
+        onApplyStyle={formatting.applyStyle}
+        onApplyBgColor={formatting.applyBgColor}
+        onClearFormatting={formatting.clearFormatting}
+        className="sm:px-8 shrink-0"
+      />
+
       {/* Layout Body: Content Area */}
       <div className="flex-1 flex overflow-hidden min-h-0 w-full h-full">
         {/* Scrollable Block List: spans full available width so scrollbar is at the edge */}
@@ -1922,7 +1996,7 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
         >
           <div
             data-testid="note-content-column"
-            className={`flex-1 flex flex-col w-full pt-8 pb-6 transition-all duration-300 ease-in-out ${
+            className={`flex-1 flex flex-col w-full pt-6 pb-4 transition-all duration-300 ease-in-out ${
               isFullWidth
                 ? 'w-full max-w-full px-8 sm:px-12 md:px-16'
                 : 'max-w-4xl mx-auto px-6 sm:px-8'
@@ -1932,7 +2006,7 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
               <div className="py-12 text-center text-xs text-stone-400 dark:text-stone-500">Loading blocks...</div>
             ) : (
               <div
-                className="space-y-3"
+                className="space-y-1.5"
                 onDragOver={handleContainerDragOver}
                 onDrop={handleContainerDrop}
                 onDragLeave={handleContainerDragLeave}
@@ -1952,7 +2026,11 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
                   }
 
                   if (block.type === 'text') {
-                    parsedContent = { text: parsedContent.text || '', level: parsedContent.level || 'paragraph' };
+                    parsedContent = buildTextBlockContent(
+                      parsedContent.text,
+                      parsedContent.level,
+                      parsedContent.runs,
+                    );
                   } else if (block.type === 'checklist') {
                     parsedContent = { items: Array.isArray(parsedContent.items) ? parsedContent.items : [{ id: '1', text: '', checked: false }] };
                   } else if (block.type === 'table') {
@@ -1987,14 +2065,15 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
                       onDragOver={(e) => handleDragOver(e, idx)}
                       onDrop={(e) => {
                         const activeDrag = getActiveDrag();
-                        if (draggedIndex === null && !activeDrag && !isNestedDragEvent(e)) return;
+                        const sourceIdx = resolveTopLevelSourceIndex(e);
+                        if (sourceIdx === null && !activeDrag && !isNestedDragEvent(e)) return;
                         e.stopPropagation();
                         const rect = e.currentTarget.getBoundingClientRect();
-                        const insertIndex = computeInsertIndexFromPointer(e.clientY, rect, idx, draggedIndex);
+                        const insertIndex = computeInsertIndexFromPointer(e.clientY, rect, idx, sourceIdx);
                         void handleDrop(e, insertIndex);
                       }}
-                      className={`group relative flex items-start gap-1 p-1 rounded-xl transition-all ${
-                        draggedIndex === idx ? 'opacity-40 border-2 border-dashed border-stone-300 dark:border-stone-700' : ''
+                      className={`group relative flex items-start gap-1 py-0.5 px-1 rounded-xl transition-all ${
+                        draggedIndex === idx ? 'opacity-40 ring-1 ring-inset ring-stone-300 dark:ring-stone-700' : ''
                       }`}
                     >
                       {dragOverIndex === idx && (
@@ -2005,12 +2084,25 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
                       )}
                         {/* Notion Style Grip Handle & Menu (delete inside menu) */}
                         <div className="relative pt-1 flex items-center">
-                          <button
-                            type="button"
+                          <div
+                            role="button"
+                            tabIndex={0}
                             draggable={true}
                             data-drag-handle="true"
                             onDragStart={(e) => handleDragStart(e, idx)}
                             onDragEnd={handleDragEnd}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                if (isMenuOpen) {
+                                  setActiveMenuBlockId(null);
+                                  setMenuAnchorEl(null);
+                                } else {
+                                  setMenuAnchorEl(e.currentTarget);
+                                  setActiveMenuBlockId(block.id);
+                                }
+                              }
+                            }}
                             onClick={(e) => {
                               if (isMenuOpen) {
                                 setActiveMenuBlockId(null);
@@ -2020,12 +2112,12 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
                                 setActiveMenuBlockId(block.id);
                               }
                             }}
-                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-md text-stone-400 hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-200 cursor-grab active:cursor-grabbing hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-md text-stone-400 hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-200 cursor-grab active:cursor-grabbing hover:bg-stone-200/50 dark:hover:bg-stone-800 transition select-none"
                             title="Drag to move or click for options"
                             aria-label="Drag to move or click for options"
                           >
                             <GripVertical className="w-3.5 h-3.5 pointer-events-none" />
-                          </button>
+                          </div>
 
                           {/* Block Options Popover */}
                           {isMenuOpen && (
@@ -2198,21 +2290,29 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
                     </div>
                   );
                 })}
+                {blocks.length > 0 && (
+                  <div
+                    data-testid="top-level-add-block-hover"
+                    onClick={handleCanvasClick}
+                    className="relative min-h-[28px] w-full cursor-text rounded transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
+                  />
+                )}
               </div>
           )}
 
           {/* Click anywhere below to add block (Notion style) */}
           <div
             data-testid="block-canvas-area"
-            className="flex-1 min-h-[80px] cursor-text pb-8 pt-3"
+            className="flex-1 min-h-[56px] cursor-text pb-4 pt-1"
             onClick={handleCanvasClick}
             onDragOver={(e) => {
-              const nested = draggedIndex === null && isNestedDragEvent(e);
-              if (draggedIndex !== null || nested) {
+              const sourceIdx = resolveTopLevelSourceIndex(e);
+              const nested = sourceIdx === null && isNestedDragEvent(e);
+              if (sourceIdx !== null || nested) {
                 e.preventDefault();
                 if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
                 setDragOverRightBlockId(null);
-                if (isNoOpInsert(draggedIndex, blocks.length)) {
+                if (isNoOpInsert(sourceIdx, blocks.length)) {
                   setDragOverIndex(null);
                 } else {
                   setDragOverIndex(blocks.length);
@@ -2227,8 +2327,9 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
               }
             }}
             onDrop={(e) => {
-              const nested = draggedIndex === null && isNestedDragEvent(e);
-              if (draggedIndex !== null || nested) {
+              const sourceIdx = resolveTopLevelSourceIndex(e);
+              const nested = sourceIdx === null && isNestedDragEvent(e);
+              if (sourceIdx !== null || nested) {
                 void handleDrop(e, blocks.length);
               }
             }}
@@ -2240,19 +2341,17 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
               )}
             </div>
 
-            {/* Inline Toolbar */}
-            <div className="flex justify-center py-4">
-              <EditorToolbar
-                onAddBlock={handleAddBlock}
-                isSaving={isSaving}
-                lastSaved={lastSaved}
-              />
-            </div>
-
-            {/* Backlinks panel */}
+            {/* Backlinks panel with integrated bottom toolbar */}
             <BacklinksPanel
               noteId={note.id}
               onOpenNote={handleOpenNote}
+              rightContent={
+                <EditorToolbar
+                  onAddBlock={handleAddBlock}
+                  isSaving={isSaving}
+                  lastSaved={lastSaved}
+                />
+              }
             />
             </div>
           </div>
@@ -2290,3 +2389,10 @@ export const BlockEditorModal: React.FC<BlockEditorModalProps> = ({
     </div>
   );
 };
+
+/** Note editor modal / embedded canvas with collapsible formatting ribbon and block coordination. */
+export const BlockEditorModal: React.FC<BlockEditorModalProps> = (props) => (
+  <FormattingProvider>
+    <BlockEditorModalInner {...props} />
+  </FormattingProvider>
+);

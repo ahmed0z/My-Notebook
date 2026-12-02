@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { ToggleBlockContent, NestedBlock, NoteDto } from '@notebook/shared';
 import { ChevronRight } from 'lucide-react';
 import { NestedBlockList } from './NestedBlockList';
+import { generateBlockId } from '../utils/blockActions';
+import { parseClipboardTableData } from '../utils/clipboardTableParser';
 import {
   getActiveDrag,
   clearActiveDrag,
@@ -131,7 +133,17 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
     return Boolean((externalBlockId && onDropExternalBlock) || (nestedSourceRaw && onDropNestedExternalBlock));
   };
 
+  const isOnHeaderEdge = (e: React.DragEvent): boolean => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.height <= 0 || !Number.isFinite(e.clientY)) return false;
+    return e.clientY < rect.top + 5 || (!safeContent.isOpen && e.clientY > rect.bottom - 5);
+  };
+
   const handleDragOver = (e: React.DragEvent) => {
+    if (isOnHeaderEdge(e)) {
+      if (isDragOver) setIsDragOver(false);
+      return;
+    }
     if (!onDropExternalBlock && !onDropNestedExternalBlock) return;
     if (!hasSupportedDropData(e)) return;
     e.preventDefault();
@@ -150,6 +162,9 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
 
   const handleDrop = (e: React.DragEvent) => {
     setIsDragOver(false);
+    if (isOnHeaderEdge(e)) {
+      return;
+    }
     if ((!onDropExternalBlock && !onDropNestedExternalBlock) || !hasSupportedDropData(e)) {
       return;
     }
@@ -211,6 +226,32 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
     });
   };
 
+  const handleHeaderPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const textPlain = e.clipboardData?.getData?.('text/plain') || '';
+    const textHtml = e.clipboardData?.getData?.('text/html') || '';
+    const tableData = parseClipboardTableData(textPlain, textHtml);
+    if (!tableData || !tableData.isTable) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    const newTableBlock: NestedBlock = {
+      id: generateBlockId(),
+      type: 'table',
+      content: {
+        columns: tableData.columns,
+        rows: tableData.rows,
+        hasHeaderRow: true,
+        hasHeaderColumn: false,
+        fitToWidth: false,
+      },
+    };
+    onChange({
+      ...safeContent,
+      isOpen: true,
+      children: [...safeContent.children, newTableBlock],
+    });
+  };
+
   return (
     <div
       data-testid="toggle-block-wrapper"
@@ -249,6 +290,7 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
           type="text"
           value={safeContent.title}
           onChange={handleTitleChange}
+          onPaste={handleHeaderPaste}
           placeholder="Toggle"
           className="flex-1 min-w-0 bg-transparent border-0 focus:outline-none focus:ring-0 text-base font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500"
         />

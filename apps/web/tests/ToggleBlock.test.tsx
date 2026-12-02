@@ -7,6 +7,10 @@ import { SlashCommandMenu } from '../src/components/editor/SlashCommandMenu';
 import { EditorToolbar } from '../src/components/editor/EditorToolbar';
 import { ToggleBlockContent } from '@notebook/shared';
 import { setActiveDrag, getActiveDrag, clearActiveDrag } from '../src/components/editor/utils/dragState';
+import {
+  readPlainEditableText,
+  setEditableSelectionOffsets,
+} from '../src/components/editor/formatting/formattingContext';
 
 vi.mock('../src/api/client', () => ({
   ApiClient: {
@@ -77,7 +81,7 @@ describe('ToggleBlock (Web)', () => {
 
     render(<ToggleBlock content={content} onChange={mockOnChange} noteId="note-1" />);
 
-    expect(screen.queryByDisplayValue('Hidden text')).not.toBeInTheDocument();
+    expect(screen.queryByText('Hidden text')).not.toBeInTheDocument();
   });
 
   it('when isOpen is true, renders nested text, table, checklist, image, and nested toggle blocks', () => {
@@ -117,13 +121,13 @@ describe('ToggleBlock (Web)', () => {
 
     render(<ToggleBlock content={content} onChange={mockOnChange} noteId="note-1" />);
 
-    expect(screen.getByDisplayValue('Nested paragraph')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Nested task')).toBeInTheDocument();
+    expect(screen.getByText('Nested paragraph')).toBeInTheDocument();
+    expect(screen.getByText('Nested task')).toBeInTheDocument();
     expect(screen.getByText('Col A')).toBeInTheDocument();
     expect(screen.getByText('Cell 1')).toBeInTheDocument();
     expect(screen.getByRole('img')).toHaveAttribute('src', 'https://example.com/pic.png');
     expect(screen.getByDisplayValue('Inner Toggle')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Deep text')).toBeInTheDocument();
+    expect(screen.getByText('Deep text')).toBeInTheDocument();
   });
 
   it('renders nested-empty-click-area (no + Add block button) and clicking it appends and focuses a text block for typing and slash commands', () => {
@@ -161,16 +165,20 @@ describe('ToggleBlock (Web)', () => {
     expect(textCall.children[0].id.length).toBeGreaterThan(0);
     expect(textCall.children[0].content).toEqual({ text: '', level: 'paragraph' });
 
-    const textarea = screen.getByLabelText('Text block content') as HTMLTextAreaElement;
-    expect(document.activeElement).toBe(textarea);
+    const editable = screen.getByLabelText('Text block content') as HTMLDivElement;
+    expect(document.activeElement).toBe(editable);
 
-    fireEvent.change(textarea, { target: { value: 'Hello nested', selectionStart: 12 } });
-    expect(textarea.value).toBe('Hello nested');
-    expect(document.activeElement).toBe(textarea);
+    editable.textContent = 'Hello nested';
+    setEditableSelectionOffsets(editable, 12, 12);
+    fireEvent.input(editable);
+    expect(readPlainEditableText(editable)).toBe('Hello nested');
+    expect(document.activeElement).toBe(editable);
 
     // Slash command /table on newly added TextBlock
     mockOnChange.mockClear();
-    fireEvent.change(textarea, { target: { value: '/table', selectionStart: 6 } });
+    editable.textContent = '/table';
+    setEditableSelectionOffsets(editable, 6, 6);
+    fireEvent.input(editable);
     expect(screen.queryByText('2 Columns')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('Table'));
 
@@ -182,8 +190,10 @@ describe('ToggleBlock (Web)', () => {
     // Add another block and convert via /toggle
     mockOnChange.mockClear();
     fireEvent.click(screen.getByTestId('nested-empty-click-area'));
-    const textarea2 = screen.getByLabelText('Text block content');
-    fireEvent.change(textarea2, { target: { value: '/toggle', selectionStart: 7 } });
+    const editable2 = screen.getByLabelText('Text block content') as HTMLDivElement;
+    editable2.textContent = '/toggle';
+    setEditableSelectionOffsets(editable2, 7, 7);
+    fireEvent.input(editable2);
     fireEvent.click(screen.getByText('Toggle list'));
 
     const toggleCall = mockOnChange.mock.calls[mockOnChange.mock.calls.length - 1][0] as ToggleBlockContent;
@@ -206,8 +216,9 @@ describe('ToggleBlock (Web)', () => {
 
     render(<ToggleBlock content={content} onChange={mockOnChange} noteId="note-1" />);
 
-    const childInput = screen.getByDisplayValue('Initial');
-    fireEvent.change(childInput, { target: { value: 'Updated' } });
+    const childEditable = screen.getByText('Initial').closest('[role="textbox"]') as HTMLElement;
+    childEditable.textContent = 'Updated';
+    fireEvent.input(childEditable);
 
     expect(mockOnChange).toHaveBeenCalledWith({
       title: 'Update Child',
@@ -244,8 +255,10 @@ describe('ToggleBlock (Web)', () => {
 
     render(<ToggleBlock content={content} onChange={mockOnChange} noteId="note-1" depth={10} />);
 
-    const textarea = screen.getByLabelText('Text block content');
-    fireEvent.change(textarea, { target: { value: '/', selectionStart: 1 } });
+    const editable = screen.getByLabelText('Text block content') as HTMLDivElement;
+    editable.textContent = '/';
+    setEditableSelectionOffsets(editable, 1, 1);
+    fireEvent.input(editable);
     expect(screen.getByText('Table')).toBeInTheDocument();
     expect(screen.queryByText('Toggle list')).not.toBeInTheDocument();
   });
@@ -419,8 +432,10 @@ describe('ToggleBlock (Web)', () => {
       <ToggleBlock content={content} onChange={mockOnChange} noteId="note-1" />
     );
 
-    const textarea = screen.getByLabelText('Text block content');
-    fireEvent.change(textarea, { target: { value: '/', selectionStart: 1 } });
+    const editable = screen.getByLabelText('Text block content') as HTMLDivElement;
+    editable.textContent = '/';
+    setEditableSelectionOffsets(editable, 1, 1);
+    fireEvent.input(editable);
 
     // /columns must be hidden in nested context
     expect(screen.queryByText('2 Columns')).not.toBeInTheDocument();
@@ -448,8 +463,10 @@ describe('ToggleBlock (Web)', () => {
       />
     );
 
-    const textarea2 = screen.getByLabelText('Text block content');
-    fireEvent.change(textarea2, { target: { value: '/toggle', selectionStart: 7 } });
+    const editable2 = screen.getByLabelText('Text block content') as HTMLDivElement;
+    editable2.textContent = '/toggle';
+    setEditableSelectionOffsets(editable2, 7, 7);
+    fireEvent.input(editable2);
     mockOnChange.mockClear();
     fireEvent.click(screen.getByText('Toggle list'));
 
@@ -473,23 +490,27 @@ describe('ToggleBlock (Web)', () => {
 
     fireEvent.click(screen.getByTestId('nested-empty-click-area'));
 
-    const textareasAfterClick = screen.getAllByLabelText('Text block content') as HTMLTextAreaElement[];
-    expect(textareasAfterClick).toHaveLength(1);
-    expect(document.activeElement).toBe(textareasAfterClick[0]);
+    const editablesAfterClick = screen.getAllByLabelText('Text block content') as HTMLDivElement[];
+    expect(editablesAfterClick).toHaveLength(1);
+    expect(document.activeElement).toBe(editablesAfterClick[0]);
 
-    fireEvent.change(textareasAfterClick[0], { target: { value: 'a', selectionStart: 1 } });
+    editablesAfterClick[0].textContent = 'a';
+    setEditableSelectionOffsets(editablesAfterClick[0], 1, 1);
+    fireEvent.input(editablesAfterClick[0]);
 
-    const textareasAfterFirst = screen.getAllByLabelText('Text block content') as HTMLTextAreaElement[];
-    expect(textareasAfterFirst).toHaveLength(1);
-    expect(textareasAfterFirst[0].value).toBe('a');
-    expect(document.activeElement).toBe(textareasAfterFirst[0]);
+    const editablesAfterFirst = screen.getAllByLabelText('Text block content') as HTMLDivElement[];
+    expect(editablesAfterFirst).toHaveLength(1);
+    expect(readPlainEditableText(editablesAfterFirst[0])).toBe('a');
+    expect(document.activeElement).toBe(editablesAfterFirst[0]);
 
-    fireEvent.change(document.activeElement!, { target: { value: 'ab', selectionStart: 2 } });
+    (document.activeElement as HTMLElement).textContent = 'ab';
+    setEditableSelectionOffsets(document.activeElement as HTMLElement, 2, 2);
+    fireEvent.input(document.activeElement!);
 
-    const textareasAfterSecond = screen.getAllByLabelText('Text block content') as HTMLTextAreaElement[];
-    expect(textareasAfterSecond).toHaveLength(1);
-    expect(textareasAfterSecond[0].value).toBe('ab');
-    expect(document.activeElement).toBe(textareasAfterSecond[0]);
+    const editablesAfterSecond = screen.getAllByLabelText('Text block content') as HTMLDivElement[];
+    expect(editablesAfterSecond).toHaveLength(1);
+    expect(readPlainEditableText(editablesAfterSecond[0])).toBe('ab');
+    expect(document.activeElement).toBe(editablesAfterSecond[0]);
   });
 
   it('shows nested-drag-indicator-line when dragging over a child item and toggle-drop-indicator when dragging over ToggleBlock', () => {
@@ -935,5 +956,72 @@ describe('ToggleBlock (Web)', () => {
     expect(screen.queryByTestId('block-options-menu')).not.toBeInTheDocument();
     expect(mockOnChange).not.toHaveBeenCalled();
     expect(parentClickSpy).not.toHaveBeenCalled();
+  });
+
+  it('pastes tabular clipboard data inside an empty nested text block as a child table', () => {
+    render(
+      <ToggleBlock
+        content={{
+          title: 'My Toggle',
+          isOpen: true,
+          children: [{ id: 'child-1', type: 'text', content: { text: '', level: 'paragraph' } }],
+        }}
+        onChange={mockOnChange}
+        noteId="n1"
+        blockId="t1"
+      />
+    );
+
+    const textarea = screen.getByPlaceholderText(/type something/i);
+    const pasteEvent = new Event('paste', { bubbles: true, cancelable: true });
+    Object.assign(pasteEvent, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? 'Col A\tCol B\n1\t2' : ''),
+      },
+    });
+    textarea.dispatchEvent(pasteEvent);
+
+    expect(mockOnChange).toHaveBeenCalledTimes(1);
+    const updated = mockOnChange.mock.calls[0][0] as ToggleBlockContent;
+    expect(updated.children).toHaveLength(1);
+    expect(updated.children[0].type).toBe('table');
+    expect(updated.children[0].content).toMatchObject({
+      columns: ['Col A', 'Col B'],
+      rows: [['1', '2']],
+    });
+  });
+
+  it('keeps normal text paste intact inside a non-empty nested text block', () => {
+    render(
+      <ToggleBlock
+        content={{
+          title: 'My Toggle',
+          isOpen: true,
+          children: [{ id: 'child-1', type: 'text', content: { text: 'Existing', level: 'paragraph' } }],
+        }}
+        onChange={mockOnChange}
+        noteId="n1"
+        blockId="t1"
+      />
+    );
+
+    const editable = screen.getByText('Existing').closest('[role="textbox"]')!;
+    const pasteEvent = new Event('paste', { bubbles: true, cancelable: true });
+    Object.assign(pasteEvent, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? 'Col A\tCol B\n1\t2' : ''),
+      },
+    });
+    editable.dispatchEvent(pasteEvent);
+
+    expect(pasteEvent.defaultPrevented).toBe(true);
+    expect(mockOnChange).toHaveBeenCalledTimes(1);
+    const updated = mockOnChange.mock.calls[0][0] as ToggleBlockContent;
+    expect(updated.children).toHaveLength(1);
+    expect(updated.children[0].type).toBe('text');
+    expect(updated.children[0].content).toMatchObject({
+      text: 'ExistingCol A\tCol B\n1\t2',
+      level: 'paragraph',
+    });
   });
 });

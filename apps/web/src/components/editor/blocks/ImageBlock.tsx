@@ -100,7 +100,7 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
   // 1. Upload / Empty state
   if (!url) {
     return (
-      <div className="w-full my-2">
+      <div className="w-full my-0.5">
         <div
           data-testid="image-dropzone"
           onDragOver={handleDragOver}
@@ -183,7 +183,7 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
 
   // 2. Image Loaded state
   return (
-    <div className="group/image w-full my-2 flex flex-col items-start">
+    <div className="group/image w-full my-0.5 flex flex-col items-start">
       {/* Image Preview + Floating Toolbar anchored to image bounds */}
       <div className="relative inline-flex max-w-fit overflow-hidden rounded-xl bg-stone-100 dark:bg-stone-800/50 border border-stone-200/60 dark:border-stone-700/60">
         {/* Floating Toolbar Controls */}

@@ -27,7 +27,13 @@ export function blockReducer(state: BlockDto[], action: BlockAction): BlockDto[]
 
     case 'UPDATE_BLOCK_CONTENT':
       return state.map(b =>
-        b.id === action.payload.id ? { ...b, content: action.payload.content } : b
+        b.id === action.payload.id
+          ? ({
+              ...b,
+              content: action.payload.content,
+              contentJson: JSON.stringify(action.payload.content),
+            } as BlockDto)
+          : b
       );
 
     case 'DELETE_BLOCK':

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace NoteBook.Api.Services;
 
@@ -8,6 +9,14 @@ public static class BlockValidator {
     public const double MAX_COLUMNS_LEFT_RATIO = 0.8;
 
     private static readonly string[] AllowedTextLevels = { "paragraph", "h1", "h2", "h3" };
+    private static readonly HashSet<string> AllowedTextSizes = new(StringComparer.Ordinal) { "sm", "md", "lg" };
+    private static readonly HashSet<string> AllowedTextColors = new(StringComparer.Ordinal) {
+        "default", "gray", "red", "orange", "green", "blue", "purple"
+    };
+    private static readonly HashSet<string> AllowedBgColors = new(StringComparer.Ordinal) {
+        "none", "gray", "red", "yellow", "green", "blue", "purple"
+    };
+    private static readonly Regex CellCoordKeyRegex = new(@"\A(-1|0|[1-9][0-9]*),(0|[1-9][0-9]*)\z", RegexOptions.Compiled);
 
     public static (bool IsValid, string? Error) Validate(string type, string contentJson) {
         if (string.IsNullOrWhiteSpace(contentJson)) {
@@ -57,6 +66,15 @@ public static class BlockValidator {
                 return (false, $"Invalid text level: {lvl}");
             }
         }
+        if (root.TryGetProperty("runs", out var runsProp)) {
+            if (!root.TryGetProperty("text", out var textProp) || textProp.ValueKind != JsonValueKind.String) {
+                return (false, "Text block requires a string 'text' property when 'runs' is provided");
+            }
+            var runsResult = ValidateRuns(runsProp, textProp.GetString()!.Length, "Text runs");
+            if (!runsResult.IsValid) {
+                return runsResult;
+            }
+        }
         return (true, null);
     }
 
@@ -68,7 +86,13 @@ public static class BlockValidator {
             return (false, "Table block requires a 'rows' array");
         }
 
-        int expectedCols = colsProp.GetArrayLength();
+        var colLengths = new List<int>();
+        foreach (var col in colsProp.EnumerateArray()) {
+            colLengths.Add(col.ValueKind == JsonValueKind.String ? col.GetString()!.Length : -1);
+        }
+
+        int expectedCols = colLengths.Count;
+        var rowCellLengths = new List<int[]>();
         foreach (var row in rowsProp.EnumerateArray()) {
             if (row.ValueKind != JsonValueKind.Array) {
                 return (false, "Each table row must be an array");
@@ -76,7 +100,77 @@ public static class BlockValidator {
             if (row.GetArrayLength() != expectedCols) {
                 return (false, $"Table row cell count ({row.GetArrayLength()}) does not match columns length ({expectedCols})");
             }
+            var cellLengths = new int[expectedCols];
+            int ci = 0;
+            foreach (var cell in row.EnumerateArray()) {
+                cellLengths[ci++] = cell.ValueKind == JsonValueKind.String ? cell.GetString()!.Length : -1;
+            }
+            rowCellLengths.Add(cellLengths);
         }
+
+        if (root.TryGetProperty("columnRuns", out var colRunsProp)) {
+            if (colRunsProp.ValueKind != JsonValueKind.Array) {
+                return (false, "Table columnRuns must be an array");
+            }
+            if (colRunsProp.GetArrayLength() != expectedCols) {
+                return (false, $"Table columnRuns length ({colRunsProp.GetArrayLength()}) does not match columns length ({expectedCols})");
+            }
+            int ci = 0;
+            foreach (var entry in colRunsProp.EnumerateArray()) {
+                if (entry.ValueKind != JsonValueKind.Null) {
+                    if (colLengths[ci] < 0) {
+                        return (false, "Table columns must be strings when columnRuns is provided");
+                    }
+                    var colRunResult = ValidateRuns(entry, colLengths[ci], $"Table columnRuns[{ci}]");
+                    if (!colRunResult.IsValid) {
+                        return colRunResult;
+                    }
+                }
+                ci++;
+            }
+        }
+
+        if (root.TryGetProperty("cellRuns", out var cellRunsProp)) {
+            if (cellRunsProp.ValueKind != JsonValueKind.Array) {
+                return (false, "Table cellRuns must be an array");
+            }
+            if (cellRunsProp.GetArrayLength() != rowCellLengths.Count) {
+                return (false, $"Table cellRuns row count ({cellRunsProp.GetArrayLength()}) does not match rows length ({rowCellLengths.Count})");
+            }
+            int ri = 0;
+            foreach (var rowEntry in cellRunsProp.EnumerateArray()) {
+                if (rowEntry.ValueKind != JsonValueKind.Null) {
+                    if (rowEntry.ValueKind != JsonValueKind.Array) {
+                        return (false, $"Table cellRuns[{ri}] must be an array or null");
+                    }
+                    if (rowEntry.GetArrayLength() != expectedCols) {
+                        return (false, $"Table cellRuns[{ri}] length ({rowEntry.GetArrayLength()}) does not match columns length ({expectedCols})");
+                    }
+                    int ci = 0;
+                    foreach (var cellEntry in rowEntry.EnumerateArray()) {
+                        if (cellEntry.ValueKind != JsonValueKind.Null) {
+                            if (rowCellLengths[ri][ci] < 0) {
+                                return (false, "Table cell values must be strings when cellRuns is provided");
+                            }
+                            var cellRunResult = ValidateRuns(cellEntry, rowCellLengths[ri][ci], $"Table cellRuns[{ri}][{ci}]");
+                            if (!cellRunResult.IsValid) {
+                                return cellRunResult;
+                            }
+                        }
+                        ci++;
+                    }
+                }
+                ri++;
+            }
+        }
+
+        if (root.TryGetProperty("cellBackgrounds", out var cellBgProp)) {
+            var bgResult = ValidateCellBackgrounds(cellBgProp, rowCellLengths.Count, expectedCols);
+            if (!bgResult.IsValid) {
+                return bgResult;
+            }
+        }
+
         return (true, null);
     }
 
@@ -84,6 +178,94 @@ public static class BlockValidator {
         if (!root.TryGetProperty("items", out var itemsProp) || itemsProp.ValueKind != JsonValueKind.Array) {
             return (false, "Checklist block requires an 'items' array");
         }
+        foreach (var item in itemsProp.EnumerateArray()) {
+            if (item.ValueKind != JsonValueKind.Object) {
+                return (false, "Checklist item must be an object");
+            }
+            if (item.TryGetProperty("runs", out var runsProp)) {
+                if (!item.TryGetProperty("text", out var textProp) || textProp.ValueKind != JsonValueKind.String) {
+                    return (false, "Checklist item requires a string 'text' property when 'runs' is provided");
+                }
+                var runsResult = ValidateRuns(runsProp, textProp.GetString()!.Length, "Checklist item runs");
+                if (!runsResult.IsValid) {
+                    return runsResult;
+                }
+            }
+        }
+        return (true, null);
+    }
+
+    public static (bool IsValid, string? Error) ValidateRuns(JsonElement runsProp, int textLength, string fieldName = "runs") {
+        if (runsProp.ValueKind != JsonValueKind.Array) {
+            return (false, $"{fieldName} must be an array");
+        }
+
+        foreach (var run in runsProp.EnumerateArray()) {
+            if (run.ValueKind != JsonValueKind.Object) {
+                return (false, $"Each item in {fieldName} must be a JSON object");
+            }
+            if (!run.TryGetProperty("start", out var startProp) ||
+                startProp.ValueKind != JsonValueKind.Number ||
+                !startProp.TryGetInt32(out var start) ||
+                start < 0) {
+                return (false, $"{fieldName} entry start must be a non-negative integer");
+            }
+            if (!run.TryGetProperty("end", out var endProp) ||
+                endProp.ValueKind != JsonValueKind.Number ||
+                !endProp.TryGetInt32(out var end) ||
+                end <= start ||
+                end > textLength) {
+                return (false, $"{fieldName} entry end must be an integer with start < end <= {textLength}");
+            }
+
+            foreach (var flag in new[] { "bold", "italic", "underline" }) {
+                if (run.TryGetProperty(flag, out var flagProp) &&
+                    flagProp.ValueKind != JsonValueKind.True &&
+                    flagProp.ValueKind != JsonValueKind.False) {
+                    return (false, $"{fieldName} entry {flag} must be a boolean");
+                }
+            }
+
+            if (run.TryGetProperty("size", out var sizeProp)) {
+                if (sizeProp.ValueKind != JsonValueKind.String || !AllowedTextSizes.Contains(sizeProp.GetString()!)) {
+                    return (false, $"{fieldName} entry has invalid size token");
+                }
+            }
+            if (run.TryGetProperty("color", out var colorProp)) {
+                if (colorProp.ValueKind != JsonValueKind.String || !AllowedTextColors.Contains(colorProp.GetString()!)) {
+                    return (false, $"{fieldName} entry has invalid color token");
+                }
+            }
+            if (run.TryGetProperty("bg", out var bgProp)) {
+                if (bgProp.ValueKind != JsonValueKind.String || !AllowedBgColors.Contains(bgProp.GetString()!)) {
+                    return (false, $"{fieldName} entry has invalid bg token");
+                }
+            }
+        }
+
+        return (true, null);
+    }
+
+    public static (bool IsValid, string? Error) ValidateCellBackgrounds(JsonElement bgProp, int rowCount, int colCount) {
+        if (bgProp.ValueKind != JsonValueKind.Object) {
+            return (false, "Table cellBackgrounds must be a JSON object");
+        }
+
+        foreach (var entry in bgProp.EnumerateObject()) {
+            var match = CellCoordKeyRegex.Match(entry.Name);
+            if (!match.Success ||
+                !int.TryParse(match.Groups[1].Value, out var row) ||
+                !int.TryParse(match.Groups[2].Value, out var col)) {
+                return (false, $"Invalid cellBackgrounds key format: {entry.Name}");
+            }
+            if (row < -1 || row >= rowCount || col < 0 || col >= colCount) {
+                return (false, $"cellBackgrounds key out of bounds: {entry.Name}");
+            }
+            if (entry.Value.ValueKind != JsonValueKind.String || !AllowedBgColors.Contains(entry.Value.GetString()!)) {
+                return (false, $"Invalid cellBackgrounds bg token for {entry.Name}");
+            }
+        }
+
         return (true, null);
     }
 

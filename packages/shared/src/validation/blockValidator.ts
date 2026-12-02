@@ -1,8 +1,83 @@
 import { BlockType } from '../types/block.js';
+import { BG_COLOR_OPTIONS, TEXT_COLOR_OPTIONS } from '../formatting/colors.js';
 
 export const MAX_BLOCK_DEPTH = 10;
 export const MIN_COLUMNS_LEFT_RATIO = 0.2;
 export const MAX_COLUMNS_LEFT_RATIO = 0.8;
+
+const VALID_TEXT_SIZES = new Set<string>(['sm', 'md', 'lg']);
+const VALID_TEXT_COLORS = new Set<string>(TEXT_COLOR_OPTIONS.map((o) => o.token));
+const VALID_BG_COLORS = new Set<string>(BG_COLOR_OPTIONS.map((o) => o.token));
+const CELL_COORD_KEY_RE = /^(-1|0|[1-9]\d*),(0|[1-9]\d*)$/;
+
+export function validateRuns(
+  runs: unknown,
+  textLength: number,
+  fieldName = 'runs'
+): { valid: boolean; error?: string } {
+  if (!Array.isArray(runs)) {
+    return { valid: false, error: `${fieldName} must be an array` };
+  }
+
+  for (const run of runs) {
+    if (!run || typeof run !== 'object' || Array.isArray(run)) {
+      return { valid: false, error: `Each item in ${fieldName} must be a non-null object` };
+    }
+    const r = run as Record<string, unknown>;
+    if (typeof r.start !== 'number' || !Number.isInteger(r.start) || r.start < 0) {
+      return { valid: false, error: `${fieldName} entry start must be a non-negative integer` };
+    }
+    if (typeof r.end !== 'number' || !Number.isInteger(r.end) || r.end <= r.start || r.end > textLength) {
+      return {
+        valid: false,
+        error: `${fieldName} entry end must be an integer with start < end <= ${textLength}`,
+      };
+    }
+    for (const flag of ['bold', 'italic', 'underline'] as const) {
+      if (r[flag] !== undefined && typeof r[flag] !== 'boolean') {
+        return { valid: false, error: `${fieldName} entry ${flag} must be a boolean` };
+      }
+    }
+    if (r.size !== undefined && (typeof r.size !== 'string' || !VALID_TEXT_SIZES.has(r.size))) {
+      return { valid: false, error: `${fieldName} entry has invalid size token` };
+    }
+    if (r.color !== undefined && (typeof r.color !== 'string' || !VALID_TEXT_COLORS.has(r.color))) {
+      return { valid: false, error: `${fieldName} entry has invalid color token` };
+    }
+    if (r.bg !== undefined && (typeof r.bg !== 'string' || !VALID_BG_COLORS.has(r.bg))) {
+      return { valid: false, error: `${fieldName} entry has invalid bg token` };
+    }
+  }
+
+  return { valid: true };
+}
+
+export function validateCellBackgrounds(
+  cellBackgrounds: unknown,
+  rowCount: number,
+  colCount: number
+): { valid: boolean; error?: string } {
+  if (!cellBackgrounds || typeof cellBackgrounds !== 'object' || Array.isArray(cellBackgrounds)) {
+    return { valid: false, error: 'Table cellBackgrounds must be a non-null object' };
+  }
+
+  for (const [key, value] of Object.entries(cellBackgrounds as Record<string, unknown>)) {
+    const match = CELL_COORD_KEY_RE.exec(key);
+    if (!match) {
+      return { valid: false, error: `Invalid cellBackgrounds key format: ${key}` };
+    }
+    const row = Number(match[1]);
+    const col = Number(match[2]);
+    if (row < -1 || row >= rowCount || col < 0 || col >= colCount) {
+      return { valid: false, error: `cellBackgrounds key out of bounds: ${key}` };
+    }
+    if (typeof value !== 'string' || !VALID_BG_COLORS.has(value)) {
+      return { valid: false, error: `Invalid cellBackgrounds bg token for ${key}` };
+    }
+  }
+
+  return { valid: true };
+}
 
 function validateNestedBlockList(
   items: unknown,
@@ -59,6 +134,12 @@ export function validateBlockContent(
     if (!validLevels.includes(c.level as string)) {
       return { valid: false, error: `Text block level must be one of: ${validLevels.join(', ')}` };
     }
+    if (c.runs !== undefined) {
+      const runsRes = validateRuns(c.runs, c.text.length, 'Text runs');
+      if (!runsRes.valid) {
+        return runsRes;
+      }
+    }
     return { valid: true };
   }
 
@@ -72,6 +153,12 @@ export function validateBlockContent(
       }
       if (typeof item.id !== 'string' || typeof item.text !== 'string' || typeof item.checked !== 'boolean') {
         return { valid: false, error: 'Checklist item must contain id (string), text (string), and checked (boolean)' };
+      }
+      if (item.runs !== undefined) {
+        const runsRes = validateRuns(item.runs, item.text.length, 'Checklist item runs');
+        if (!runsRes.valid) {
+          return runsRes;
+        }
       }
     }
     return { valid: true };
@@ -126,6 +213,70 @@ export function validateBlockContent(
     for (const flag of ['hasHeaderRow', 'hasHeaderColumn', 'fitToWidth'] as const) {
       if (c[flag] !== undefined && typeof c[flag] !== 'boolean') {
         return { valid: false, error: `Table ${flag} must be a boolean` };
+      }
+    }
+    if (c.columnRuns !== undefined) {
+      if (!Array.isArray(c.columnRuns)) {
+        return { valid: false, error: 'Table columnRuns must be an array' };
+      }
+      if (c.columnRuns.length !== expectedColCount) {
+        return {
+          valid: false,
+          error: `Table columnRuns length (${c.columnRuns.length}) does not match columns length (${expectedColCount})`,
+        };
+      }
+      for (let ci = 0; ci < expectedColCount; ci++) {
+        const entry = c.columnRuns[ci];
+        if (entry === null || entry === undefined) {
+          continue;
+        }
+        const colRunsRes = validateRuns(entry, (c.columns[ci] as string).length, `Table columnRuns[${ci}]`);
+        if (!colRunsRes.valid) {
+          return colRunsRes;
+        }
+      }
+    }
+    if (c.cellRuns !== undefined) {
+      if (!Array.isArray(c.cellRuns)) {
+        return { valid: false, error: 'Table cellRuns must be an array' };
+      }
+      if (c.cellRuns.length !== c.rows.length) {
+        return {
+          valid: false,
+          error: `Table cellRuns row count (${c.cellRuns.length}) does not match rows length (${c.rows.length})`,
+        };
+      }
+      for (let ri = 0; ri < c.rows.length; ri++) {
+        const rowEntry = c.cellRuns[ri];
+        if (rowEntry === null || rowEntry === undefined) {
+          continue;
+        }
+        if (!Array.isArray(rowEntry)) {
+          return { valid: false, error: `Table cellRuns[${ri}] must be an array or null` };
+        }
+        if (rowEntry.length !== expectedColCount) {
+          return {
+            valid: false,
+            error: `Table cellRuns[${ri}] length (${rowEntry.length}) does not match columns length (${expectedColCount})`,
+          };
+        }
+        const dataRow = c.rows[ri] as string[];
+        for (let ci = 0; ci < expectedColCount; ci++) {
+          const cellEntry = rowEntry[ci];
+          if (cellEntry === null || cellEntry === undefined) {
+            continue;
+          }
+          const cellRunsRes = validateRuns(cellEntry, dataRow[ci].length, `Table cellRuns[${ri}][${ci}]`);
+          if (!cellRunsRes.valid) {
+            return cellRunsRes;
+          }
+        }
+      }
+    }
+    if (c.cellBackgrounds !== undefined) {
+      const bgRes = validateCellBackgrounds(c.cellBackgrounds, c.rows.length, expectedColCount);
+      if (!bgRes.valid) {
+        return bgRes;
       }
     }
     return { valid: true };

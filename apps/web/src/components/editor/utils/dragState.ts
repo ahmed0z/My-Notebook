@@ -124,3 +124,19 @@ export function hasAncestorBlockId(el: HTMLElement | null, blockId: string): boo
   }
   return false;
 }
+
+/**
+ * Returns true if `clientY` lies within `edgePx` of the enclosing top-level
+ * `[data-testid="block-wrapper"]` top or bottom boundary (and layout height > 0).
+ */
+export function isOnTopLevelWrapperEdge(
+  el: HTMLElement | null,
+  clientY: number,
+  edgePx = 6
+): boolean {
+  const wrapper = el?.closest?.('[data-testid="block-wrapper"]') as HTMLElement | null;
+  if (!wrapper || !Number.isFinite(clientY)) return false;
+  const rect = wrapper.getBoundingClientRect();
+  if (rect.height <= 0) return false;
+  return clientY < rect.top + edgePx || clientY > rect.bottom - edgePx;
+}

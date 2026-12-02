@@ -122,6 +122,21 @@ describe('BacklinksPanel (Web)', () => {
       expect(screen.queryByText('Project Roadmap')).not.toBeInTheDocument();
     });
 
+    it('renders optional rightContent inline on the backlinks header row', async () => {
+      vi.mocked(ApiClient.getBacklinks).mockResolvedValueOnce([]);
+      render(
+        <BacklinksPanel
+          noteId="target-1"
+          onOpenNote={mockOnOpenNote}
+          rightContent={<div data-testid="inline-toolbar-slot">Toolbar</div>}
+        />
+      );
+      const toggle = screen.getByTestId('backlinks-toggle');
+      const slot = screen.getByTestId('inline-toolbar-slot');
+      expect(toggle.parentElement).toContainElement(slot);
+      await waitFor(() => expect(ApiClient.getBacklinks).toHaveBeenCalledWith('target-1'));
+    });
+
     it('renders empty state when no notes link to current note', async () => {
       vi.mocked(ApiClient.getBacklinks).mockResolvedValueOnce([]);
 

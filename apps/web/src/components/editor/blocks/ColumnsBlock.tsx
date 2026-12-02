@@ -7,7 +7,7 @@ import {
   MAX_COLUMNS_LEFT_RATIO,
 } from '@notebook/shared';
 import { NestedBlockList } from './NestedBlockList';
-import { getActiveDrag } from '../utils/dragState';
+import { getActiveDrag, isOnTopLevelWrapperEdge } from '../utils/dragState';
 
 export interface ColumnsBlockProps {
   content: ColumnsBlockContent;
@@ -156,17 +156,28 @@ export const ColumnsBlock: React.FC<ColumnsBlockProps> = ({
     );
   };
 
+  const isOnOuterVerticalEdge = (e: React.DragEvent): boolean => {
+    if (isOnTopLevelWrapperEdge(e.currentTarget as HTMLElement, e.clientY, 6)) {
+      return true;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.height <= 0 || !Number.isFinite(e.clientY)) return false;
+    return e.clientY < rect.top + 6 || e.clientY > rect.bottom - 6;
+  };
+
   return (
     <div
       ref={containerRef}
       data-testid="columns-block-container"
       onDragOver={(e) => {
+        if (isOnOuterVerticalEdge(e)) return;
         if (!isValidColumnInsertableDrag(e)) return;
         e.preventDefault();
         e.stopPropagation();
         onClearOuterDragIndicators?.();
       }}
       onDrop={(e) => {
+        if (isOnOuterVerticalEdge(e)) return;
         if (!isValidColumnInsertableDrag(e)) return;
         e.preventDefault();
         e.stopPropagation();
