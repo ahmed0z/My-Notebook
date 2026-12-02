@@ -1,5 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { ToggleBlockContent, NestedBlock, NoteDto } from '@notebook/shared';
+import {
+  ToggleBlockContent,
+  NestedBlock,
+  NoteDto,
+  HistoryCommitMode,
+} from '@notebook/shared';
 import { ChevronRight } from 'lucide-react';
 import { NestedBlockList } from './NestedBlockList';
 import { generateBlockId } from '../utils/blockActions';
@@ -13,7 +18,7 @@ import {
 
 export interface ToggleBlockProps {
   content: ToggleBlockContent;
-  onChange: (next: ToggleBlockContent) => void;
+  onChange: (next: ToggleBlockContent, historyMode?: HistoryCommitMode) => void;
   noteId: string;
   blockId?: string;
   depth?: number;
@@ -219,11 +224,19 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
     });
   };
 
-  const handleChildrenChange = (nextChildren: NestedBlock[]) => {
-    onChange({
+  const handleChildrenChange = (
+    nextChildren: NestedBlock[],
+    historyMode?: HistoryCommitMode,
+  ) => {
+    const updatedContent = {
       ...safeContent,
       children: nextChildren,
-    });
+    };
+    if (historyMode) {
+      onChange(updatedContent, historyMode);
+    } else {
+      onChange(updatedContent);
+    }
   };
 
   const handleHeaderPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {

@@ -3,6 +3,7 @@ import {
   ColumnsBlockContent,
   NestedBlock,
   NoteDto,
+  HistoryCommitMode,
   MIN_COLUMNS_LEFT_RATIO,
   MAX_COLUMNS_LEFT_RATIO,
 } from '@notebook/shared';
@@ -11,7 +12,7 @@ import { getActiveDrag, isOnTopLevelWrapperEdge } from '../utils/dragState';
 
 export interface ColumnsBlockProps {
   content: ColumnsBlockContent;
-  onChange: (next: ColumnsBlockContent) => void;
+  onChange: (next: ColumnsBlockContent, historyMode?: HistoryCommitMode) => void;
   onUnwrap?: (remaining: NestedBlock[]) => void;
   noteId: string;
   onOpenNote?: (noteId: string) => void;
@@ -119,20 +120,36 @@ export const ColumnsBlock: React.FC<ColumnsBlockProps> = ({
     }
   };
 
-  const handleLeftChange = (nextLeft: NestedBlock[]) => {
+  const handleLeftChange = (
+    nextLeft: NestedBlock[],
+    historyMode?: HistoryCommitMode,
+  ) => {
     if (safeContent.left.length > 0 && nextLeft.length === 0 && onUnwrap) {
       onUnwrap(safeContent.right);
       return;
     }
-    onChange({ ...safeContent, left: nextLeft });
+    const updatedContent = { ...safeContent, left: nextLeft };
+    if (historyMode) {
+      onChange(updatedContent, historyMode);
+    } else {
+      onChange(updatedContent);
+    }
   };
 
-  const handleRightChange = (nextRight: NestedBlock[]) => {
+  const handleRightChange = (
+    nextRight: NestedBlock[],
+    historyMode?: HistoryCommitMode,
+  ) => {
     if (safeContent.right.length > 0 && nextRight.length === 0 && onUnwrap) {
       onUnwrap(safeContent.left);
       return;
     }
-    onChange({ ...safeContent, right: nextRight });
+    const updatedContent = { ...safeContent, right: nextRight };
+    if (historyMode) {
+      onChange(updatedContent, historyMode);
+    } else {
+      onChange(updatedContent);
+    }
   };
 
   const activeRatio = dragRatio ?? safeContent.leftRatio;

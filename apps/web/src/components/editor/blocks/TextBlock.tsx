@@ -3,6 +3,7 @@ import {
   TextBlockContent,
   NoteDto,
   BlockType,
+  HistoryCommitMode,
   StyleRun,
   adjustRunsForTextChange,
 } from '@notebook/shared';
@@ -16,7 +17,7 @@ import { parseClipboardTableData } from '../utils/clipboardTableParser';
 
 interface TextBlockProps {
   content: TextBlockContent;
-  onChange: (updated: TextBlockContent) => void;
+  onChange: (updated: TextBlockContent, historyMode?: HistoryCommitMode) => void;
   onOpenNote?: (noteIdOrTitle: string) => void;
   onSlashCommand?: (option: SlashCommandOption) => void;
   excludeTypes?: BlockType[];
@@ -88,13 +89,22 @@ export const TextBlock: React.FC<TextBlockProps> = ({
   }, []);
 
   const emitContentChange = useCallback(
-    (nextText: string, nextRuns: StyleRun[] | undefined, nextLevel = currentLevel) => {
+    (
+      nextText: string,
+      nextRuns: StyleRun[] | undefined,
+      nextLevel = currentLevel,
+      historyMode?: HistoryCommitMode,
+    ) => {
       const { runs: _prevRuns, ...rest } = content || { text: '', level: currentLevel };
-      onChange(
+      const updatedContent =
         nextRuns && nextRuns.length > 0
           ? { ...rest, level: nextLevel, text: nextText, runs: nextRuns }
-          : { ...rest, level: nextLevel, text: nextText },
-      );
+          : { ...rest, level: nextLevel, text: nextText };
+      if (historyMode) {
+        onChange(updatedContent, historyMode);
+      } else {
+        onChange(updatedContent);
+      }
     },
     [content, currentLevel, onChange],
   );
@@ -129,8 +139,8 @@ export const TextBlock: React.FC<TextBlockProps> = ({
     placeholder: placeholderText,
     isDark,
     baseFontPx: LEVEL_BASE_FONT_PX[currentLevel],
-    onTextAndRunsChange: (nextText, nextRuns) => {
-      emitContentChange(nextText, nextRuns);
+    onTextAndRunsChange: (nextText, nextRuns, historyMode) => {
+      emitContentChange(nextText, nextRuns, currentLevel, historyMode);
     },
     onAfterTextChange: checkTriggers,
     onSelectionCheck: checkTriggers,

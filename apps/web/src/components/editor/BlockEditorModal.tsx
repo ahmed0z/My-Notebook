@@ -2397,7 +2397,15 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       );
       return;
     }
-    // For checklist, table, image: convert block or add new block
+    if (
+      option.type === 'checklist' ||
+      option.type === 'table' ||
+      option.type === 'image'
+    ) {
+      void handleConvertBlock(blockId, option.type);
+      return;
+    }
+    // Keep the existing add-new-block behavior for the remaining slash targets.
     void handleDeleteBlock(blockId);
     void handleAddBlock(option.type);
   };
@@ -2783,7 +2791,13 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                         {block.type === 'text' && (
                           <TextBlock
                             content={parsedContent}
-                            onChange={(updated) => handleBlockChange(block.id, updated)}
+                            onChange={(updated, historyMode) =>
+                              handleBlockChange(
+                                block.id,
+                                updated,
+                                historyMode ? { historyMode } : undefined,
+                              )
+                            }
                             onSlashCommand={(opt) => handleSlashCommand(block.id, opt)}
                             notes={allNotes}
                             onOpenNote={handleOpenNote}
@@ -2792,7 +2806,13 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                         {block.type === 'checklist' && (
                           <ChecklistBlock
                             content={parsedContent}
-                            onChange={(updated) => handleBlockChange(block.id, updated)}
+                            onChange={(updated, historyMode) =>
+                              handleBlockChange(
+                                block.id,
+                                updated,
+                                historyMode ? { historyMode } : undefined,
+                              )
+                            }
                           />
                         )}
                         {block.type === 'table' && (
@@ -2811,7 +2831,13 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                         {block.type === 'toggle' && (
                           <ToggleBlock
                             content={parsedContent}
-                            onChange={(updated) => handleBlockChange(block.id, updated)}
+                            onChange={(updated, historyMode) =>
+                              handleBlockChange(
+                                block.id,
+                                updated,
+                                historyMode ? { historyMode } : undefined,
+                              )
+                            }
                             noteId={note.id}
                             blockId={block.id}
                             depth={0}
@@ -2829,7 +2855,13 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                         {block.type === 'columns' && (
                           <ColumnsBlock
                             content={parsedContent}
-                            onChange={(updated) => handleBlockChange(block.id, updated)}
+                            onChange={(updated, historyMode) =>
+                              handleBlockChange(
+                                block.id,
+                                updated,
+                                historyMode ? { historyMode } : undefined,
+                              )
+                            }
                             onUnwrap={(remaining) => handleUnwrapColumns(block.id, remaining)}
                             noteId={note.id}
                             onOpenNote={handleOpenNote}

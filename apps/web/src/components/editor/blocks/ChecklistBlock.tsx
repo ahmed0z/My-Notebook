@@ -1,5 +1,10 @@
 import React, { useState, useRef, useEffect, useId, useCallback } from 'react';
-import { ChecklistBlockContent, ChecklistItem, StyleRun } from '@notebook/shared';
+import {
+  ChecklistBlockContent,
+  ChecklistItem,
+  HistoryCommitMode,
+  StyleRun,
+} from '@notebook/shared';
 import { Plus, X, Check } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
 import {
@@ -11,7 +16,7 @@ import { useRichEditable } from '../formatting/useRichEditable';
 
 interface ChecklistBlockProps {
   content: ChecklistBlockContent;
-  onChange: (updated: ChecklistBlockContent) => void;
+  onChange: (updated: ChecklistBlockContent, historyMode?: HistoryCommitMode) => void;
 }
 
 interface ChecklistItemRowProps {
@@ -20,7 +25,12 @@ interface ChecklistItemRowProps {
   targetId: string;
   isDark: boolean;
   onToggle: (id: string) => void;
-  onUpdateTextAndRuns: (id: string, text: string, runs: StyleRun[] | undefined) => void;
+  onUpdateTextAndRuns: (
+    id: string,
+    text: string,
+    runs: StyleRun[] | undefined,
+    historyMode?: HistoryCommitMode,
+  ) => void;
   onRemove: (id: string) => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>, index: number, item: ChecklistItem) => void;
   registerItemElement: (id: string, el: HTMLDivElement | null) => void;
@@ -45,8 +55,8 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
     isDark,
     baseFontPx: 14,
     singleLine: true,
-    onTextAndRunsChange: (nextText, nextRuns) => {
-      onUpdateTextAndRuns(item.id, nextText, nextRuns);
+    onTextAndRunsChange: (nextText, nextRuns, historyMode) => {
+      onUpdateTextAndRuns(item.id, nextText, nextRuns, historyMode);
     },
   });
 
@@ -143,13 +153,22 @@ export const ChecklistBlock: React.FC<ChecklistBlockProps> = ({ content, onChang
   );
 
   const updateItemTextAndRuns = useCallback(
-    (id: string, text: string, runs: StyleRun[] | undefined) => {
+    (
+      id: string,
+      text: string,
+      runs: StyleRun[] | undefined,
+      historyMode?: HistoryCommitMode,
+    ) => {
       const updated = itemsRef.current.map((it) => {
         if (it.id !== id) return it;
         const { runs: _prevRuns, ...rest } = it;
         return runs && runs.length > 0 ? { ...rest, text, runs } : { ...rest, text };
       });
-      onChange({ items: updated });
+      if (historyMode) {
+        onChange({ items: updated }, historyMode);
+      } else {
+        onChange({ items: updated });
+      }
     },
     [onChange],
   );

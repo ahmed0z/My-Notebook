@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import {
+  HistoryCommitMode,
   InlineStyle,
   StyleRun,
   adjustRunsForTextChange,
@@ -65,7 +66,11 @@ export interface UseRichEditableOptions {
   isDark: boolean;
   baseFontPx?: number;
   singleLine?: boolean;
-  onTextAndRunsChange: (nextText: string, nextRuns: StyleRun[] | undefined) => void;
+  onTextAndRunsChange: (
+    nextText: string,
+    nextRuns: StyleRun[] | undefined,
+    historyMode?: HistoryCommitMode,
+  ) => void;
   onAfterTextChange?: (nextText: string, caretOffset: number) => void;
   onSelectionCheck?: (currentText: string, caretOffset: number) => void;
   shouldSkipPaste?: (e: React.ClipboardEvent<HTMLDivElement>, currentText: string) => boolean;
@@ -345,7 +350,11 @@ export function useRichEditable({
   }, [syncSelectionFromDom]);
 
   const commitTextChange = useCallback(
-    (nextText: string, explicitOffsets?: SelectionOffsets | null) => {
+    (
+      nextText: string,
+      explicitOffsets?: SelectionOffsets | null,
+      historyMode?: HistoryCommitMode,
+    ) => {
       const prevText = latestTextRef.current;
       if (nextText === prevText) {
         return;
@@ -374,7 +383,11 @@ export function useRichEditable({
       lastSelectionRef.current = nextCaret;
       pendingRestoreSelectionRef.current = nextCaret;
 
-      onTextAndRunsChangeRef.current(nextText, normalizedOutput);
+      if (historyMode) {
+        onTextAndRunsChangeRef.current(nextText, normalizedOutput, historyMode);
+      } else {
+        onTextAndRunsChangeRef.current(nextText, normalizedOutput);
+      }
 
       formattingRef.current.notifySelectionChange(targetId);
 
@@ -440,7 +453,7 @@ export function useRichEditable({
       const nextCaretOffset = clampedStart + sanitizedPaste.length;
       const nextCaret = { start: nextCaretOffset, end: nextCaretOffset };
 
-      commitTextChange(nextText, nextCaret);
+      commitTextChange(nextText, nextCaret, 'discrete');
       syncDomFromLatest(nextCaret);
     },
     [commitTextChange, getSelectionOffsets, singleLine, syncDomFromLatest],

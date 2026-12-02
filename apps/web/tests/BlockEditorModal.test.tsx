@@ -3115,6 +3115,154 @@ describe('BlockEditorModal', () => {
     }
   });
 
+  it('keeps pasted text as a discrete undo step after coalesced typing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const note: NoteDto = {
+        id: 'n-paste-history',
+        title: 'Paste History',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [
+          {
+            id: 'b-paste-history',
+            noteId: 'n-paste-history',
+            type: 'text',
+            content: { text: 'Hello', level: 'paragraph' },
+            position: 0,
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      };
+      (ApiClient.getNote as any).mockResolvedValueOnce(note);
+
+      render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+      await screen.findByText('Hello');
+
+      const editable = screen.getByText('Hello').closest('[role="textbox"]') as HTMLElement;
+      editable.textContent = 'Hello w';
+      fireEvent.input(editable);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+
+      editable.textContent = 'Hello world';
+      fireEvent.input(editable);
+      setEditableSelectionOffsets(editable, 'Hello world'.length, 'Hello world'.length);
+      fireEvent.paste(editable, {
+        clipboardData: { getData: (type: string) => (type === 'text/plain' ? '!' : '') },
+      });
+      expect(screen.getByText('Hello world!')).toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+      expect(screen.getByText('Hello world')).toBeInTheDocument();
+      expect(screen.queryByText('Hello world!')).not.toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+      expect(screen.getByText('Hello')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps pasted checklist text discrete after coalesced item typing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const note: NoteDto = {
+        id: 'n-checklist-paste-history',
+        title: 'Checklist Paste History',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [
+          {
+            id: 'b-checklist-paste-history',
+            noteId: 'n-checklist-paste-history',
+            type: 'checklist',
+            content: { items: [{ id: 'i-paste-history', text: 'Milk', checked: false }] },
+            position: 0,
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      };
+      (ApiClient.getNote as any).mockResolvedValueOnce(note);
+
+      render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+      const editable = await screen.findByRole('textbox', { name: 'To-do item: Milk' });
+      editable.textContent = 'Milk!';
+      fireEvent.input(editable);
+      setEditableSelectionOffsets(editable, 'Milk!'.length, 'Milk!'.length);
+      fireEvent.paste(editable, {
+        clipboardData: { getData: (type: string) => (type === 'text/plain' ? ' cheese' : '') },
+      });
+      expect(
+        screen.getByRole('textbox', { name: 'To-do item: Milk! cheese' }),
+      ).toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+      expect(screen.getByRole('textbox', { name: 'To-do item: Milk!' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('undoes a slash-command block conversion directly back to the original content', async () => {
+    const note: NoteDto = {
+      id: 'n-slash-history',
+      title: 'Slash History',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-slash-history',
+          noteId: 'n-slash-history',
+          type: 'text',
+          content: { text: '', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    const editable = await screen.findByPlaceholderText(
+      'Type something or type "/" for commands...',
+    ) as HTMLElement;
+    editable.textContent = '/todo';
+    setEditableSelectionOffsets(editable, '/todo'.length, '/todo'.length);
+    fireEvent.input(editable);
+    fireEvent.click(await screen.findByText('To-do list'));
+    await screen.findByRole('checkbox');
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+
+    expect(await screen.findByText('/todo')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
   it('supports Ctrl+Z undo and Ctrl+Y redo for block reordering, Turn Into conversion, splitting columns, and block deletion', async () => {
     const note: NoteDto = {
       id: 'n-undo-struct',

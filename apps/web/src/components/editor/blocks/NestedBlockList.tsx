@@ -10,6 +10,7 @@ import {
   ToggleBlockContent,
   NoteDto,
   BlockType,
+  HistoryCommitMode,
   MAX_BLOCK_DEPTH,
 } from '@notebook/shared';
 import { GripVertical } from 'lucide-react';
@@ -43,7 +44,7 @@ import {
 
 export interface NestedBlockListProps {
   blocks: NestedBlock[];
-  onChange: (next: NestedBlock[]) => void;
+  onChange: (next: NestedBlock[], historyMode?: HistoryCommitMode) => void;
   noteId: string;
   depth?: number;
   onOpenNote?: (noteId: string) => void;
@@ -129,12 +130,19 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
     ? ['columns']
     : ['columns', 'toggle'];
 
-  const handleUpdateBlock = (id: string, updatedContent: NestedBlockContent) => {
-    onChange(
-      blocks.map((block) =>
-        block.id === id ? { ...block, content: updatedContent } : block
-      )
+  const handleUpdateBlock = (
+    id: string,
+    updatedContent: NestedBlockContent,
+    historyMode?: HistoryCommitMode,
+  ) => {
+    const updatedBlocks = blocks.map((block) =>
+      block.id === id ? { ...block, content: updatedContent } : block
     );
+    if (historyMode) {
+      onChange(updatedBlocks, historyMode);
+    } else {
+      onChange(updatedBlocks);
+    }
   };
 
   const handleSlashCommand = (blockId: string, option: SlashCommandOption) => {
@@ -538,7 +546,9 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
               {block.type === 'text' && (
                 <TextBlock
                   content={block.content as TextBlockContent}
-                  onChange={(updated) => handleUpdateBlock(block.id, updated)}
+                  onChange={(updated, historyMode) =>
+                    handleUpdateBlock(block.id, updated, historyMode)
+                  }
                   onSlashCommand={(opt) => handleSlashCommand(block.id, opt)}
                   excludeTypes={excludedSlashTypes}
                   onOpenNote={onOpenNote}
@@ -549,7 +559,9 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
               {block.type === 'checklist' && (
                 <ChecklistBlock
                   content={block.content as ChecklistBlockContent}
-                  onChange={(updated) => handleUpdateBlock(block.id, updated)}
+                  onChange={(updated, historyMode) =>
+                    handleUpdateBlock(block.id, updated, historyMode)
+                  }
                 />
               )}
               {block.type === 'table' && (
@@ -568,7 +580,9 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
               {block.type === 'toggle' && (
                 <ToggleBlock
                   content={block.content as ToggleBlockContent}
-                  onChange={(updated) => handleUpdateBlock(block.id, updated)}
+                  onChange={(updated, historyMode) =>
+                    handleUpdateBlock(block.id, updated, historyMode)
+                  }
                   noteId={noteId}
                   blockId={block.id}
                   depth={depth}
