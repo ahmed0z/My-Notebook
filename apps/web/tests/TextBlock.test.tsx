@@ -560,4 +560,69 @@ describe('TextBlock (Web Rich ContentEditable)', () => {
       { start: 5, end: 6, italic: true },
     ]);
   });
+
+  it('clears pendingStyle on external content prop update (Undo/Redo) without breaking normal pendingStyle typing', () => {
+    const onChangeSpy = vi.fn();
+    let setExternalContent: React.Dispatch<React.SetStateAction<TextBlockContent>> | null = null;
+
+    const ExternalSyncHarness: React.FC = () => {
+      const [content, setContent] = useState<TextBlockContent>({
+        text: 'Hello',
+        level: 'paragraph',
+      });
+      setExternalContent = setContent;
+      return (
+        <TextBlock
+          content={content}
+          onChange={(next) => {
+            setContent(next);
+            onChangeSpy(next);
+          }}
+        />
+      );
+    };
+
+    render(
+      <FormattingProvider>
+        <FormattingBarHost />
+        <ExternalSyncHarness />
+      </FormattingProvider>,
+    );
+
+    const editable = screen.getByRole('textbox', { name: 'Text block content' });
+    act(() => {
+      editable.focus();
+    });
+    setEditableSelectionOffsets(editable, 5, 5);
+    fireEvent.mouseUp(editable);
+
+    // Arm Bold pendingStyle at collapsed caret
+    fireEvent.click(screen.getByLabelText('Bold'));
+    expect(screen.getByLabelText('Bold')).toHaveAttribute('aria-pressed', 'true');
+
+    // External Undo/Redo replaces content prop
+    act(() => {
+      setExternalContent!({
+        text: 'Hi',
+        level: 'paragraph',
+        runs: [{ start: 0, end: 2, italic: true }],
+      });
+    });
+
+    // DOM updates cleanly and FormattingBar reflects restored runs, not stale Bold pendingStyle
+    expect(editable.textContent).toBe('Hi');
+    const spans = Array.from(editable.querySelectorAll('span'));
+    expect(spans[0].style.fontStyle).toBe('italic');
+    expect(screen.getByLabelText('Bold')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByLabelText('Italic')).toHaveAttribute('aria-pressed', 'true');
+
+    // Subsequent typing at caret 2 inherits restored italic run and does NOT apply stale Bold pendingStyle
+    editable.textContent = 'Hi!';
+    setEditableSelectionOffsets(editable, 3, 3);
+    fireEvent.input(editable);
+
+    const latest = onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0] as TextBlockContent;
+    expect(latest.text).toBe('Hi!');
+    expect(latest.runs).toEqual([{ start: 0, end: 3, italic: true }]);
+  });
 });

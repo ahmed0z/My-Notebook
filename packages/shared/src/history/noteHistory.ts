@@ -1,4 +1,5 @@
 import type { BlockContent, BlockDto, BlockType } from '../types/block.js';
+import { deepEqual, isPlainObject } from './valueEquality.js';
 
 export interface NoteSnapshotBlock {
   id: string;
@@ -30,6 +31,13 @@ export interface NoteHistoryState {
   lastCoalesceAt: number | null;
 }
 
+export type ConfirmedSyncStep =
+  | { type: 'title'; title: string }
+  | { type: 'delete'; id: string }
+  | { type: 'add'; block: NoteSnapshotBlock; targetIndex: number }
+  | { type: 'patch'; block: NoteSnapshotBlock }
+  | { type: 'reorder'; finalOrderIds: string[] };
+
 export interface SnapshotSyncOps {
   titleChanged: boolean;
   targetTitle: string;
@@ -40,32 +48,54 @@ export interface SnapshotSyncOps {
   reorderNeeded: boolean;
 }
 
-type SnapshotSyncStep =
-  | { type: 'title'; title: string }
-  | { type: 'delete'; id: string }
-  | { type: 'add'; block: NoteSnapshotBlock; targetIndex: number }
-  | { type: 'patch'; block: NoteSnapshotBlock }
-  | { type: 'reorder'; finalOrderIds: string[] };
+export interface NoteSyncApiAdapter {
+  updateNoteTitle: (title: string) => Promise<void>;
+  deleteBlock: (id: string) => Promise<void>;
+  addBlock: (type: BlockType, contentJson: string, position: number) => Promise<{ id: string }>;
+  patchBlock: (id: string, contentJson: string) => Promise<void>;
+  reorderBlocks: (blockIds: string[]) => Promise<void>;
+}
+
+export interface ReconcileSnapshotCallbacks {
+  getConfirmed: () => NoteSnapshot;
+  setConfirmed: (next: NoteSnapshot) => void;
+  getTarget: () => NoteSnapshot;
+  setTarget?: (next: NoteSnapshot) => void;
+  onRemapId?: (oldId: string, newId: string) => void;
+  isCancelled?: () => boolean;
+}
+
+export type NoteSnapshotInputBlock = Pick<BlockDto, 'id' | 'type' | 'position'> & {
+  content?: BlockContent;
+  contentJson?: string;
+};
 
 const DEFAULT_COALESCE_WINDOW_MS = 700;
-const DEFAULT_MAX_HISTORY_ENTRIES = 100;
+const DEFAULT_MAX_ENTRIES = 100;
 
-function cloneSnapshotValue<T>(value: T): T {
+function deepClone<T>(value: T): T {
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
   if (Array.isArray(value)) {
-    return value.map((item) => cloneSnapshotValue(item)) as T;
+    return value.map((item) => deepClone(item)) as unknown as T;
   }
-
-  if (value !== null && typeof value === 'object') {
-    const clone: Record<string, unknown> = {};
-    for (const [key, nestedValue] of Object.entries(value as Record<string, unknown>)) {
-      if (key !== 'createdAt' && key !== 'updatedAt') {
-        clone[key] = cloneSnapshotValue(nestedValue);
-      }
+  const result: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (entry !== undefined) {
+      result[key] = deepClone(entry);
     }
-    return clone as T;
   }
+  return result as T;
+}
 
-  return value;
+function cloneBlock(block: NoteSnapshotBlock): NoteSnapshotBlock {
+  return {
+    id: block.id,
+    type: block.type,
+    content: deepClone(block.content),
+    position: block.position,
+  };
 }
 
 function cloneSnapshot(snapshot: NoteSnapshot): NoteSnapshot {
@@ -75,75 +105,98 @@ function cloneSnapshot(snapshot: NoteSnapshot): NoteSnapshot {
   };
 }
 
-function cloneBlock(block: NoteSnapshotBlock): NoteSnapshotBlock {
-  return {
-    id: block.id,
-    type: block.type,
-    content: cloneSnapshotValue(block.content),
-    position: block.position,
-  };
-}
-
-function valuesEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) {
-    return true;
+function parseBlockContent(block: NoteSnapshotInputBlock): BlockContent {
+  if (isPlainObject(block.content)) {
+    return deepClone(block.content) as unknown as BlockContent;
   }
-
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
-      return false;
+  if (typeof block.contentJson === 'string') {
+    const trimmed = block.contentJson.trim();
+    if (trimmed.length > 0) {
+      try {
+        const parsed: unknown = JSON.parse(trimmed);
+        if (isPlainObject(parsed)) {
+          return deepClone(parsed) as unknown as BlockContent;
+        }
+      } catch {
+        // Fall through to empty object fallback on malformed contentJson.
+      }
     }
-    return a.every((value, index) => valuesEqual(value, b[index]));
   }
-
-  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
-    return false;
-  }
-
-  const aKeys = Object.keys(a as Record<string, unknown>).sort();
-  const bKeys = Object.keys(b as Record<string, unknown>).sort();
-  if (aKeys.length !== bKeys.length || aKeys.some((key, index) => key !== bKeys[index])) {
-    return false;
-  }
-
-  return aKeys.every((key) =>
-    valuesEqual(
-      (a as Record<string, unknown>)[key],
-      (b as Record<string, unknown>)[key],
-    ),
-  );
+  return {} as BlockContent;
 }
 
-function normalizeBlockPositions(blocks: NoteSnapshotBlock[]): NoteSnapshotBlock[] {
-  return blocks.map((block, position) => ({ ...block, position }));
+function capPastEntries(past: NoteSnapshot[], maxEntries: number): NoteSnapshot[] {
+  if (maxEntries <= 0) {
+    return [];
+  }
+  if (past.length <= maxEntries) {
+    return past;
+  }
+  return past.slice(past.length - maxEntries);
 }
 
-function trimPast(past: NoteSnapshot[], maxEntries: number): NoteSnapshot[] {
-  const limit = Number.isFinite(maxEntries) ? Math.max(0, Math.floor(maxEntries)) : 0;
-  return limit === 0 ? [] : past.slice(-limit);
+function remapCoalesceKey(
+  coalesceKey: string | null,
+  oldId: string,
+  newId: string
+): string | null {
+  if (!coalesceKey) {
+    return coalesceKey;
+  }
+  const exact = `block:${oldId}`;
+  if (coalesceKey === exact) {
+    return `block:${newId}`;
+  }
+  const prefix = `block:${oldId}:`;
+  if (coalesceKey.startsWith(prefix)) {
+    return `block:${newId}:${coalesceKey.slice(prefix.length)}`;
+  }
+  return coalesceKey;
 }
 
+/**
+ * Normalizes note title and blocks into a self-contained, deeply cloned snapshot.
+ */
 export function toNoteSnapshot(
   title: string,
-  blocks: Array<Pick<BlockDto, 'id' | 'type' | 'content' | 'position'> & { contentJson?: string }>,
+  blocks: NoteSnapshotInputBlock[]
 ): NoteSnapshot {
   return {
     title,
-    blocks: blocks.map((block, position) => ({
+    blocks: blocks.map((block, index) => ({
       id: block.id,
       type: block.type,
-      content: cloneSnapshotValue(
-        block.content ?? (block.contentJson === undefined ? {} : JSON.parse(block.contentJson)),
-      ) as BlockContent,
-      position,
+      content: parseBlockContent(block),
+      position: index,
     })),
   };
 }
 
+/**
+ * Checks deep structural equality between two note snapshots regardless of object key order.
+ */
 export function areSnapshotsEqual(a: NoteSnapshot, b: NoteSnapshot): boolean {
-  return valuesEqual(a, b);
+  if (a.title !== b.title || a.blocks.length !== b.blocks.length) {
+    return false;
+  }
+  for (let i = 0; i < a.blocks.length; i++) {
+    const blockA = a.blocks[i];
+    const blockB = b.blocks[i];
+    if (
+      blockA.id !== blockB.id ||
+      blockA.type !== blockB.type ||
+      blockA.position !== blockB.position ||
+      !deepEqual(blockA.content, blockB.content)
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
+/**
+ * Initializes an empty in-memory undo/redo history anchored at `initialSnapshot`.
+ */
 export function createHistory(initialSnapshot: NoteSnapshot): NoteHistoryState {
   return {
     past: [],
@@ -154,38 +207,60 @@ export function createHistory(initialSnapshot: NoteSnapshot): NoteHistoryState {
   };
 }
 
+/**
+ * Resets history to a fresh initial snapshot (e.g., on note switch or close).
+ */
 export function resetHistory(initialSnapshot: NoteSnapshot): NoteHistoryState {
   return createHistory(initialSnapshot);
 }
 
+/**
+ * Commits a new snapshot onto history, coalescing continuous typing within `coalesceWindowMs`.
+ */
 export function commitHistory(
   state: NoteHistoryState,
   nextSnapshot: NoteSnapshot,
-  options: HistoryCommitOptions,
+  options: HistoryCommitOptions
 ): NoteHistoryState {
   if (areSnapshotsEqual(state.present, nextSnapshot)) {
     return state;
   }
 
+  const clonedNext = cloneSnapshot(nextSnapshot);
   const timestamp = options.timestamp ?? Date.now();
   const coalesceWindowMs = options.coalesceWindowMs ?? DEFAULT_COALESCE_WINDOW_MS;
-  const canCoalesce =
+  const maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
+  const coalesceKey = options.coalesceKey;
+
+  const shouldCoalesce =
     options.mode === 'coalesce' &&
-    options.coalesceKey !== undefined &&
-    state.lastCoalesceKey === options.coalesceKey &&
+    typeof coalesceKey === 'string' &&
+    coalesceKey.length > 0 &&
+    state.lastCoalesceKey === coalesceKey &&
     state.lastCoalesceAt !== null &&
+    timestamp - state.lastCoalesceAt >= 0 &&
     timestamp - state.lastCoalesceAt <= coalesceWindowMs;
-  const maxEntries = options.maxEntries ?? DEFAULT_MAX_HISTORY_ENTRIES;
+
+  if (shouldCoalesce) {
+    return {
+      past: capPastEntries(state.past, maxEntries),
+      present: clonedNext,
+      future: [],
+      lastCoalesceKey: coalesceKey,
+      lastCoalesceAt: timestamp,
+    };
+  }
+
+  const nextPast = capPastEntries([...state.past, state.present], maxEntries);
+  const hasCoalesceKey =
+    options.mode === 'coalesce' && typeof coalesceKey === 'string' && coalesceKey.length > 0;
 
   return {
-    past: canCoalesce
-      ? state.past
-      : trimPast([...state.past, cloneSnapshot(state.present)], maxEntries),
-    present: cloneSnapshot(nextSnapshot),
+    past: nextPast,
+    present: clonedNext,
     future: [],
-    lastCoalesceKey: options.mode === 'coalesce' ? options.coalesceKey ?? null : null,
-    lastCoalesceAt:
-      options.mode === 'coalesce' && options.coalesceKey !== undefined ? timestamp : null,
+    lastCoalesceKey: hasCoalesceKey ? coalesceKey : null,
+    lastCoalesceAt: hasCoalesceKey ? timestamp : null,
   };
 }
 
@@ -197,108 +272,127 @@ export function canRedo(state: NoteHistoryState): boolean {
   return state.future.length > 0;
 }
 
+/**
+ * Steps backward one history entry and seals any open coalesce window.
+ */
 export function undoHistory(state: NoteHistoryState): NoteHistoryState {
   if (!canUndo(state)) {
     return state;
   }
-
-  const present = state.past[state.past.length - 1];
+  const previous = state.past[state.past.length - 1];
   return {
     past: state.past.slice(0, -1),
-    present,
-    future: [...state.future, state.present],
+    present: previous,
+    future: [state.present, ...state.future],
     lastCoalesceKey: null,
     lastCoalesceAt: null,
   };
 }
 
+/**
+ * Steps forward one history entry and seals any open coalesce window.
+ */
 export function redoHistory(state: NoteHistoryState): NoteHistoryState {
   if (!canRedo(state)) {
     return state;
   }
-
-  const present = state.future[state.future.length - 1];
+  const [next, ...restFuture] = state.future;
   return {
     past: [...state.past, state.present],
-    present,
-    future: state.future.slice(0, -1),
+    present: next,
+    future: restFuture,
     lastCoalesceKey: null,
     lastCoalesceAt: null,
   };
 }
 
+/**
+ * Replaces `oldId` with `newId` in a snapshot without mutating the original.
+ */
 export function remapBlockIdInSnapshot(
   snapshot: NoteSnapshot,
   oldId: string,
-  newId: string,
+  newId: string
 ): NoteSnapshot {
+  if (oldId === newId || !snapshot.blocks.some((b) => b.id === oldId)) {
+    return snapshot;
+  }
   return {
     title: snapshot.title,
     blocks: snapshot.blocks.map((block) =>
-      block.id === oldId ? { ...block, id: newId } : block,
+      block.id === oldId ? { ...cloneBlock(block), id: newId } : cloneBlock(block)
     ),
   };
 }
 
+/**
+ * Replaces `oldId` with `newId` across `past`, `present`, `future`, and matching `lastCoalesceKey`.
+ */
 export function remapBlockIdInHistory(
   state: NoteHistoryState,
   oldId: string,
-  newId: string,
+  newId: string
 ): NoteHistoryState {
-  const oldKeyPrefix = `block:${oldId}`;
-  const lastCoalesceKey =
-    state.lastCoalesceKey === oldKeyPrefix ||
-    state.lastCoalesceKey?.startsWith(`${oldKeyPrefix}:`)
-      ? `block:${newId}${state.lastCoalesceKey.slice(oldKeyPrefix.length)}`
-      : state.lastCoalesceKey;
-
+  if (oldId === newId) {
+    return state;
+  }
   return {
-    past: state.past.map((snapshot) => remapBlockIdInSnapshot(snapshot, oldId, newId)),
+    past: state.past.map((snap) => remapBlockIdInSnapshot(snap, oldId, newId)),
     present: remapBlockIdInSnapshot(state.present, oldId, newId),
-    future: state.future.map((snapshot) => remapBlockIdInSnapshot(snapshot, oldId, newId)),
-    lastCoalesceKey,
+    future: state.future.map((snap) => remapBlockIdInSnapshot(snap, oldId, newId)),
+    lastCoalesceKey: remapCoalesceKey(state.lastCoalesceKey, oldId, newId),
     lastCoalesceAt: state.lastCoalesceAt,
   };
 }
 
+/**
+ * Diffs `confirmed` against `target` into ordered backend sync operations.
+ */
 export function computeSnapshotSyncOps(
   confirmed: NoteSnapshot,
-  target: NoteSnapshot,
+  target: NoteSnapshot
 ): SnapshotSyncOps {
-  const confirmedById = new Map(confirmed.blocks.map((block) => [block.id, block]));
-  const targetById = new Map(target.blocks.map((block) => [block.id, block]));
-  const deletedIds = confirmed.blocks
-    .filter((block) => {
-      const targetBlock = targetById.get(block.id);
-      return targetBlock === undefined || targetBlock.type !== block.type;
-    })
-    .map((block) => block.id);
-  const addedBlocks = target.blocks.flatMap((block, targetIndex) => {
-    const confirmedBlock = confirmedById.get(block.id);
-    return confirmedBlock === undefined || confirmedBlock.type !== block.type
-      ? [{ block, targetIndex }]
-      : [];
-  });
-  const updatedBlocks = target.blocks.filter((block) => {
-    const confirmedBlock = confirmedById.get(block.id);
-    return (
-      confirmedBlock !== undefined &&
-      confirmedBlock.type === block.type &&
-      !valuesEqual(confirmedBlock.content, block.content)
-    );
-  });
-  const confirmedRetainedOrder = confirmed.blocks
-    .filter((block) => {
-      const targetBlock = targetById.get(block.id);
-      return targetBlock !== undefined && targetBlock.type === block.type;
-    })
-    .map((block) => block.id);
-  const targetRetainedOrder = target.blocks
-    .filter((block) => {
-      const confirmedBlock = confirmedById.get(block.id);
-      return confirmedBlock !== undefined && confirmedBlock.type === block.type;
-    })
-    .map((block) => block.id);
+  const confirmedById = new Map(confirmed.blocks.map((b) => [b.id, b]));
+  const targetById = new Map(target.blocks.map((b) => [b.id, b]));
+
+  const deletedIds: string[] = [];
+  for (const confirmedBlock of confirmed.blocks) {
+    const targetBlock = targetById.get(confirmedBlock.id);
+    // Backend PATCH cannot change block.type, so same-ID type swaps become delete + add.
+    if (!targetBlock || targetBlock.type !== confirmedBlock.type) {
+      deletedIds.push(confirmedBlock.id);
+    }
+  }
+
+  const deletedSet = new Set(deletedIds);
+  const addedBlocks: Array<{ block: NoteSnapshotBlock; targetIndex: number }> = [];
+  const updatedBlocks: NoteSnapshotBlock[] = [];
+
+  for (let i = 0; i < target.blocks.length; i++) {
+    const targetBlock = target.blocks[i];
+    const confirmedBlock = confirmedById.get(targetBlock.id);
+    if (!confirmedBlock || deletedSet.has(targetBlock.id)) {
+      addedBlocks.push({ block: cloneBlock(targetBlock), targetIndex: i });
+    } else if (!deepEqual(confirmedBlock.content, targetBlock.content)) {
+      updatedBlocks.push(cloneBlock(targetBlock));
+    }
+  }
+
+  const finalOrderIds = target.blocks.map((b) => b.id);
+  const simulatedIds = confirmed.blocks
+    .filter((b) => !deletedSet.has(b.id))
+    .map((b) => b.id);
+  for (const { block } of addedBlocks) {
+    simulatedIds.push(block.id);
+  }
+
+  const orderDiffersAfterAppends =
+    simulatedIds.length !== finalOrderIds.length ||
+    simulatedIds.some((id, idx) => id !== finalOrderIds[idx]);
+  // Combined delete + add can leave stale server Position gaps that collide with new positions.
+  const hasDeleteAndAdd = deletedIds.length > 0 && addedBlocks.length > 0;
+  const reorderNeeded =
+    finalOrderIds.length > 1 && (orderDiffersAfterAppends || hasDeleteAndAdd);
 
   return {
     titleChanged: confirmed.title !== target.title,
@@ -306,50 +400,175 @@ export function computeSnapshotSyncOps(
     deletedIds,
     addedBlocks,
     updatedBlocks,
-    finalOrderIds: target.blocks.map((block) => block.id),
-    reorderNeeded: !valuesEqual(confirmedRetainedOrder, targetRetainedOrder),
+    finalOrderIds,
+    reorderNeeded,
   };
 }
 
+/**
+ * Incrementally applies one confirmed server mutation step to a confirmed snapshot.
+ */
 export function applySyncStepToSnapshot(
   snapshot: NoteSnapshot,
-  step: SnapshotSyncStep,
+  step: ConfirmedSyncStep
 ): NoteSnapshot {
   switch (step.type) {
     case 'title':
-      return { title: step.title, blocks: snapshot.blocks };
+      return {
+        title: step.title,
+        blocks: snapshot.blocks.map(cloneBlock),
+      };
+
     case 'delete':
       return {
         title: snapshot.title,
-        blocks: normalizeBlockPositions(snapshot.blocks.filter((block) => block.id !== step.id)),
+        blocks: snapshot.blocks
+          .filter((b) => b.id !== step.id)
+          .map((b, idx) => ({ ...cloneBlock(b), position: idx })),
       };
+
     case 'add': {
-      const blocks = snapshot.blocks.filter((block) => block.id !== step.block.id);
-      const targetIndex = Math.max(0, Math.min(step.targetIndex, blocks.length));
-      blocks.splice(targetIndex, 0, cloneBlock(step.block));
-      return { title: snapshot.title, blocks: normalizeBlockPositions(blocks) };
+      // Server AddBlock appends without shifting existing rows, so model pre-reorder order here
+      // to ensure failed/cancelled reorderBlocks is still detected and retried.
+      const nextBlocks = snapshot.blocks
+        .filter((b) => b.id !== step.block.id)
+        .map(cloneBlock);
+      nextBlocks.push(cloneBlock(step.block));
+      return {
+        title: snapshot.title,
+        blocks: nextBlocks.map((b, idx) => ({ ...b, position: idx })),
+      };
     }
+
     case 'patch':
       return {
         title: snapshot.title,
-        blocks: normalizeBlockPositions(
-          snapshot.blocks.map((block) =>
-            block.id === step.block.id ? cloneBlock(step.block) : block,
-          ),
+        blocks: snapshot.blocks.map((b, idx) =>
+          b.id === step.block.id
+            ? { ...cloneBlock(b), content: deepClone(step.block.content), position: idx }
+            : { ...cloneBlock(b), position: idx }
         ),
       };
+
     case 'reorder': {
-      const blocksById = new Map(snapshot.blocks.map((block) => [block.id, block]));
-      const ordered = step.finalOrderIds.flatMap((id) => {
-        const block = blocksById.get(id);
-        if (block === undefined) {
-          return [];
+      const byId = new Map(snapshot.blocks.map((b) => [b.id, b]));
+      const seen = new Set<string>();
+      const ordered: NoteSnapshotBlock[] = [];
+      for (const id of step.finalOrderIds) {
+        const block = byId.get(id);
+        if (block && !seen.has(id)) {
+          seen.add(id);
+          ordered.push(cloneBlock(block));
         }
-        blocksById.delete(id);
-        return [block];
-      });
-      ordered.push(...blocksById.values());
-      return { title: snapshot.title, blocks: normalizeBlockPositions(ordered) };
+      }
+      for (const block of snapshot.blocks) {
+        if (!seen.has(block.id)) {
+          ordered.push(cloneBlock(block));
+        }
+      }
+      return {
+        title: snapshot.title,
+        blocks: ordered.map((b, idx) => ({ ...b, position: idx })),
+      };
     }
+  }
+}
+
+/**
+ * Sequentially reconciles `confirmed` toward `target` via `api`, advancing `setConfirmed`
+ * after each successful call and remapping server-minted block IDs cleanly.
+ */
+export async function reconcileSnapshotStepByStep(
+  api: NoteSyncApiAdapter,
+  callbacks: ReconcileSnapshotCallbacks
+): Promise<void> {
+  if (callbacks.isCancelled?.()) {
+    return;
+  }
+
+  const ops = computeSnapshotSyncOps(callbacks.getConfirmed(), callbacks.getTarget());
+  const idMap = new Map<string, string>();
+
+  if (ops.titleChanged) {
+    if (callbacks.isCancelled?.()) {
+      return;
+    }
+    await api.updateNoteTitle(ops.targetTitle);
+    callbacks.setConfirmed(
+      applySyncStepToSnapshot(callbacks.getConfirmed(), {
+        type: 'title',
+        title: ops.targetTitle,
+      })
+    );
+  }
+
+  for (const id of ops.deletedIds) {
+    if (callbacks.isCancelled?.()) {
+      return;
+    }
+    await api.deleteBlock(id);
+    callbacks.setConfirmed(
+      applySyncStepToSnapshot(callbacks.getConfirmed(), { type: 'delete', id })
+    );
+  }
+
+  for (const { block, targetIndex } of ops.addedBlocks) {
+    if (callbacks.isCancelled?.()) {
+      return;
+    }
+    const created = await api.addBlock(
+      block.type,
+      JSON.stringify(block.content),
+      targetIndex
+    );
+    const nextBlock: NoteSnapshotBlock = {
+      ...cloneBlock(block),
+      id: created.id,
+    };
+    if (created.id !== block.id) {
+      idMap.set(block.id, created.id);
+      if (callbacks.setTarget) {
+        callbacks.setTarget(
+          remapBlockIdInSnapshot(callbacks.getTarget(), block.id, created.id)
+        );
+      }
+      callbacks.onRemapId?.(block.id, created.id);
+    }
+    callbacks.setConfirmed(
+      applySyncStepToSnapshot(callbacks.getConfirmed(), {
+        type: 'add',
+        block: nextBlock,
+        targetIndex,
+      })
+    );
+  }
+
+  for (const block of ops.updatedBlocks) {
+    if (callbacks.isCancelled?.()) {
+      return;
+    }
+    const liveId = idMap.get(block.id) ?? block.id;
+    const liveBlock = liveId === block.id ? block : { ...block, id: liveId };
+    await api.patchBlock(liveId, JSON.stringify(liveBlock.content));
+    callbacks.setConfirmed(
+      applySyncStepToSnapshot(callbacks.getConfirmed(), {
+        type: 'patch',
+        block: liveBlock,
+      })
+    );
+  }
+
+  if (ops.reorderNeeded && ops.finalOrderIds.length > 0) {
+    if (callbacks.isCancelled?.()) {
+      return;
+    }
+    const mappedFinalOrderIds = ops.finalOrderIds.map((id) => idMap.get(id) ?? id);
+    await api.reorderBlocks(mappedFinalOrderIds);
+    callbacks.setConfirmed(
+      applySyncStepToSnapshot(callbacks.getConfirmed(), {
+        type: 'reorder',
+        finalOrderIds: mappedFinalOrderIds,
+      })
+    );
   }
 }

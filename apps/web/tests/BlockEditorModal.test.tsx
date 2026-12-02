@@ -33,6 +33,7 @@ vi.mock('../src/api/client', () => ({
     }),
     getNotes: vi.fn().mockResolvedValue([]),
     getBacklinks: vi.fn().mockResolvedValue([]),
+    moveNote: vi.fn().mockResolvedValue({}),
     updateNote: vi.fn().mockResolvedValue({}),
     patchBlock: vi.fn().mockResolvedValue({}),
     reorderBlocks: vi.fn().mockResolvedValue({}),
@@ -2268,7 +2269,7 @@ describe('BlockEditorModal', () => {
     });
   });
 
-  it('renders EditorToolbar inside the BacklinksPanel row with a fixed-width save status badge', async () => {
+  it('renders EditorToolbar floating at the bottom of the note area outside BacklinksPanel with a fixed-width save status badge', async () => {
     const note: NoteDto = {
       id: 'n-toolbar-row',
       title: 'Toolbar Row',
@@ -2286,7 +2287,10 @@ describe('BlockEditorModal', () => {
 
     const backlinksToggle = screen.getByTestId('backlinks-toggle');
     const saveStatus = screen.getByTestId('save-status-indicator');
-    expect(backlinksToggle.parentElement).toContainElement(saveStatus);
+    const floatingToolbarContainer = screen.getByTestId('floating-editor-toolbar-container');
+    expect(backlinksToggle.parentElement).not.toContainElement(saveStatus);
+    expect(floatingToolbarContainer).toHaveClass('absolute', 'bottom-3', 'pointer-events-none');
+    expect(floatingToolbarContainer).toContainElement(saveStatus);
     expect(saveStatus).toHaveClass('w-[72px]', 'shrink-0', 'whitespace-nowrap');
   });
 
@@ -2937,5 +2941,1063 @@ describe('BlockEditorModal', () => {
         expect.any(Number)
       );
     });
+  });
+
+  it('keeps Undo and Redo disabled initially when opening a 0-block note that auto-adds a starter text block', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const emptyNote: NoteDto = {
+        id: 'n-zero-undo',
+        title: 'Blank Note',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [],
+      };
+      (ApiClient.getNote as any).mockResolvedValueOnce(emptyNote);
+      (ApiClient.addBlock as any).mockClear().mockResolvedValueOnce({
+        id: 'b-starter-1',
+        noteId: 'n-zero-undo',
+        type: 'text',
+        contentJson: JSON.stringify({ text: '', level: 'paragraph' }),
+        position: 0,
+        createdAt: '',
+        updatedAt: '',
+      });
+      (ApiClient.deleteBlock as any).mockClear();
+
+      render(<BlockEditorModal note={emptyNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+
+      expect(await screen.findByPlaceholderText('Type something or type "/" for commands...')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('formatting-bar-toggle'));
+      expect(screen.getByTestId('formatting-undo-btn')).toBeDisabled();
+      expect(screen.getByTestId('formatting-redo-btn')).toBeDisabled();
+
+      // Pressing Ctrl+Z at baseline must be a no-op and keep the starter block
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      expect(ApiClient.deleteBlock).not.toHaveBeenCalled();
+      expect(screen.getByPlaceholderText('Type something or type "/" for commands...')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('supports whole-note Ctrl+Z/Cmd+Z undo and Ctrl+Y/Cmd+Shift+Z redo for title, text typing, Bold formatting, and checklist toggle even while FormattingBar is collapsed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+      const note: NoteDto = {
+        id: 'n-undo-basic',
+        title: 'Start Title',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [
+          {
+            id: 'b-text-1',
+            noteId: 'n-undo-basic',
+            type: 'text',
+            content: { text: 'Hello world', level: 'paragraph' },
+            position: 0,
+            createdAt: '',
+            updatedAt: '',
+          },
+          {
+            id: 'b-check-1',
+            noteId: 'n-undo-basic',
+            type: 'checklist',
+            content: { items: [{ id: 'ci-1', text: 'Task 1', checked: false }] },
+            position: 1,
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      };
+      (ApiClient.getNote as any).mockResolvedValueOnce(note);
+      (ApiClient.patchBlock as any).mockClear();
+      (ApiClient.updateNote as any).mockClear();
+
+      render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+      await screen.findByText('Hello world');
+
+      expect(screen.queryByTestId('formatting-bar')).not.toBeInTheDocument();
+
+      // 1. Edit title continuously within 700ms -> coalesces into one step
+      const titleInput = screen.getByDisplayValue('Start Title');
+      fireEvent.change(titleInput, { target: { value: 'Start Title A' } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      fireEvent.change(titleInput, { target: { value: 'Start Title AB' } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(900);
+      });
+
+      // 2. Type in text block
+      const textEditable = screen.getByText('Hello world').closest('[role="textbox"]') as HTMLElement;
+      textEditable.textContent = 'Hello world!';
+      fireEvent.input(textEditable);
+
+      // 3. Apply Bold formatting via FormattingBar, then close FormattingBar
+      fireEvent.click(screen.getByTestId('formatting-bar-toggle'));
+      expect(screen.getByTestId('formatting-bar')).toBeInTheDocument();
+      act(() => {
+        textEditable.focus();
+      });
+      setEditableSelectionOffsets(textEditable, 0, 5);
+      fireEvent.mouseUp(textEditable);
+      fireEvent.click(screen.getByLabelText('Bold'));
+      expect(screen.getByText('Hello').style.fontWeight).toBe('700');
+
+      fireEvent.click(screen.getByTestId('formatting-bar-toggle'));
+      expect(screen.queryByTestId('formatting-bar')).not.toBeInTheDocument();
+
+      // 4. Toggle checklist item
+      const checkbox = screen.getByRole('checkbox', { name: 'Task 1' });
+      fireEvent.click(checkbox);
+      expect(checkbox).toHaveAttribute('aria-checked', 'true');
+
+      // Undo step-by-step while FormattingBar is collapsed
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+      expect(screen.getByRole('checkbox', { name: 'Task 1' })).toHaveAttribute('aria-checked', 'false');
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', metaKey: true });
+      });
+      expect(screen.getByText('Hello world!').style.fontWeight).not.toBe('700');
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+      expect(screen.getByText('Hello world')).toBeInTheDocument();
+      expect(screen.queryByText('Hello world!')).not.toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+      expect(screen.getByDisplayValue('Start Title')).toBeInTheDocument();
+
+      // Redo step-by-step while FormattingBar is collapsed
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+      });
+      expect(screen.getByDisplayValue('Start Title AB')).toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'Z', metaKey: true, shiftKey: true });
+      });
+      expect(screen.getByText('Hello world!')).toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true });
+      });
+      expect(screen.getByText('Hello').style.fontWeight).toBe('700');
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+      });
+      expect(screen.getByRole('checkbox', { name: 'Task 1' })).toHaveAttribute('aria-checked', 'true');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('supports Ctrl+Z undo and Ctrl+Y redo for block reordering, Turn Into conversion, splitting columns, and block deletion', async () => {
+    const note: NoteDto = {
+      id: 'n-undo-struct',
+      title: 'Structural Undo Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b1',
+          noteId: 'n-undo-struct',
+          type: 'text',
+          content: { text: 'Alpha', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b2',
+          noteId: 'n-undo-struct',
+          type: 'text',
+          content: { text: 'Beta', level: 'paragraph' },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    (ApiClient.reorderBlocks as any).mockClear();
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.addBlock as any).mockClear();
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByText('Alpha');
+
+    // 1. Reorder b1 below b2
+    const handles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    const wrappers = handles.map(h => h.closest('[data-testid="block-wrapper"]')!);
+    fireEvent.dragStart(handles[0], { dataTransfer: { effectAllowed: 'move' } });
+    fireEvent.dragOver(wrappers[1], { dataTransfer: { dropEffect: 'move' } });
+    fireEvent.drop(wrappers[1], { dataTransfer: { dropEffect: 'move' } });
+    expect(ApiClient.reorderBlocks).toHaveBeenCalledWith('n-undo-struct', ['b2', 'b1']);
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+    await waitFor(() => {
+      expect(ApiClient.reorderBlocks).toHaveBeenLastCalledWith('n-undo-struct', ['b1', 'b2']);
+    });
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+    });
+    await waitFor(() => {
+      expect(ApiClient.reorderBlocks).toHaveBeenLastCalledWith('n-undo-struct', ['b2', 'b1']);
+    });
+
+    // Undo reorder back to [b1, b2]
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+    await waitFor(() => {
+      expect(ApiClient.reorderBlocks).toHaveBeenLastCalledWith('n-undo-struct', ['b1', 'b2']);
+    });
+
+    // 2. Turn Into checklist on b1
+    (ApiClient.addBlock as any).mockResolvedValueOnce({
+      id: 'srv-check-1',
+      noteId: 'n-undo-struct',
+      type: 'checklist',
+      contentJson: JSON.stringify({ items: [{ id: 'ci-conv', text: 'Alpha', checked: false }] }),
+      position: 0,
+      createdAt: '',
+      updatedAt: '',
+    });
+    const handlesAfterReorder = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    fireEvent.click(handlesAfterReorder[0]);
+    const menu1 = screen.getByTestId('block-options-menu');
+    fireEvent.click(within(menu1).getByRole('button', { name: /to-do list/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox')).toBeInTheDocument();
+      expect(ApiClient.addBlock).toHaveBeenCalledWith('n-undo-struct', 'checklist', expect.any(String), 0);
+    });
+
+    // Undo Turn Into -> restores text block
+    (ApiClient.addBlock as any).mockResolvedValueOnce({
+      id: 'srv-text-restored',
+      noteId: 'n-undo-struct',
+      type: 'text',
+      contentJson: JSON.stringify({ text: 'Alpha', level: 'paragraph' }),
+      position: 0,
+      createdAt: '',
+      updatedAt: '',
+    });
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(screen.getByText('Alpha')).toBeInTheDocument();
+    });
+
+    // Redo Turn Into -> checklist returns
+    (ApiClient.addBlock as any).mockResolvedValueOnce({
+      id: 'srv-check-redone',
+      noteId: 'n-undo-struct',
+      type: 'checklist',
+      contentJson: JSON.stringify({ items: [{ id: 'ci-conv-2', text: 'Alpha', checked: false }] }),
+      position: 0,
+      createdAt: '',
+      updatedAt: '',
+    });
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'Z', metaKey: true, shiftKey: true });
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox')).toBeInTheDocument();
+    });
+
+    // Undo back to two text blocks
+    (ApiClient.addBlock as any).mockResolvedValueOnce({
+      id: 'srv-text-1b',
+      noteId: 'n-undo-struct',
+      type: 'text',
+      contentJson: JSON.stringify({ text: 'Alpha', level: 'paragraph' }),
+      position: 0,
+      createdAt: '',
+      updatedAt: '',
+    });
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    });
+
+    // 3. Split b2 onto b1's right drop zone -> columns block
+    const splitHandles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    const rightDropZones = screen.getAllByTestId('block-right-drop-zone');
+    const dataTransfer = {
+      effectAllowed: 'move',
+      dropEffect: 'move',
+      setData: vi.fn(),
+      getData: vi.fn((k: string) => (k === 'application/x-notebook-block-id' ? 'b2' : '')),
+      types: ['application/x-notebook-block-id'],
+    };
+    (ApiClient.addBlock as any).mockResolvedValueOnce({
+      id: 'srv-cols-1',
+      noteId: 'n-undo-struct',
+      type: 'columns',
+      contentJson: JSON.stringify({ leftRatio: 0.5, left: [], right: [] }),
+      position: 0,
+      createdAt: '',
+      updatedAt: '',
+    });
+    fireEvent.dragStart(splitHandles[1], { dataTransfer });
+    fireEvent.dragOver(rightDropZones[0], { dataTransfer });
+    fireEvent.drop(rightDropZones[0], { dataTransfer });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('columns-block-container')).toBeInTheDocument();
+    });
+
+    // Undo split columns -> both top-level blocks return
+    (ApiClient.addBlock as any)
+      .mockResolvedValueOnce({
+        id: 'srv-alpha-2',
+        noteId: 'n-undo-struct',
+        type: 'text',
+        contentJson: JSON.stringify({ text: 'Alpha', level: 'paragraph' }),
+        position: 0,
+        createdAt: '',
+        updatedAt: '',
+      })
+      .mockResolvedValueOnce({
+        id: 'srv-beta-2',
+        noteId: 'n-undo-struct',
+        type: 'text',
+        contentJson: JSON.stringify({ text: 'Beta', level: 'paragraph' }),
+        position: 1,
+        createdAt: '',
+        updatedAt: '',
+      });
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('columns-block-container')).not.toBeInTheDocument();
+      expect(screen.getByText('Alpha')).toBeInTheDocument();
+      expect(screen.getByText('Beta')).toBeInTheDocument();
+    });
+
+    // Redo split columns
+    (ApiClient.addBlock as any).mockResolvedValueOnce({
+      id: 'srv-cols-2',
+      noteId: 'n-undo-struct',
+      type: 'columns',
+      contentJson: JSON.stringify({ leftRatio: 0.5, left: [], right: [] }),
+      position: 0,
+      createdAt: '',
+      updatedAt: '',
+    });
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('columns-block-container')).toBeInTheDocument();
+    });
+
+    // Undo split columns back to 2 blocks
+    (ApiClient.addBlock as any)
+      .mockResolvedValueOnce({
+        id: 'srv-alpha-3',
+        noteId: 'n-undo-struct',
+        type: 'text',
+        contentJson: JSON.stringify({ text: 'Alpha', level: 'paragraph' }),
+        position: 0,
+        createdAt: '',
+        updatedAt: '',
+      })
+      .mockResolvedValueOnce({
+        id: 'srv-beta-3',
+        noteId: 'n-undo-struct',
+        type: 'text',
+        contentJson: JSON.stringify({ text: 'Beta', level: 'paragraph' }),
+        position: 1,
+        createdAt: '',
+        updatedAt: '',
+      });
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('columns-block-container')).not.toBeInTheDocument();
+      expect(screen.getByText('Beta')).toBeInTheDocument();
+    });
+
+    // 4. Delete Beta block, then Undo -> restored, Redo -> deleted
+    const finalHandles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    fireEvent.click(finalHandles[1]);
+    const deleteMenu = screen.getByTestId('block-options-menu');
+    fireEvent.click(within(deleteMenu).getByRole('button', { name: /delete block/i }));
+    expect(screen.queryByText('Beta')).not.toBeInTheDocument();
+
+    (ApiClient.addBlock as any).mockResolvedValueOnce({
+      id: 'srv-beta-restored',
+      noteId: 'n-undo-struct',
+      type: 'text',
+      contentJson: JSON.stringify({ text: 'Beta', level: 'paragraph' }),
+      position: 1,
+      createdAt: '',
+      updatedAt: '',
+    });
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+    await waitFor(() => {
+      expect(screen.getByText('Beta')).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Beta')).not.toBeInTheDocument();
+    });
+  });
+
+  it('cancels pending 800ms debounced patchBlock and updateNote timers immediately on Ctrl+Z Undo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const note: NoteDto = {
+        id: 'n-debounce-cancel',
+        title: 'Original Title',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [
+          {
+            id: 'b-deb-1',
+            noteId: 'n-debounce-cancel',
+            type: 'text',
+            content: { text: 'Original body', level: 'paragraph' },
+            position: 0,
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      };
+      (ApiClient.getNote as any).mockResolvedValueOnce(note);
+      (ApiClient.patchBlock as any).mockClear();
+      (ApiClient.updateNote as any).mockClear();
+
+      render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+      await screen.findByText('Original body');
+
+      // 1. Edit block text (schedules 800ms patchBlock timer) then undo before 800ms
+      const editable = screen.getByText('Original body').closest('[role="textbox"]') as HTMLElement;
+      editable.textContent = 'Stale unsaved body';
+      fireEvent.input(editable);
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+      expect(screen.getByText('Original body')).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1500);
+      });
+      expect(ApiClient.patchBlock).not.toHaveBeenCalled();
+
+      // 2. Edit title (schedules 800ms updateNote timer) then undo before 800ms
+      fireEvent.change(screen.getByDisplayValue('Original Title'), {
+        target: { value: 'Stale Unsaved Title' },
+      });
+
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+      expect(screen.getByDisplayValue('Original Title')).toBeInTheDocument();
+
+      // Advance past 800ms and verify no stale pre-undo payloads are sent
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1500);
+      });
+
+      expect(ApiClient.patchBlock).not.toHaveBeenCalled();
+      expect(ApiClient.updateNote).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not intercept Ctrl+Z or Cmd+Z during IME composition or when altKey is pressed', async () => {
+    const note: NoteDto = {
+      id: 'n-ime-guard',
+      title: 'IME Guard',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-ime-1',
+          noteId: 'n-ime-guard',
+          type: 'text',
+          content: { text: 'Base text', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByText('Base text');
+
+    const editable = screen.getByText('Base text').closest('[role="textbox"]') as HTMLElement;
+    editable.textContent = 'Edited text';
+    fireEvent.input(editable);
+    expect(screen.getByText('Edited text')).toBeInTheDocument();
+
+    // 1. isComposing: true -> must NOT intercept or undo
+    const composingEvent = new KeyboardEvent('keydown', {
+      key: 'z',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(composingEvent, 'isComposing', { value: true });
+    act(() => {
+      window.dispatchEvent(composingEvent);
+    });
+    expect(composingEvent.defaultPrevented).toBe(false);
+    expect(screen.getByText('Edited text')).toBeInTheDocument();
+
+    // 2. keyCode === 229 -> must NOT intercept or undo
+    const keyCode229Event = new KeyboardEvent('keydown', {
+      key: 'z',
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(keyCode229Event, 'keyCode', { value: 229 });
+    act(() => {
+      window.dispatchEvent(keyCode229Event);
+    });
+    expect(keyCode229Event.defaultPrevented).toBe(false);
+    expect(screen.getByText('Edited text')).toBeInTheDocument();
+
+    // 3. altKey: true -> must NOT intercept or undo
+    const altEvent = new KeyboardEvent('keydown', {
+      key: 'z',
+      ctrlKey: true,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(altEvent);
+    });
+    expect(altEvent.defaultPrevented).toBe(false);
+    expect(screen.getByText('Edited text')).toBeInTheDocument();
+
+    // 4. Clean Cmd+Z -> intercepts and undoes
+    const cleanCmdZ = new KeyboardEvent('keydown', {
+      key: 'z',
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => {
+      window.dispatchEvent(cleanCmdZ);
+    });
+    expect(cleanCmdZ.defaultPrevented).toBe(true);
+    expect(screen.getByText('Base text')).toBeInTheDocument();
+  });
+
+  it('triggers Undo/Redo from FormattingBar buttons and ignores Pin, ColorPalette, Move to Space, and isFullWidth', async () => {
+    const note: NoteDto = {
+      id: 'n-bar-buttons',
+      title: 'Metadata Exclusion Note',
+      color: '#ffffff',
+      spaceId: null,
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-doc-1',
+          noteId: 'n-bar-buttons',
+          type: 'text',
+          content: { text: 'Initial content', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    const spaces = [{ id: 's-work', name: 'Work', parentSpaceId: null, position: 0, createdAt: '' }];
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+
+    render(
+      <BlockEditorModal
+        note={note}
+        spaces={spaces}
+        onClose={() => {}}
+        onNoteUpdated={() => {}}
+      />
+    );
+    await screen.findByText('Initial content');
+
+    fireEvent.click(screen.getByTestId('formatting-bar-toggle'));
+    const undoBtn = screen.getByTestId('formatting-undo-btn');
+    const redoBtn = screen.getByTestId('formatting-redo-btn');
+    expect(undoBtn).toBeDisabled();
+    expect(redoBtn).toBeDisabled();
+
+    // Non-document actions: Pin, ColorPalette, Move to Space, isFullWidth
+    fireEvent.click(screen.getByRole('button', { name: 'Pin note' }));
+    expect(screen.getByRole('button', { name: 'Unpin' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change color' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Coral' }));
+
+    fireEvent.click(screen.getByTitle('Note options'));
+    fireEvent.click(screen.getByRole('switch', { name: /toggle full width/i }));
+    fireEvent.click(screen.getByRole('button', { name: /change folder/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Work' }));
+
+    // None of those metadata/UI changes push Undo history
+    expect(undoBtn).toBeDisabled();
+    expect(redoBtn).toBeDisabled();
+
+    // Document edit enables Undo
+    const editable = screen.getByText('Initial content').closest('[role="textbox"]') as HTMLElement;
+    editable.textContent = 'Updated content';
+    fireEvent.input(editable);
+
+    expect(undoBtn).not.toBeDisabled();
+    expect(redoBtn).toBeDisabled();
+
+    // Click Undo button in FormattingBar
+    await act(async () => {
+      fireEvent.click(undoBtn);
+    });
+    expect(screen.getByText('Initial content')).toBeInTheDocument();
+    expect(undoBtn).toBeDisabled();
+    expect(redoBtn).not.toBeDisabled();
+
+    // Non-document state stayed intact
+    expect(screen.getByRole('button', { name: 'Unpin' })).toBeInTheDocument();
+    expect(screen.getByTestId('note-content-column')).toHaveClass('max-w-full');
+
+    // Click Redo button in FormattingBar
+    await act(async () => {
+      fireEvent.click(redoBtn);
+    });
+    expect(screen.getByText('Updated content')).toBeInTheDocument();
+    expect(undoBtn).not.toBeDisabled();
+    expect(redoBtn).toBeDisabled();
+  });
+
+  it('resets undo/redo history cleanly when switching notes so Undo in Note B never restores Note A blocks', async () => {
+    const noteA: NoteDto = {
+      id: 'note-switch-a',
+      title: 'Note A',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'ba-1',
+          noteId: 'note-switch-a',
+          type: 'text',
+          content: { text: 'Note A block', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    const noteB: NoteDto = {
+      id: 'note-switch-b',
+      title: 'Note B',
+      color: '#ffffff',
+      position: 1,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'bb-1',
+          noteId: 'note-switch-b',
+          type: 'text',
+          content: { text: 'Note B block', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any)
+      .mockResolvedValueOnce(noteA)
+      .mockResolvedValueOnce(noteB);
+
+    const { rerender } = render(
+      <BlockEditorModal note={noteA} onClose={() => {}} onNoteUpdated={() => {}} />
+    );
+    await screen.findByText('Note A block');
+
+    // Edit Note A and open FormattingBar -> Undo enabled
+    const editableA = screen.getByText('Note A block').closest('[role="textbox"]') as HTMLElement;
+    editableA.textContent = 'Note A edited';
+    fireEvent.input(editableA);
+
+    fireEvent.click(screen.getByTestId('formatting-bar-toggle'));
+    expect(screen.getByTestId('formatting-undo-btn')).not.toBeDisabled();
+
+    // Switch to Note B
+    rerender(<BlockEditorModal note={noteB} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByText('Note B block');
+
+    expect(screen.getByTestId('formatting-undo-btn')).toBeDisabled();
+    expect(screen.getByTestId('formatting-redo-btn')).toBeDisabled();
+
+    // Pressing Ctrl+Z in Note B must NOT restore Note A blocks or title
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+    expect(screen.getByDisplayValue('Note B')).toBeInTheDocument();
+    expect(screen.getByText('Note B block')).toBeInTheDocument();
+    expect(screen.queryByText('Note A block')).not.toBeInTheDocument();
+    expect(screen.queryByText('Note A edited')).not.toBeInTheDocument();
+  });
+
+  it('renders retry-sync-btn inside floating-editor-toolbar-container on reconciliation failure, preserves restored UI, and replays remaining sync on click', async () => {
+    const note: NoteDto = {
+      id: 'n-retry-sync',
+      title: 'Retry Sync Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-keep',
+          noteId: 'n-retry-sync',
+          type: 'text',
+          content: { text: 'Keep block', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-restore',
+          noteId: 'n-retry-sync',
+          type: 'text',
+          content: { text: 'Restore on undo', level: 'paragraph' },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.addBlock as any).mockClear();
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    await screen.findByText('Restore on undo');
+
+    // Delete second block successfully
+    const handles = screen.getAllByRole('button', { name: /drag to move or click for options/i });
+    fireEvent.click(handles[1]);
+    fireEvent.click(within(screen.getByTestId('block-options-menu')).getByRole('button', { name: /delete block/i }));
+    await waitFor(() => {
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-restore');
+    });
+    expect(screen.queryByText('Restore on undo')).not.toBeInTheDocument();
+
+    // Fail reconciliation addBlock on Undo
+    (ApiClient.addBlock as any).mockRejectedValueOnce(new Error('Network failure'));
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+
+    // Restored UI state stays intact and retry-sync-btn renders inside floating-editor-toolbar-container
+    expect(screen.getByText('Restore on undo')).toBeInTheDocument();
+    const retryBtn = await screen.findByTestId('retry-sync-btn');
+    const floatingToolbarContainer = screen.getByTestId('floating-editor-toolbar-container');
+    expect(floatingToolbarContainer).toContainElement(retryBtn);
+    expect(screen.getByText('Restore on undo')).toBeInTheDocument();
+
+    // Click Retry -> remaining addBlock replays and clears syncError
+    (ApiClient.addBlock as any).mockResolvedValueOnce({
+      id: 'srv-restored-b2',
+      noteId: 'n-retry-sync',
+      type: 'text',
+      contentJson: JSON.stringify({ text: 'Restore on undo', level: 'paragraph' }),
+      position: 1,
+      createdAt: '',
+      updatedAt: '',
+    });
+
+    await act(async () => {
+      fireEvent.click(retryBtn);
+    });
+
+    await waitFor(() => {
+      expect(ApiClient.addBlock).toHaveBeenCalledTimes(2);
+      expect(screen.queryByTestId('retry-sync-btn')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Restore on undo')).toBeInTheDocument();
+  });
+
+  it('seeds history with loaded linked note on internal handleOpenNote without onOpenNote prop so Ctrl+Z restores linked note rather than EMPTY_SNAPSHOT', async () => {
+    const sourceNote: NoteDto = {
+      id: 'n-source-internal',
+      title: 'Source Note',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-src-1',
+          noteId: 'n-source-internal',
+          type: 'text',
+          content: { text: 'Source text', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    const linkedNote: NoteDto = {
+      id: 'n-linked-internal',
+      title: 'Linked Note',
+      color: '#ffffff',
+      position: 1,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-lnk-1',
+          noteId: 'n-linked-internal',
+          type: 'text',
+          content: { text: 'Linked initial text', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    const origGetNote = (ApiClient.getNote as any).getMockImplementation();
+    const origGetBacklinks = (ApiClient.getBacklinks as any).getMockImplementation();
+    try {
+      (ApiClient.getNote as any).mockImplementation(async (id: string) =>
+        id === 'n-linked-internal' ? linkedNote : sourceNote
+      );
+      (ApiClient.getBacklinks as any).mockImplementation(async (id: string) =>
+        id === 'n-source-internal' ? [linkedNote] : []
+      );
+
+      render(<BlockEditorModal note={sourceNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+      await screen.findByText('Source text');
+
+      // Navigate internally via BacklinksPanel (no onOpenNote prop provided)
+      fireEvent.click(screen.getByTestId('backlinks-toggle'));
+      const backlinkBtn = await screen.findByTestId('backlink-item-n-linked-internal');
+      fireEvent.click(backlinkBtn);
+
+      await screen.findByText('Linked initial text');
+      expect(screen.getByDisplayValue('Linked Note')).toBeInTheDocument();
+
+      // Open FormattingBar: linked note starts at clean baseline (Undo disabled)
+      fireEvent.click(screen.getByTestId('formatting-bar-toggle'));
+      expect(screen.getByTestId('formatting-undo-btn')).toBeDisabled();
+
+      // Edit the linked note once
+      const editable = screen.getByText('Linked initial text').closest('[role="textbox"]') as HTMLElement;
+      editable.textContent = 'Linked edited text';
+      fireEvent.input(editable);
+      expect(screen.getByText('Linked edited text')).toBeInTheDocument();
+      expect(screen.getByTestId('formatting-undo-btn')).not.toBeDisabled();
+
+      // Ctrl+Z must restore the linked note's loaded blocks & title (NOT EMPTY_SNAPSHOT)
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+
+      expect(screen.getByDisplayValue('Linked Note')).toBeInTheDocument();
+      expect(screen.getByText('Linked initial text')).toBeInTheDocument();
+      expect(screen.queryByText('Linked edited text')).not.toBeInTheDocument();
+      expect(screen.getByTestId('formatting-undo-btn')).toBeDisabled();
+    } finally {
+      (ApiClient.getNote as any).mockImplementation(origGetNote);
+      (ApiClient.getBacklinks as any).mockImplementation(origGetBacklinks);
+    }
+  });
+
+  it('re-reconciles server back to restored snapshot when an in-flight patchBlock or updateNote resolves after Ctrl+Z Undo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const origPatchBlock = (ApiClient.patchBlock as any).getMockImplementation();
+    const origUpdateNote = (ApiClient.updateNote as any).getMockImplementation();
+    try {
+      const note: NoteDto = {
+        id: 'n-inflight-stale',
+        title: 'Original Title',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [
+          {
+            id: 'b-inflight-1',
+            noteId: 'n-inflight-stale',
+            type: 'text',
+            content: { text: 'Original text', level: 'paragraph' },
+            position: 0,
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      };
+
+      (ApiClient.getNote as any).mockResolvedValueOnce(note);
+      (ApiClient.patchBlock as any).mockClear();
+      (ApiClient.updateNote as any).mockClear();
+
+      render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+      await screen.findByText('Original text');
+
+      // Part A: in-flight patchBlock resolves AFTER Ctrl+Z
+      let resolveStalePatch!: (v: unknown) => void;
+      const stalePatchPromise = new Promise(resolve => {
+        resolveStalePatch = resolve;
+      });
+      (ApiClient.patchBlock as any).mockImplementationOnce(() => stalePatchPromise);
+
+      const editable = screen.getByText('Original text').closest('[role="textbox"]') as HTMLElement;
+      editable.textContent = 'Stale in-flight text';
+      fireEvent.input(editable);
+
+      // Trigger 800ms autosave so patchBlock('b-inflight-1', ...) is in-flight
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(850);
+      });
+      expect(ApiClient.patchBlock).toHaveBeenCalledTimes(1);
+      expect(ApiClient.patchBlock).toHaveBeenCalledWith('b-inflight-1', {
+        contentJson: JSON.stringify({ text: 'Stale in-flight text', level: 'paragraph' }),
+      });
+
+      // Press Ctrl+Z while patchBlock is still pending
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+      expect(screen.getByText('Original text')).toBeInTheDocument();
+
+      // Now resolve the stale in-flight patchBlock -> server must re-reconcile to 'Original text'
+      await act(async () => {
+        resolveStalePatch({});
+      });
+
+      await waitFor(() => {
+        expect(ApiClient.patchBlock).toHaveBeenCalledTimes(2);
+        expect(ApiClient.patchBlock).toHaveBeenLastCalledWith('b-inflight-1', {
+          contentJson: JSON.stringify({ text: 'Original text', level: 'paragraph' }),
+        });
+      });
+      expect(screen.getByText('Original text')).toBeInTheDocument();
+
+      // Part B: in-flight updateNote (title) resolves AFTER Ctrl+Z
+      let resolveStaleTitle!: (v: unknown) => void;
+      const staleTitlePromise = new Promise(resolve => {
+        resolveStaleTitle = resolve;
+      });
+      (ApiClient.updateNote as any).mockImplementationOnce(() => staleTitlePromise);
+
+      fireEvent.change(screen.getByDisplayValue('Original Title'), {
+        target: { value: 'Stale In-Flight Title' },
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(850);
+      });
+      expect(ApiClient.updateNote).toHaveBeenCalledTimes(1);
+      expect(ApiClient.updateNote).toHaveBeenCalledWith('n-inflight-stale', {
+        title: 'Stale In-Flight Title',
+      });
+
+      // Press Ctrl+Z while updateNote is still pending
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+      });
+      expect(screen.getByDisplayValue('Original Title')).toBeInTheDocument();
+
+      // Resolve stale in-flight updateNote -> server must re-reconcile to 'Original Title'
+      await act(async () => {
+        resolveStaleTitle({ id: 'n-inflight-stale', title: 'Stale In-Flight Title' });
+      });
+
+      await waitFor(() => {
+        expect(ApiClient.updateNote).toHaveBeenCalledTimes(2);
+        expect(ApiClient.updateNote).toHaveBeenLastCalledWith('n-inflight-stale', {
+          title: 'Original Title',
+        });
+      });
+      expect(screen.getByDisplayValue('Original Title')).toBeInTheDocument();
+    } finally {
+      (ApiClient.patchBlock as any).mockImplementation(origPatchBlock);
+      (ApiClient.updateNote as any).mockImplementation(origUpdateNote);
+      vi.useRealTimers();
+    }
   });
 });

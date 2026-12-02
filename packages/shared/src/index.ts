@@ -7,3 +7,4 @@ export * from './validation/blockValidator.js';
 export * from './formatting/colors.js';
 export * from './formatting/styleRuns.js';
 export * from './history/noteHistory.js';
+export * from './history/classifyBlockEditHistory.js';

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,14 +11,15 @@ import {
   ActivityIndicator,
   Modal
 } from 'react-native';
-import { NoteDto, BlockDto, SpaceDto } from '@notebook/shared';
+import { NoteDto, BlockDto, SpaceDto, NoteSnapshot, toNoteSnapshot } from '@notebook/shared';
 import { MobileApiClient } from '../api/mobileClient';
-import { MobileBlockEditor } from '../components/editor/MobileBlockEditor';
+import { MobileBlockEditor, MobileBlockEditorBridge } from '../components/editor/MobileBlockEditor';
 import { MobileFormattingBar } from '../components/editor/MobileFormattingBar';
 import {
   MobileFormattingProvider,
   useMobileFormatting,
 } from '../components/editor/formattingUtils';
+import { useMobileNoteHistory } from '../components/editor/history/useMobileNoteHistory';
 import { useTheme } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 
@@ -34,6 +35,16 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
   const { activeState, applyStyle, applyBgColor, clearFormatting, setActiveTarget } =
     useMobileFormatting();
   const [activeNoteId, setActiveNoteId] = useState(noteId);
+  const prevPropNoteIdRef = useRef(noteId);
+  const propNoteSwitched = prevPropNoteIdRef.current !== noteId;
+  if (propNoteSwitched) {
+    prevPropNoteIdRef.current = noteId;
+    if (activeNoteId !== noteId) {
+      setActiveNoteId(noteId);
+    }
+  }
+  const effectiveNoteId = propNoteSwitched ? noteId : activeNoteId;
+
   const [note, setNote] = useState<NoteDto | null>(null);
   const [blocks, setBlocks] = useState<BlockDto[]>([]);
   const [spaces, setSpaces] = useState<SpaceDto[]>(initialSpaces || []);
@@ -42,39 +53,158 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
   const [isFormattingBarOpen, setIsFormattingBarOpen] = useState(false);
   const [showSpaceModal, setShowSpaceModal] = useState(false);
 
+  const noteRef = useRef<NoteDto | null>(note);
+  noteRef.current = note;
+  const liveBlocksRef = useRef<BlockDto[]>(blocks);
+  const activeNoteIdRef = useRef(effectiveNoteId);
+  activeNoteIdRef.current = effectiveNoteId;
+  const noteSessionVersionRef = useRef(0);
+  const historyEpochRef = useRef(0);
+  const isMountedRef = useRef(true);
+  const titleSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const editorBridgeRef = useRef<MobileBlockEditorBridge | null>(null);
+
+  const clearTitleSaveTimer = () => {
+    if (titleSaveTimerRef.current !== null) {
+      clearTimeout(titleSaveTimerRef.current);
+      titleSaveTimerRef.current = null;
+    }
+  };
+
+  const cancelPendingSaveTimers = () => {
+    historyEpochRef.current += 1;
+    clearTitleSaveTimer();
+    editorBridgeRef.current?.cancelPendingSaves();
+  };
+
+  const isNoteSessionActive = (targetNoteId: string, opSessionVersion: number) =>
+    isMountedRef.current &&
+    activeNoteIdRef.current === targetNoteId &&
+    noteSessionVersionRef.current === opSessionVersion;
+
+  const history = useMobileNoteHistory({
+    noteId: effectiveNoteId,
+    onBeforeReconcile: cancelPendingSaveTimers,
+    onBlocksRemapped: (oldId, newId) => {
+      editorBridgeRef.current?.remapBlockId(oldId, newId);
+    },
+  });
+
   useEffect(() => {
-    setActiveNoteId(noteId);
-  }, [noteId]);
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      cancelPendingSaveTimers();
+    };
+  }, []);
 
   useEffect(() => {
     setActiveTarget(null);
-  }, [activeNoteId, setActiveTarget]);
+  }, [effectiveNoteId, setActiveTarget]);
 
   useEffect(() => {
+    let cancelled = false;
+    const targetId = effectiveNoteId;
+    activeNoteIdRef.current = targetId;
+    cancelPendingSaveTimers();
+    noteSessionVersionRef.current += 1;
+    const opSessionVersion = noteSessionVersionRef.current;
+
     const fetchNote = async () => {
       try {
         setLoading(true);
-        const data = await MobileApiClient.getNote(activeNoteId);
+        const data = await MobileApiClient.getNote(targetId);
+        if (cancelled || !isNoteSessionActive(targetId, opSessionVersion)) {
+          return;
+        }
+        const loadedBlocks = data.blocks || [];
+        noteRef.current = data;
+        liveBlocksRef.current = loadedBlocks;
         setNote(data);
-        setBlocks(data.blocks || []);
+        setBlocks(loadedBlocks);
+        historyEpochRef.current += 1;
+        history.initialize(toNoteSnapshot(data.title, loadedBlocks));
       } catch (err) {
         console.error('Failed to load note details on mobile', err);
       } finally {
-        setLoading(false);
+        if (!cancelled && isNoteSessionActive(targetId, opSessionVersion)) {
+          setLoading(false);
+        }
       }
     };
-    fetchNote();
-  }, [activeNoteId]);
+    void fetchNote();
+    return () => {
+      cancelled = true;
+      cancelPendingSaveTimers();
+      noteSessionVersionRef.current += 1;
+    };
+  }, [effectiveNoteId]);
 
   useEffect(() => {
     MobileApiClient.getSpaces().then(setSpaces).catch(() => {});
   }, []);
 
+  const applyRestoredSnapshot = (snapshot: NoteSnapshot) => {
+    const currentNote = noteRef.current;
+    if (!currentNote) return;
+    const targetNoteId = currentNote.id;
+    const existingById = new Map(liveBlocksRef.current.map((b) => [b.id, b]));
+    const restoredBlocks: BlockDto[] = snapshot.blocks.map((b, idx) => {
+      const existing = existingById.get(b.id);
+      return {
+        id: b.id,
+        noteId: targetNoteId,
+        type: b.type,
+        content: b.content,
+        contentJson: JSON.stringify(b.content),
+        position: idx,
+        createdAt: existing?.createdAt ?? '',
+        updatedAt: existing?.updatedAt ?? '',
+      } as BlockDto & { contentJson: string };
+    });
+
+    liveBlocksRef.current = restoredBlocks;
+    setBlocks(restoredBlocks);
+
+    const nextNote: NoteDto = {
+      ...currentNote,
+      title: snapshot.title,
+      blocks: restoredBlocks,
+    };
+    noteRef.current = nextNote;
+    setNote(nextNote);
+  };
+
+  const handleUndo = () => {
+    const restored = history.undo();
+    if (!restored) return;
+    applyRestoredSnapshot(restored);
+  };
+
+  const handleRedo = () => {
+    const restored = history.redo();
+    if (!restored) return;
+    applyRestoredSnapshot(restored);
+  };
+
   const handleMoveNote = async (targetSpaceId: string | null) => {
-    if (!note) return;
+    const currentNote = noteRef.current;
+    if (!currentNote) return;
+    const targetNoteId = currentNote.id;
+    const opSessionVersion = noteSessionVersionRef.current;
     try {
-      const updated = await MobileApiClient.moveNote(note.id, targetSpaceId);
-      setNote(updated);
+      const updated = await MobileApiClient.moveNote(targetNoteId, targetSpaceId);
+      if (!isNoteSessionActive(targetNoteId, opSessionVersion)) return;
+      setNote((prev) => {
+        if (!prev || prev.id !== targetNoteId) return prev;
+        const merged: NoteDto = {
+          ...updated,
+          title: prev.title,
+          blocks: liveBlocksRef.current,
+        };
+        noteRef.current = merged;
+        return merged;
+      });
     } catch (err) {
       console.error('Failed to move note on mobile detail', err);
     } finally {
@@ -83,47 +213,118 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
   };
 
   const handleOpenNote = async (targetIdOrTitle: string) => {
+    const startNoteId = activeNoteIdRef.current;
+    const startSessionVersion = noteSessionVersionRef.current;
     let targetId = targetIdOrTitle;
     try {
       const allNotes = await MobileApiClient.getNotes();
-      const match = allNotes.find(n => n.id === targetIdOrTitle || n.title.toLowerCase() === targetIdOrTitle.toLowerCase());
+      if (!isNoteSessionActive(startNoteId, startSessionVersion)) {
+        return;
+      }
+      const match = allNotes.find(
+        n => n.id === targetIdOrTitle || n.title.toLowerCase() === targetIdOrTitle.toLowerCase(),
+      );
       if (match) targetId = match.id;
     } catch {
       // ignore
     }
 
+    if (!isNoteSessionActive(startNoteId, startSessionVersion)) {
+      return;
+    }
+
+    cancelPendingSaveTimers();
+    noteSessionVersionRef.current += 1;
+
     if (onOpenNote) {
       onOpenNote(targetId);
     } else {
+      if (targetId === startNoteId) {
+        return;
+      }
+      activeNoteIdRef.current = targetId;
+      setNote(null);
+      liveBlocksRef.current = [];
+      setBlocks([]);
+      setLoading(true);
       setActiveNoteId(targetId);
     }
   };
 
-  const handleTitleChange = async (newTitle: string) => {
-    if (!note) return;
-    setNote({ ...note, title: newTitle });
+  const saveTitleUpdate = async (
+    targetNoteId: string,
+    newTitle: string,
+    opSessionVersion: number,
+  ) => {
+    if (!isNoteSessionActive(targetNoteId, opSessionVersion)) {
+      return;
+    }
+    const opHistoryEpoch = historyEpochRef.current;
     try {
-      await MobileApiClient.updateNote(note.id, { title: newTitle });
+      const serverUpdated = await MobileApiClient.updateNote(targetNoteId, { title: newTitle });
+      if (!isNoteSessionActive(targetNoteId, opSessionVersion)) {
+        return;
+      }
+      history.markConfirmedStep({ type: 'title', title: newTitle });
+      if (opHistoryEpoch !== historyEpochRef.current) {
+        void history.retrySync();
+      }
+      setNote((prev) => {
+        if (!prev || prev.id !== targetNoteId) return prev;
+        const merged = { ...prev, ...serverUpdated };
+        if (prev.title !== newTitle) {
+          merged.title = prev.title;
+        }
+        noteRef.current = merged;
+        return merged;
+      });
     } catch (err) {
       console.error('Failed to update title', err);
     }
   };
 
+  const handleTitleChange = (newTitle: string) => {
+    const currentNote = noteRef.current;
+    if (!currentNote) return;
+    const updated = { ...currentNote, title: newTitle };
+    noteRef.current = updated;
+    setNote(updated);
+
+    history.recordSnapshot(
+      toNoteSnapshot(newTitle, liveBlocksRef.current),
+      'coalesce',
+      'title',
+    );
+
+    clearTitleSaveTimer();
+    const targetNoteId = currentNote.id;
+    const opSessionVersion = noteSessionVersionRef.current;
+    titleSaveTimerRef.current = setTimeout(() => {
+      titleSaveTimerRef.current = null;
+      void saveTitleUpdate(targetNoteId, newTitle, opSessionVersion);
+    }, 1200);
+  };
+
   const handlePinToggle = async () => {
-    if (!note) return;
-    const isPinned = !note.isPinned;
-    setNote({ ...note, isPinned });
+    const currentNote = noteRef.current;
+    if (!currentNote) return;
+    const isPinned = !currentNote.isPinned;
+    const optimistic = { ...currentNote, isPinned };
+    noteRef.current = optimistic;
+    setNote(optimistic);
     try {
-      await MobileApiClient.updateNote(note.id, { isPinned });
+      await MobileApiClient.updateNote(currentNote.id, { isPinned });
     } catch (err) {
       console.error('Failed to toggle pin', err);
     }
   };
 
   const handleDelete = async () => {
-    if (!note) return;
+    const currentNote = noteRef.current;
+    if (!currentNote) return;
+    cancelPendingSaveTimers();
     try {
-      await MobileApiClient.deleteNote(note.id);
+      await MobileApiClient.deleteNote(currentNote.id);
       onBack();
     } catch (err) {
       console.error('Failed to delete note', err);
@@ -223,6 +424,10 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
         onApplyStyle={applyStyle}
         onApplyBgColor={applyBgColor}
         onClearFormatting={clearFormatting}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -235,7 +440,19 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
           onChangeText={handleTitleChange}
         />
 
-        <MobileBlockEditor noteId={note.id} initialBlocks={blocks} onOpenNote={handleOpenNote} />
+        <MobileBlockEditor
+          noteId={note.id}
+          initialBlocks={blocks}
+          noteTitle={note.title}
+          history={history}
+          onRestoreNoteSnapshot={applyRestoredSnapshot}
+          onBlocksChange={(nextBlocks) => {
+            liveBlocksRef.current = nextBlocks;
+          }}
+          historyEpochRef={historyEpochRef}
+          editorBridgeRef={editorBridgeRef}
+          onOpenNote={handleOpenNote}
+        />
       </ScrollView>
 
       {/* Move to Space Modal */}

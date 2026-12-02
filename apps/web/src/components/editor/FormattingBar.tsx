@@ -6,8 +6,10 @@ import {
   ChevronDown,
   Highlighter,
   Italic,
+  Redo2,
   RemoveFormatting,
   Underline,
+  Undo2,
 } from 'lucide-react';
 import {
   BG_COLOR_OPTIONS,
@@ -27,6 +29,10 @@ export interface FormattingBarProps {
   onApplyStyle: (patch: Partial<InlineStyle>) => void;
   onApplyBgColor: (bg: BgColorToken) => void;
   onClearFormatting: () => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
   className?: string;
 }
 
@@ -53,6 +59,10 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
   onApplyStyle,
   onApplyBgColor,
   onClearFormatting,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
   className = '',
 }) => {
   const { isDark } = useTheme();
@@ -123,6 +133,9 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
           : 'text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/10'
     }`;
 
+  const historyBtnClass =
+    'inline-flex items-center justify-center h-7 min-w-[28px] px-1.5 rounded-lg text-xs font-medium transition text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent dark:disabled:hover:bg-transparent';
+
   return (
     <div
       ref={containerRef}
@@ -132,6 +145,37 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
       onMouseDown={preventFocusSteal}
       className={`relative flex flex-wrap items-center gap-1 px-4 sm:px-6 py-1.5 border-b border-stone-200/70 dark:border-stone-800/80 bg-stone-50/80 dark:bg-stone-900/70 text-xs select-none ${className}`}
     >
+      {/* Note-level Undo / Redo */}
+      <div className="flex items-center gap-0.5">
+        <button
+          type="button"
+          data-testid="formatting-undo-btn"
+          aria-label="Undo"
+          title="Undo (Ctrl+Z)"
+          disabled={!canUndo}
+          onMouseDown={preventFocusSteal}
+          onClick={() => onUndo?.()}
+          className={historyBtnClass}
+        >
+          <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          data-testid="formatting-redo-btn"
+          aria-label="Redo"
+          title="Redo (Ctrl+Y)"
+          disabled={!canRedo}
+          onMouseDown={preventFocusSteal}
+          onClick={() => onRedo?.()}
+          className={historyBtnClass}
+        >
+          <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="h-4 w-px bg-stone-200 dark:bg-stone-700 mx-1" aria-hidden="true" />
+
       {/* Inline style toggles */}
       <div className="flex items-center gap-0.5">
         <button

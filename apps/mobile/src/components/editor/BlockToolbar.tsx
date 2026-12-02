@@ -3,12 +3,19 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { BlockType } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
 
-interface BlockToolbarProps {
+export interface BlockToolbarProps {
   onAddBlock: (type: BlockType) => void;
   isSaving: boolean;
+  syncError?: boolean;
+  onRetrySync?: () => void;
 }
 
-export const BlockToolbar: React.FC<BlockToolbarProps> = ({ onAddBlock, isSaving }) => {
+export const BlockToolbar: React.FC<BlockToolbarProps> = ({
+  onAddBlock,
+  isSaving,
+  syncError = false,
+  onRetrySync,
+}) => {
   const { isDark, colors } = useTheme();
 
   return (
@@ -34,7 +41,24 @@ export const BlockToolbar: React.FC<BlockToolbarProps> = ({ onAddBlock, isSaving
         </TouchableOpacity>
       </View>
 
-      <Text style={[styles.statusText, { color: colors.textMuted }]}>{isSaving ? 'Saving...' : 'Saved'}</Text>
+      {isSaving ? (
+        <Text style={[styles.statusText, { color: colors.textMuted }]}>Saving...</Text>
+      ) : syncError ? (
+        <TouchableOpacity
+          testID="mobile-retry-sync-btn"
+          onPress={onRetrySync}
+          accessibilityRole="button"
+          accessibilityLabel="Sync failed, retry"
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          style={styles.retryBtn}
+        >
+          <Text style={[styles.retryText, { color: isDark ? '#fbbf24' : '#d97706' }]}>
+            Sync failed · Retry
+          </Text>
+        </TouchableOpacity>
+      ) : (
+        <Text style={[styles.statusText, { color: colors.textMuted }]}>Saved</Text>
+      )}
     </View>
   );
 };
@@ -70,5 +94,14 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     color: '#a8a29e',
+  },
+  retryBtn: {
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  retryText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
 });

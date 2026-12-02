@@ -1,5 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { NoteDto, BlockDto, BlockType, SpaceDto, NestedBlock, NestedBlockType, ColumnsBlockContent, StyleRun } from '@notebook/shared';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  NoteDto,
+  BlockDto,
+  BlockType,
+  SpaceDto,
+  NestedBlock,
+  NestedBlockType,
+  ColumnsBlockContent,
+  StyleRun,
+  HistoryCommitMode,
+  NoteSnapshot,
+  NoteSnapshotBlock,
+  toNoteSnapshot,
+} from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { TextBlock } from './blocks/TextBlock';
 import { ChecklistBlock } from './blocks/ChecklistBlock';
@@ -15,6 +28,8 @@ import {
   readPlainEditableText,
   useFormatting,
 } from './formatting/formattingContext';
+import { useWebNoteHistory } from './history/useWebNoteHistory';
+import { classifyBlockEditHistory } from './history/classifyBlockEditHistory';
 import { ColorPicker } from '../ColorPicker';
 import { SlashCommandOption } from './SlashCommandMenu';
 import { useTheme } from '../../context/ThemeContext';
@@ -59,6 +74,8 @@ interface BlockEditorModalProps {
   isMasterSidebarOpen?: boolean;
 }
 
+export { classifyBlockEditHistory } from './history/classifyBlockEditHistory';
+
 /** Builds normalized text block content while preserving non-empty inline style runs. */
 function buildTextBlockContent(
   text: string | undefined,
@@ -70,6 +87,27 @@ function buildTextBlockContent(
     level: level || 'paragraph',
     ...(Array.isArray(runs) && runs.length > 0 ? { runs } : {}),
   };
+}
+
+/** Builds a normalized single-block snapshot entry for history confirmation tracking. */
+function toSnapshotBlock(
+  id: string,
+  type: BlockType,
+  content: unknown,
+  position: number,
+  contentJson?: string,
+): NoteSnapshotBlock {
+  return toNoteSnapshot('', [
+    {
+      id,
+      type,
+      position,
+      ...(content !== undefined && typeof content === 'object' && content !== null
+        ? { content: content as any }
+        : {}),
+      ...(contentJson !== undefined ? { contentJson } : {}),
+    },
+  ]).blocks[0];
 }
 
 const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
@@ -127,6 +165,235 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [dragOverRightBlockId, setDragOverRightBlockId] = useState<string | null>(null);
 
+  const [linkedNoteId, setLinkedNoteId] = useState<string | null>(null);
+  const prevInitialNoteIdRef = useRef(initialNote.id);
+  const propNoteSwitched = prevInitialNoteIdRef.current !== initialNote.id;
+  if (propNoteSwitched) {
+    prevInitialNoteIdRef.current = initialNote.id;
+    if (linkedNoteId !== null) {
+      setLinkedNoteId(null);
+    }
+  }
+  const historyNoteId = propNoteSwitched ? initialNote.id : (linkedNoteId ?? initialNote.id);
+  const historyNoteIdRef = useRef(historyNoteId);
+  historyNoteIdRef.current = historyNoteId;
+  const [pendingInitTick, setPendingInitTick] = useState(0);
+
+  const blockSaveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const metaSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const currentNoteIdRef = useRef<string>(initialNote.id);
+  const noteSessionVersionRef = useRef(0);
+  const historyEpochRef = useRef(0);
+  const isComponentMountedRef = useRef(true);
+  const remappedBlockIdsRef = useRef<Map<string, string>>(new Map());
+  const hasPendingUndoSyncRef = useRef(false);
+  const activeStructuralOpsRef = useRef(0);
+  const pendingHistoryInitRef = useRef<{ noteId: string; snapshot: NoteSnapshot } | null>(null);
+  const blocksRef = useRef<BlockDto[]>(blocks);
+  blocksRef.current = blocks;
+  const noteRef = useRef<NoteDto>(note);
+  noteRef.current = note;
+
+  useEffect(() => {
+    isComponentMountedRef.current = true;
+    return () => {
+      isComponentMountedRef.current = false;
+    };
+  }, []);
+
+  const isNoteOpActive = useCallback((opNoteId: string, opSessionVersion: number) => {
+    return (
+      isComponentMountedRef.current &&
+      currentNoteIdRef.current === opNoteId &&
+      noteSessionVersionRef.current === opSessionVersion
+    );
+  }, []);
+
+  const resolveLiveBlockId = useCallback((id: string): string => {
+    let current = id;
+    const seen = new Set<string>();
+    while (remappedBlockIdsRef.current.has(current) && !seen.has(current)) {
+      seen.add(current);
+      current = remappedBlockIdsRef.current.get(current)!;
+    }
+    return current;
+  }, []);
+
+  const clearBlockSaveTimer = useCallback(
+    (blockId: string) => {
+      const liveId = resolveLiveBlockId(blockId);
+      for (const candidateId of new Set([blockId, liveId])) {
+        if (blockSaveTimers.current[candidateId]) {
+          clearTimeout(blockSaveTimers.current[candidateId]);
+          delete blockSaveTimers.current[candidateId];
+        }
+      }
+    },
+    [resolveLiveBlockId],
+  );
+
+  const migrateBlockSaveTimer = useCallback((oldId: string, newId: string) => {
+    if (oldId === newId || !blockSaveTimers.current[oldId]) {
+      return;
+    }
+    blockSaveTimers.current[newId] = blockSaveTimers.current[oldId];
+    delete blockSaveTimers.current[oldId];
+  }, []);
+
+  const cancelPendingNoteSaveTimers = useCallback(() => {
+    historyEpochRef.current += 1;
+    Object.values(blockSaveTimers.current).forEach((t) => clearTimeout(t));
+    blockSaveTimers.current = {};
+    if (metaSaveTimer.current) {
+      clearTimeout(metaSaveTimer.current);
+      metaSaveTimer.current = null;
+    }
+  }, []);
+
+  const handleHistoryBlockIdRemap = useCallback(
+    (oldId: string, newId: string) => {
+      if (oldId === newId) return;
+      remappedBlockIdsRef.current.set(oldId, newId);
+      migrateBlockSaveTimer(oldId, newId);
+
+      const currentBlocks = blocksRef.current;
+      if (currentBlocks.some((b) => b.id === oldId)) {
+        const nextBlocks = currentBlocks.map((b) => (b.id === oldId ? { ...b, id: newId } : b));
+        blocksRef.current = nextBlocks;
+        setBlocks(nextBlocks);
+        const nextNote = { ...noteRef.current, blocks: nextBlocks };
+        noteRef.current = nextNote;
+        setNote(nextNote);
+        onNoteUpdated(nextNote);
+      }
+      setActiveMenuBlockId((prev) => (prev === oldId ? newId : prev));
+    },
+    [migrateBlockSaveTimer, onNoteUpdated],
+  );
+
+  const history = useWebNoteHistory({
+    noteId: historyNoteId,
+    onBeforeReconcile: cancelPendingNoteSaveTimers,
+    onBlocksRemapped: handleHistoryBlockIdRemap,
+    onSyncSettled: () => {
+      hasPendingUndoSyncRef.current = false;
+      setLastSaved(new Date());
+    },
+  });
+
+  useEffect(() => {
+    if (!history.isSyncing) {
+      hasPendingUndoSyncRef.current = false;
+    }
+  }, [history.isSyncing]);
+
+  const seedOrQueueHistoryInit = useCallback(
+    (targetId: string, snapshot: NoteSnapshot) => {
+      historyEpochRef.current += 1;
+      if (historyNoteIdRef.current === targetId) {
+        pendingHistoryInitRef.current = null;
+        history.initialize(snapshot);
+      } else {
+        pendingHistoryInitRef.current = { noteId: targetId, snapshot };
+        setPendingInitTick((t) => t + 1);
+      }
+    },
+    [history],
+  );
+
+  useEffect(() => {
+    const pending = pendingHistoryInitRef.current;
+    if (pending && pending.noteId === historyNoteId) {
+      pendingHistoryInitRef.current = null;
+      history.initialize(pending.snapshot);
+    }
+  }, [historyNoteId, history, pendingInitTick]);
+
+  const runSerializedStructuralOp = useCallback(
+    (task: () => Promise<void>): Promise<void> => {
+      activeStructuralOpsRef.current += 1;
+      return history.enqueueStructuralOp(task).finally(() => {
+        activeStructuralOpsRef.current = Math.max(0, activeStructuralOpsRef.current - 1);
+      });
+    },
+    [history],
+  );
+
+  const isHistoryQueueBusy = useCallback(
+    () =>
+      history.isSyncing ||
+      hasPendingUndoSyncRef.current ||
+      activeStructuralOpsRef.current > 0,
+    [history.isSyncing],
+  );
+
+  const applyRestoredSnapshot = useCallback(
+    (snapshot: NoteSnapshot) => {
+      const targetNoteId = currentNoteIdRef.current;
+      const existingById = new Map(blocksRef.current.map((b) => [b.id, b]));
+      const restoredBlocks: BlockDto[] = snapshot.blocks.map((b, idx) => {
+        const existing = existingById.get(b.id);
+        return {
+          id: b.id,
+          noteId: targetNoteId,
+          type: b.type,
+          content: b.content,
+          contentJson: JSON.stringify(b.content),
+          position: idx,
+          createdAt: existing?.createdAt ?? '',
+          updatedAt: existing?.updatedAt ?? '',
+        } as BlockDto & { contentJson: string };
+      });
+
+      blocksRef.current = restoredBlocks;
+      setBlocks(restoredBlocks);
+
+      const nextNote: NoteDto = {
+        ...noteRef.current,
+        title: snapshot.title,
+        blocks: restoredBlocks,
+      };
+      noteRef.current = nextNote;
+      setNote(nextNote);
+      onNoteUpdated(nextNote);
+
+      setActiveMenuBlockId((prev) =>
+        prev && !restoredBlocks.some((b) => b.id === prev) ? null : prev,
+      );
+    },
+    [onNoteUpdated],
+  );
+
+  const handleUndo = useCallback(() => {
+    hasPendingUndoSyncRef.current = true;
+    const restored = history.undo();
+    if (!restored) {
+      hasPendingUndoSyncRef.current = false;
+      return;
+    }
+    applyRestoredSnapshot(restored);
+  }, [applyRestoredSnapshot, history]);
+
+  const handleRedo = useCallback(() => {
+    hasPendingUndoSyncRef.current = true;
+    const restored = history.redo();
+    if (!restored) {
+      hasPendingUndoSyncRef.current = false;
+      return;
+    }
+    applyRestoredSnapshot(restored);
+  }, [applyRestoredSnapshot, history]);
+
+  const handleRetrySync = useCallback(() => {
+    hasPendingUndoSyncRef.current = true;
+    void history.retrySync();
+  }, [history]);
+
+  const handleUndoRef = useRef(handleUndo);
+  handleUndoRef.current = handleUndo;
+  const handleRedoRef = useRef(handleRedo);
+  handleRedoRef.current = handleRedo;
+
   useEffect(() => {
     const resetLocalDragState = () => {
       setDraggedIndex(null);
@@ -168,24 +435,31 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     } catch {}
   };
 
-  const blockSaveTimers = useRef<Record<string, any>>({});
-  const metaSaveTimer = useRef<any>(null);
-  const currentNoteIdRef = useRef<string>(initialNote.id);
-  const blocksRef = useRef<BlockDto[]>(blocks);
-  blocksRef.current = blocks;
-  const noteRef = useRef<NoteDto>(note);
-  noteRef.current = note;
-
   // Clean up debounce timers on unmount
   useEffect(() => {
     return () => {
-      Object.values(blockSaveTimers.current).forEach(t => clearTimeout(t));
-      blockSaveTimers.current = {};
-      if (metaSaveTimer.current) {
-        clearTimeout(metaSaveTimer.current);
-        metaSaveTimer.current = null;
+      cancelPendingNoteSaveTimers();
+    };
+  }, [cancelPendingNoteSaveTimers]);
+
+  // Global keyboard shortcuts for whole-note Undo / Redo while editor is mounted
+  useEffect(() => {
+    const handleHistoryKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.isComposing || e.keyCode === 229 || e.altKey) return;
+      if (!e.ctrlKey && !e.metaKey) return;
+
+      const key = (e.key || '').toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndoRef.current();
+      } else if ((key === 'y' && !e.shiftKey) || (key === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        handleRedoRef.current();
       }
     };
+    window.addEventListener('keydown', handleHistoryKeyDown);
+    return () => window.removeEventListener('keydown', handleHistoryKeyDown);
   }, []);
 
   useEffect(() => {
@@ -212,38 +486,50 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   // Load full note with blocks
   useEffect(() => {
     let isMounted = true;
+    let starterTimer: ReturnType<typeof setTimeout> | null = null;
     const targetNoteId = initialNote.id;
     const isSameNote = currentNoteIdRef.current === targetNoteId;
 
     if (!isSameNote) {
       // Clear pending debounced saves when switching to a different note
-      Object.values(blockSaveTimers.current).forEach(t => clearTimeout(t));
-      blockSaveTimers.current = {};
-      if (metaSaveTimer.current) {
-        clearTimeout(metaSaveTimer.current);
-        metaSaveTimer.current = null;
-      }
+      cancelPendingNoteSaveTimers();
+      noteSessionVersionRef.current += 1;
+      remappedBlockIdsRef.current.clear();
+      hasPendingUndoSyncRef.current = false;
+      activeStructuralOpsRef.current = 0;
       currentNoteIdRef.current = targetNoteId;
     }
+
+    // Seed initial baseline immediately so fallback/skip paths keep consistent history
+    const initialSeedSnapshot = toNoteSnapshot(initialNote.title, initialNote.blocks || []);
+    seedOrQueueHistoryInit(targetNoteId, initialSeedSnapshot);
 
     const fetchNote = async () => {
       try {
         setLoading(true);
         const data = await ApiClient.getNote(targetNoteId);
         if (isMounted && currentNoteIdRef.current === targetNoteId) {
+          noteRef.current = data;
           setNote(data);
           const loadedBlocks = data.blocks || [];
-          setBlocks(prev => {
-            if (isSameNote && prev.length > (initialNote.blocks?.length || 0)) {
-              return prev;
-            }
-            return loadedBlocks;
-          });
+          const shouldSkipBlocksUpdate =
+            isSameNote && blocksRef.current.length > (initialNote.blocks?.length || 0);
+          if (!shouldSkipBlocksUpdate) {
+            blocksRef.current = loadedBlocks;
+            setBlocks(loadedBlocks);
+            seedOrQueueHistoryInit(targetNoteId, toNoteSnapshot(data.title, loadedBlocks));
+          }
           onNoteUpdated(data);
           // If note is brand new or has 0 blocks, add a ready text block so user can type immediately
           if (loadedBlocks.length === 0) {
-            setTimeout(() => {
-              if (isMounted && currentNoteIdRef.current === targetNoteId) handleAddBlock('text');
+            starterTimer = setTimeout(() => {
+              if (
+                isMounted &&
+                currentNoteIdRef.current === targetNoteId &&
+                blocksRef.current.length === 0
+              ) {
+                void handleAddBlock('text', undefined, { recordHistory: false });
+              }
             }, 50);
           }
         }
@@ -256,12 +542,11 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     fetchNote();
     return () => {
       isMounted = false;
-      Object.values(blockSaveTimers.current).forEach(t => clearTimeout(t));
-      blockSaveTimers.current = {};
-      if (metaSaveTimer.current) {
-        clearTimeout(metaSaveTimer.current);
-        metaSaveTimer.current = null;
+      if (starterTimer) {
+        clearTimeout(starterTimer);
+        starterTimer = null;
       }
+      cancelPendingNoteSaveTimers();
     };
   }, [initialNote.id]);
 
@@ -291,9 +576,12 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   }, []);
 
   const handleMoveToSpace = async (targetSpaceId: string | null) => {
+    const opNoteId = currentNoteIdRef.current;
     try {
-      await ApiClient.moveNote(note.id, targetSpaceId);
-      const updated = { ...note, spaceId: targetSpaceId };
+      await ApiClient.moveNote(opNoteId, targetSpaceId);
+      if (currentNoteIdRef.current !== opNoteId) return;
+      const updated = { ...noteRef.current, spaceId: targetSpaceId };
+      noteRef.current = updated;
       setNote(updated);
       onNoteUpdated(updated);
       setShowSpacePicker(false);
@@ -312,28 +600,36 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     }
 
     // Flush any pending debounces before navigating
-    Object.values(blockSaveTimers.current).forEach(t => clearTimeout(t));
-    blockSaveTimers.current = {};
-    if (metaSaveTimer.current) {
-      clearTimeout(metaSaveTimer.current);
-      metaSaveTimer.current = null;
-    }
+    cancelPendingNoteSaveTimers();
+    pendingHistoryInitRef.current = null;
+    noteSessionVersionRef.current += 1;
+    remappedBlockIdsRef.current.clear();
+    hasPendingUndoSyncRef.current = false;
+    activeStructuralOpsRef.current = 0;
 
     currentNoteIdRef.current = targetId;
 
     if (onOpenNote) {
       onOpenNote(targetId);
     } else {
+      setLinkedNoteId(targetId);
       try {
         setLoading(true);
         const nextNote = await ApiClient.getNote(targetId);
+        if (currentNoteIdRef.current !== targetId) return;
+        const nextBlocks = nextNote.blocks || [];
+        noteRef.current = nextNote;
+        blocksRef.current = nextBlocks;
         setNote(nextNote);
-        setBlocks(nextNote.blocks || []);
+        setBlocks(nextBlocks);
         onNoteUpdated(nextNote);
+        seedOrQueueHistoryInit(targetId, toNoteSnapshot(nextNote.title, nextBlocks));
       } catch (err) {
         console.error('Failed to open linked note', err);
       } finally {
-        setLoading(false);
+        if (currentNoteIdRef.current === targetId) {
+          setLoading(false);
+        }
       }
     }
   };
@@ -341,17 +637,34 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   // Debounce helper for title and color
   const saveNoteMeta = async (updates: Partial<NoteDto>) => {
     const targetNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
+    const opHistoryEpoch = historyEpochRef.current;
     setIsSaving(true);
-    const updatedNote = { ...note, ...updates };
+    const updatedNote = { ...noteRef.current, ...updates };
     // Optimistically update parent state immediately
     onNoteUpdated(updatedNote);
     try {
       const serverUpdated = await ApiClient.updateNote(targetNoteId, updates);
-      if (currentNoteIdRef.current !== targetNoteId) {
+      if (!isNoteOpActive(targetNoteId, opSessionVersion)) {
         return;
       }
-      setNote(prev => ({ ...prev, ...serverUpdated }));
-      onNoteUpdated({ ...updatedNote, ...serverUpdated });
+      const isTitleUpdate = typeof updates.title === 'string';
+      if (isTitleUpdate) {
+        history.markConfirmedStep({ type: 'title', title: updates.title! });
+        if (opHistoryEpoch !== historyEpochRef.current) {
+          handleRetrySync();
+        }
+      }
+      const baseNote = noteRef.current;
+      const merged = { ...baseNote, ...serverUpdated };
+      if (isTitleUpdate && baseNote.title !== updates.title) {
+        merged.title = baseNote.title;
+      } else if (!isTitleUpdate) {
+        merged.title = baseNote.title;
+      }
+      noteRef.current = merged;
+      setNote(merged);
+      onNoteUpdated(merged);
       setLastSaved(new Date());
     } catch (err) {
       console.error('Failed to update note meta', err);
@@ -363,29 +676,34 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   };
 
   const handleTitleChange = (newTitle: string) => {
-    const updated = { ...note, title: newTitle };
+    const updated = { ...noteRef.current, title: newTitle };
+    noteRef.current = updated;
     setNote(updated);
     onNoteUpdated(updated);
+    history.recordSnapshot(toNoteSnapshot(newTitle, blocksRef.current), 'coalesce', 'title');
 
     if (metaSaveTimer.current) clearTimeout(metaSaveTimer.current);
     metaSaveTimer.current = setTimeout(() => {
-      saveNoteMeta({ title: newTitle });
+      metaSaveTimer.current = null;
+      void saveNoteMeta({ title: newTitle });
     }, 800);
   };
 
   const handleColorChange = (newColor: string) => {
-    const updated = { ...note, color: newColor };
+    const updated = { ...noteRef.current, color: newColor };
+    noteRef.current = updated;
     setNote(updated);
     onNoteUpdated(updated);
-    saveNoteMeta({ color: newColor });
+    void saveNoteMeta({ color: newColor });
   };
 
   const handlePinToggle = () => {
-    const updatedPinned = !note.isPinned;
-    const updated = { ...note, isPinned: updatedPinned };
+    const updatedPinned = !noteRef.current.isPinned;
+    const updated = { ...noteRef.current, isPinned: updatedPinned };
+    noteRef.current = updated;
     setNote(updated);
     onNoteUpdated(updated);
-    saveNoteMeta({ isPinned: updatedPinned });
+    void saveNoteMeta({ isPinned: updatedPinned });
   };
 
   const handleArchiveCurrentNote = async () => {
@@ -414,7 +732,11 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     onClose();
   };
 
-  const handleAddBlock = async (type: BlockType, extraContent?: any) => {
+  const handleAddBlock = async (
+    type: BlockType,
+    extraContent?: any,
+    options?: { recordHistory?: boolean },
+  ) => {
     let initialContentJson = '{}';
     if (type === 'text') {
       initialContentJson = JSON.stringify(
@@ -454,53 +776,111 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     }
 
     const opNoteId = currentNoteIdRef.current;
-    try {
-      setIsSaving(true);
-      const newBlock = await ApiClient.addBlock(
-        opNoteId,
-        type,
-        initialContentJson,
-        blocksRef.current.length
-      );
-      if (currentNoteIdRef.current !== opNoteId) return;
+    const opSessionVersion = noteSessionVersionRef.current;
+    const executeAdd = async () => {
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+      try {
+        setIsSaving(true);
+        const newBlock = await ApiClient.addBlock(
+          opNoteId,
+          type,
+          initialContentJson,
+          blocksRef.current.length
+        );
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
 
-      const raw = (newBlock as any).contentJson ?? initialContentJson;
-      let parsed: any = raw;
-      if (typeof raw === 'string') {
-        try {
-          parsed = JSON.parse(raw);
-        } catch {
-          parsed = {};
+        const raw = (newBlock as any).contentJson ?? initialContentJson;
+        let parsed: any = raw;
+        if (typeof raw === 'string') {
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            parsed = {};
+          }
+        }
+        const normalizedBlock: any = {
+          ...newBlock,
+          contentJson: raw,
+          content: parsed
+        };
+
+        const nextBlocks = [...blocksRef.current, normalizedBlock];
+        blocksRef.current = nextBlocks;
+        setBlocks(nextBlocks);
+        const nextNote = { ...noteRef.current, blocks: nextBlocks };
+        noteRef.current = nextNote;
+        onNoteUpdated(nextNote);
+
+        const nextSnapshot = toNoteSnapshot(noteRef.current.title, nextBlocks);
+        const addedSnapBlock = nextSnapshot.blocks[nextSnapshot.blocks.length - 1];
+        if (options?.recordHistory === false) {
+          historyEpochRef.current += 1;
+          history.resetBaseline(nextSnapshot);
+        } else {
+          history.recordSnapshot(nextSnapshot, 'discrete');
+        }
+        if (addedSnapBlock) {
+          history.markConfirmedStep({
+            type: 'add',
+            block: addedSnapBlock,
+            targetIndex: nextBlocks.length - 1,
+          });
+        }
+        setLastSaved(new Date());
+      } catch (err) {
+        console.error('Failed to add block', err);
+      } finally {
+        if (currentNoteIdRef.current === opNoteId) {
+          setIsSaving(false);
         }
       }
-      const normalizedBlock: any = {
-        ...newBlock,
-        contentJson: raw,
-        content: parsed
-      };
+    };
 
-      const nextBlocks = [...blocksRef.current, normalizedBlock];
-      blocksRef.current = nextBlocks;
-      setBlocks(nextBlocks);
-      onNoteUpdated({ ...noteRef.current, blocks: nextBlocks });
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to add block', err);
-    } finally {
-      if (currentNoteIdRef.current === opNoteId) {
-        setIsSaving(false);
-      }
+    if (options?.recordHistory === false) {
+      await executeAdd();
+    } else {
+      await runSerializedStructuralOp(executeAdd);
     }
   };
 
-  const saveBlock = async (targetNoteId: string, blockId: string, contentJson: string) => {
-    if (currentNoteIdRef.current !== targetNoteId) return;
+  const saveBlock = async (
+    targetNoteId: string,
+    blockId: string,
+    contentJson: string,
+    blockType?: BlockType,
+  ) => {
+    const opSessionVersion = noteSessionVersionRef.current;
+    const opHistoryEpoch = historyEpochRef.current;
+    const liveBlockId = resolveLiveBlockId(blockId);
+    if (!isNoteOpActive(targetNoteId, opSessionVersion)) return;
     setIsSaving(true);
     try {
-      await ApiClient.patchBlock(blockId, { contentJson });
-      if (currentNoteIdRef.current === targetNoteId) {
-        setLastSaved(new Date());
+      await ApiClient.patchBlock(liveBlockId, { contentJson });
+      if (!isNoteOpActive(targetNoteId, opSessionVersion)) return;
+      const resolvedIdAfterAwait = resolveLiveBlockId(liveBlockId);
+      const matchedBlock = blocksRef.current.find(b => b.id === resolvedIdAfterAwait);
+      let parsedContent: unknown = matchedBlock?.content;
+      try {
+        parsedContent = JSON.parse(contentJson);
+      } catch {
+        // fallback to matched block content
       }
+      if (matchedBlock || (parsedContent && typeof parsedContent === 'object')) {
+        history.markConfirmedStep({
+          type: 'patch',
+          block: toSnapshotBlock(
+            resolvedIdAfterAwait,
+            blockType ?? matchedBlock?.type ?? 'text',
+            parsedContent,
+            matchedBlock ? blocksRef.current.indexOf(matchedBlock) : 0,
+            contentJson,
+          ),
+        });
+        if (opHistoryEpoch !== historyEpochRef.current) {
+          handleRetrySync();
+        }
+      }
+      setLastSaved(new Date());
     } catch (err) {
       console.error('Failed to auto-save block', err);
     } finally {
@@ -510,74 +890,178 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     }
   };
 
-  const handleBlockChange = (blockId: string, updatedContent: any) => {
+  const handleBlockChange = (
+    blockId: string,
+    updatedContent: any,
+    options?: { historyMode?: HistoryCommitMode },
+  ) => {
     const targetNoteId = currentNoteIdRef.current;
+    const liveBlockId = resolveLiveBlockId(blockId);
+    const prevBlock = blocksRef.current.find(b => b.id === blockId || b.id === liveBlockId);
+    const targetId = prevBlock?.id ?? liveBlockId;
     const contentJson = JSON.stringify(updatedContent);
     const nextBlocks = blocksRef.current.map(b =>
-      b.id === blockId ? ({ ...b, content: updatedContent, contentJson } as any) : b
+      b.id === targetId ? ({ ...b, content: updatedContent, contentJson } as any) : b
     );
     blocksRef.current = nextBlocks;
     setBlocks(nextBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: nextBlocks });
 
-    // Debounced autosave
-    if (blockSaveTimers.current[blockId]) {
-      clearTimeout(blockSaveTimers.current[blockId]);
+    if (prevBlock) {
+      const classified = options?.historyMode
+        ? { mode: options.historyMode }
+        : classifyBlockEditHistory(prevBlock, updatedContent);
+      history.recordSnapshot(
+        toNoteSnapshot(noteRef.current.title, nextBlocks),
+        classified.mode,
+        classified.coalesceKey,
+      );
     }
 
-    blockSaveTimers.current[blockId] = setTimeout(() => {
-      saveBlock(targetNoteId, blockId, contentJson);
+    // Debounced autosave
+    clearBlockSaveTimer(targetId);
+
+    const capturedBlockType = prevBlock?.type;
+    blockSaveTimers.current[targetId] = setTimeout(() => {
+      const resolvedId = resolveLiveBlockId(targetId);
+      delete blockSaveTimers.current[targetId];
+      delete blockSaveTimers.current[resolvedId];
+      void saveBlock(targetNoteId, resolvedId, contentJson, capturedBlockType);
     }, 800);
   };
 
-  const clearBlockSaveTimer = (blockId: string) => {
-    if (blockSaveTimers.current[blockId]) {
-      clearTimeout(blockSaveTimers.current[blockId]);
-      delete blockSaveTimers.current[blockId];
+  const finalizeOptimisticCreatedBlock = async ({
+    opNoteId,
+    opSessionVersion,
+    tempId,
+    created,
+    type,
+    fallbackContent,
+    fallbackContentJson,
+    targetIndex,
+  }: {
+    opNoteId: string;
+    opSessionVersion: number;
+    tempId: string;
+    created: any;
+    type: BlockType;
+    fallbackContent: any;
+    fallbackContentJson: string;
+    targetIndex: number;
+  }): Promise<{ createdId: string; stillPresent: boolean }> => {
+    if (!isNoteOpActive(opNoteId, opSessionVersion)) {
+      return { createdId: created.id, stillPresent: false };
     }
-  };
 
-  const mergeCreatedBlockWithLive = (
-    created: any,
-    liveBlock: BlockDto | undefined,
-    fallbackContent: any,
-    fallbackContentJson: string,
-    opNoteId: string
-  ): any => {
-    const liveContent = liveBlock ? (liveBlock as any).content : undefined;
-    const liveContentJson = liveBlock ? (liveBlock as any).contentJson : undefined;
-    if (liveBlock && liveContentJson && liveContentJson !== fallbackContentJson) {
-      clearBlockSaveTimer(liveBlock.id);
-      if (currentNoteIdRef.current === opNoteId) {
-        void ApiClient.patchBlock(created.id, { contentJson: liveContentJson });
-      }
+    const liveTempBlock = blocksRef.current.find(b => b.id === tempId);
+    const liveTempContent = liveTempBlock ? (liveTempBlock as any).content : undefined;
+    const liveTempContentJson = liveTempBlock ? (liveTempBlock as any).contentJson : undefined;
+    const hasLiveDivergence = Boolean(
+      liveTempBlock && liveTempContentJson && liveTempContentJson !== fallbackContentJson,
+    );
+
+    if (hasLiveDivergence) {
+      clearBlockSaveTimer(tempId);
+    } else {
+      migrateBlockSaveTimer(tempId, created.id);
     }
+
+    remappedBlockIdsRef.current.set(tempId, created.id);
+    history.remapBlockId(tempId, created.id);
+    history.markConfirmedStep({
+      type: 'add',
+      block: toSnapshotBlock(created.id, type, fallbackContent, targetIndex, fallbackContentJson),
+      targetIndex,
+    });
+
+    const finalBlocks = blocksRef.current.map(b =>
+      b.id === tempId
+        ? {
+            ...created,
+            content: liveTempContent ?? fallbackContent,
+            contentJson: liveTempContentJson ?? fallbackContentJson,
+          }
+        : b,
+    );
+    blocksRef.current = finalBlocks;
+    setBlocks(finalBlocks);
+    const nextNote = { ...noteRef.current, blocks: finalBlocks };
+    noteRef.current = nextNote;
+    onNoteUpdated(nextNote);
+    setActiveMenuBlockId(prev => (prev === tempId ? created.id : prev));
+
+    if (hasLiveDivergence && liveTempBlock) {
+      await ApiClient.patchBlock(created.id, { contentJson: liveTempContentJson });
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) {
+        return { createdId: created.id, stillPresent: false };
+      }
+      const liveIdx = Math.max(0, blocksRef.current.findIndex(b => b.id === created.id));
+      history.markConfirmedStep({
+        type: 'patch',
+        block: toSnapshotBlock(created.id, type, liveTempContent, liveIdx, liveTempContentJson),
+      });
+    }
+
     return {
-      ...created,
-      content: liveContent ?? fallbackContent,
-      contentJson: liveContentJson ?? fallbackContentJson,
+      createdId: created.id,
+      stillPresent: blocksRef.current.some(b => b.id === created.id),
     };
   };
 
+  const runDirectOrSerializedOp = (task: () => Promise<void>): Promise<void> => {
+    if (isHistoryQueueBusy()) {
+      return runSerializedStructuralOp(task);
+    }
+    const directPromise = task();
+    return runSerializedStructuralOp(() => directPromise);
+  };
+
+  const persistTopLevelReorder = (
+    opNoteId: string,
+    opSessionVersion: number,
+    orderedBlocks: BlockDto[],
+  ) =>
+    runDirectOrSerializedOp(async () => {
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+      const orderIds = orderedBlocks.map(b => resolveLiveBlockId(b.id));
+      try {
+        await ApiClient.reorderBlocks(opNoteId, orderIds);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        history.markConfirmedStep({ type: 'reorder', finalOrderIds: orderIds });
+        setLastSaved(new Date());
+      } catch (err) {
+        console.error('Failed to reorder blocks', err);
+      }
+    });
+
   const handleDeleteBlock = async (blockId: string) => {
     const opNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
+    const liveBlockId = resolveLiveBlockId(blockId);
     clearBlockSaveTimer(blockId);
-    const remaining = blocksRef.current.filter(b => b.id !== blockId);
+    const remaining = blocksRef.current.filter(b => b.id !== blockId && b.id !== liveBlockId);
     blocksRef.current = remaining;
     setBlocks(remaining);
     onNoteUpdated({ ...noteRef.current, blocks: remaining });
+    history.recordSnapshot(toNoteSnapshot(noteRef.current.title, remaining), 'discrete');
 
-    try {
-      await ApiClient.deleteBlock(blockId);
-      if (currentNoteIdRef.current !== opNoteId) return;
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to delete block', err);
-    }
+    await runDirectOrSerializedOp(async () => {
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+      const resolvedDeleteId = resolveLiveBlockId(liveBlockId);
+      try {
+        await ApiClient.deleteBlock(resolvedDeleteId);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        history.markConfirmedStep({ type: 'delete', id: resolvedDeleteId });
+        setLastSaved(new Date());
+      } catch (err) {
+        console.error('Failed to delete block', err);
+      }
+    });
   };
 
   const handleMoveBlock = async (index: number, direction: 'up' | 'down') => {
     const opNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
     const currentBlocks = blocksRef.current;
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= currentBlocks.length) return;
@@ -589,14 +1073,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     blocksRef.current = newBlocks;
     setBlocks(newBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: newBlocks });
+    history.recordSnapshot(toNoteSnapshot(noteRef.current.title, newBlocks), 'discrete');
 
-    try {
-      await ApiClient.reorderBlocks(opNoteId, newBlocks.map(b => b.id));
-      if (currentNoteIdRef.current !== opNoteId) return;
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to reorder blocks', err);
-    }
+    await persistTopLevelReorder(opNoteId, opSessionVersion, newBlocks);
   };
 
   const handleConvertBlock = async (
@@ -605,6 +1084,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     targetLevel?: 'paragraph' | 'h1' | 'h2' | 'h3'
   ) => {
     const opNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
     const blockIndex = blocksRef.current.findIndex(b => b.id === blockId);
     if (blockIndex === -1) return;
     const currentBlock = blocksRef.current[blockIndex];
@@ -626,7 +1106,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     // If both source and target are 'text', update in-place without recreating block
     if (currentBlock.type === 'text' && targetType === 'text') {
       const newContent = buildTextBlockContent(extractedText, targetLevel, parsedContent?.runs);
-      handleBlockChange(blockId, newContent);
+      handleBlockChange(blockId, newContent, { historyMode: 'discrete' });
       setActiveMenuBlockId(null);
       setMenuAnchorEl(null);
       return;
@@ -656,37 +1136,54 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     blocksRef.current = nextBlocks;
     setBlocks(nextBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: nextBlocks });
+    history.recordSnapshot(toNoteSnapshot(noteRef.current.title, nextBlocks), 'discrete');
     setActiveMenuBlockId(null);
     setMenuAnchorEl(null);
 
-    try {
-      setIsSaving(true);
-      await ApiClient.deleteBlock(blockId);
-      if (currentNoteIdRef.current !== opNoteId) return;
-      const created = await ApiClient.addBlock(opNoteId, targetType, contentJson, blockIndex);
-      if (currentNoteIdRef.current !== opNoteId) return;
-      const finalBlocks = blocksRef.current.map(b =>
-        b.id === tempId
-          ? mergeCreatedBlockWithLive(created, b, newContentObj, contentJson, opNoteId)
-          : b
-      );
-      blocksRef.current = finalBlocks;
-      setBlocks(finalBlocks);
-      onNoteUpdated({ ...noteRef.current, blocks: finalBlocks });
-      await ApiClient.reorderBlocks(opNoteId, finalBlocks.map(b => b.id));
-      if (currentNoteIdRef.current !== opNoteId) return;
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to convert block', err);
-    } finally {
-      if (currentNoteIdRef.current === opNoteId) {
-        setIsSaving(false);
+    await runSerializedStructuralOp(async () => {
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+      const liveSourceId = resolveLiveBlockId(blockId);
+      try {
+        setIsSaving(true);
+        await ApiClient.deleteBlock(liveSourceId);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        history.markConfirmedStep({ type: 'delete', id: liveSourceId });
+
+        const created = await ApiClient.addBlock(opNoteId, targetType, contentJson, blockIndex);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+        const { stillPresent } = await finalizeOptimisticCreatedBlock({
+          opNoteId,
+          opSessionVersion,
+          tempId,
+          created,
+          type: targetType,
+          fallbackContent: newContentObj,
+          fallbackContentJson: contentJson,
+          targetIndex: blockIndex,
+        });
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+        if (stillPresent) {
+          const orderIds = blocksRef.current.map(b => b.id);
+          await ApiClient.reorderBlocks(opNoteId, orderIds);
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+          history.markConfirmedStep({ type: 'reorder', finalOrderIds: orderIds });
+        }
+        setLastSaved(new Date());
+      } catch (err) {
+        console.error('Failed to convert block', err);
+      } finally {
+        if (currentNoteIdRef.current === opNoteId) {
+          setIsSaving(false);
+        }
       }
-    }
+    });
   };
 
   const handleDuplicateBlock = async (blockId: string) => {
     const opNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
     const blockIndex = blocksRef.current.findIndex(b => b.id === blockId);
     if (blockIndex === -1) return;
     const currentBlock = blocksRef.current[blockIndex];
@@ -694,31 +1191,50 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     const clonedContent = cloneBlockContentWithFreshIds(currentBlock.type, rawContent);
     const clonedJson = JSON.stringify(clonedContent);
 
-    try {
-      setIsSaving(true);
-      const created = await ApiClient.addBlock(opNoteId, currentBlock.type, clonedJson, blockIndex + 1);
-      if (currentNoteIdRef.current !== opNoteId) return;
-      const newBlock: any = { ...created, content: clonedContent, contentJson: clonedJson };
+    await runSerializedStructuralOp(async () => {
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+      try {
+        setIsSaving(true);
+        const liveIdx = blocksRef.current.findIndex(b => b.id === resolveLiveBlockId(blockId));
+        const insertAt = liveIdx !== -1 ? liveIdx + 1 : Math.min(blockIndex + 1, blocksRef.current.length);
+        const created = await ApiClient.addBlock(opNoteId, currentBlock.type, clonedJson, insertAt);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        const newBlock: any = { ...created, content: clonedContent, contentJson: clonedJson };
 
-      const latestBlocks = blocksRef.current;
-      const insertAt = Math.min(blockIndex + 1, latestBlocks.length);
-      const newBlocks = [...latestBlocks];
-      newBlocks.splice(insertAt, 0, newBlock);
-      blocksRef.current = newBlocks;
-      setBlocks(newBlocks);
-      onNoteUpdated({ ...noteRef.current, blocks: newBlocks });
-      await ApiClient.reorderBlocks(opNoteId, newBlocks.map(b => b.id));
-      if (currentNoteIdRef.current !== opNoteId) return;
-      setActiveMenuBlockId(null);
-      setMenuAnchorEl(null);
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to duplicate block', err);
-    } finally {
-      if (currentNoteIdRef.current === opNoteId) {
-        setIsSaving(false);
+        const latestBlocks = blocksRef.current;
+        const clampedInsertAt = Math.min(insertAt, latestBlocks.length);
+        const newBlocks = [...latestBlocks];
+        newBlocks.splice(clampedInsertAt, 0, newBlock);
+        blocksRef.current = newBlocks;
+        setBlocks(newBlocks);
+        onNoteUpdated({ ...noteRef.current, blocks: newBlocks });
+
+        const nextSnapshot = toNoteSnapshot(noteRef.current.title, newBlocks);
+        history.recordSnapshot(nextSnapshot, 'discrete');
+        const addedSnapBlock = nextSnapshot.blocks[clampedInsertAt];
+        if (addedSnapBlock) {
+          history.markConfirmedStep({
+            type: 'add',
+            block: addedSnapBlock,
+            targetIndex: clampedInsertAt,
+          });
+        }
+
+        const orderIds = newBlocks.map(b => b.id);
+        await ApiClient.reorderBlocks(opNoteId, orderIds);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        history.markConfirmedStep({ type: 'reorder', finalOrderIds: orderIds });
+        setActiveMenuBlockId(null);
+        setMenuAnchorEl(null);
+        setLastSaved(new Date());
+      } catch (err) {
+        console.error('Failed to duplicate block', err);
+      } finally {
+        if (currentNoteIdRef.current === opNoteId) {
+          setIsSaving(false);
+        }
       }
-    }
+    });
   };
 
   const handleCopyBlockContent = async (block: BlockDto) => {
@@ -744,6 +1260,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     if (!targetBlockId || !sourceBlockId || targetBlockId === sourceBlockId) return;
 
     const opNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
     const targetBlock = blocksRef.current.find(b => b.id === targetBlockId);
     const sourceBlock = blocksRef.current.find(b => b.id === sourceBlockId);
     if (!targetBlock || !sourceBlock) return;
@@ -788,33 +1305,53 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     blocksRef.current = nextBlocks;
     setBlocks(nextBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: nextBlocks });
+    history.recordSnapshot(toNoteSnapshot(noteRef.current.title, nextBlocks), 'discrete');
 
-    try {
-      setIsSaving(true);
-      await ApiClient.deleteBlock(sourceBlockId);
-      if (currentNoteIdRef.current !== opNoteId) return;
-      await ApiClient.deleteBlock(targetBlockId);
-      if (currentNoteIdRef.current !== opNoteId) return;
-      const created = await ApiClient.addBlock(opNoteId, 'columns', contentJson, targetIndex >= 0 ? targetIndex : 0);
-      if (currentNoteIdRef.current !== opNoteId) return;
-      const finalBlocks = blocksRef.current.map(b =>
-        b.id === tempId
-          ? mergeCreatedBlockWithLive(created, b, columnsContent, contentJson, opNoteId)
-          : b
-      );
-      blocksRef.current = finalBlocks;
-      setBlocks(finalBlocks);
-      onNoteUpdated({ ...noteRef.current, blocks: finalBlocks });
-      await ApiClient.reorderBlocks(opNoteId, finalBlocks.map(b => b.id));
-      if (currentNoteIdRef.current !== opNoteId) return;
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to split blocks into columns', err);
-    } finally {
-      if (currentNoteIdRef.current === opNoteId) {
-        setIsSaving(false);
+    await runSerializedStructuralOp(async () => {
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+      const liveSourceId = resolveLiveBlockId(sourceBlockId);
+      const liveTargetId = resolveLiveBlockId(targetBlockId);
+      try {
+        setIsSaving(true);
+        await ApiClient.deleteBlock(liveSourceId);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        history.markConfirmedStep({ type: 'delete', id: liveSourceId });
+
+        await ApiClient.deleteBlock(liveTargetId);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        history.markConfirmedStep({ type: 'delete', id: liveTargetId });
+
+        const insertPos = targetIndex >= 0 ? targetIndex : 0;
+        const created = await ApiClient.addBlock(opNoteId, 'columns', contentJson, insertPos);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+        const { stillPresent } = await finalizeOptimisticCreatedBlock({
+          opNoteId,
+          opSessionVersion,
+          tempId,
+          created,
+          type: 'columns',
+          fallbackContent: columnsContent,
+          fallbackContentJson: contentJson,
+          targetIndex: insertPos,
+        });
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+        if (stillPresent) {
+          const orderIds = blocksRef.current.map(b => b.id);
+          await ApiClient.reorderBlocks(opNoteId, orderIds);
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+          history.markConfirmedStep({ type: 'reorder', finalOrderIds: orderIds });
+        }
+        setLastSaved(new Date());
+      } catch (err) {
+        console.error('Failed to split blocks into columns', err);
+      } finally {
+        if (currentNoteIdRef.current === opNoteId) {
+          setIsSaving(false);
+        }
       }
-    }
+    });
   };
 
   const handleUnwrapColumns = async (columnsBlockId: string, remaining: NestedBlock[]) => {
@@ -825,6 +1362,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     }
 
     const opNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
     const colIdx = blocksRef.current.findIndex(b => b.id === columnsBlockId);
     if (colIdx === -1) return;
 
@@ -846,50 +1384,55 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     blocksRef.current = nextBlocks;
     setBlocks(nextBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: nextBlocks });
+    history.recordSnapshot(toNoteSnapshot(noteRef.current.title, nextBlocks), 'discrete');
 
-    try {
-      setIsSaving(true);
-      await ApiClient.deleteBlock(columnsBlockId);
-      if (currentNoteIdRef.current !== opNoteId) return;
-      const createdBlocks: any[] = [];
-      for (let i = 0; i < remaining.length; i++) {
-        const item = remaining[i];
-        const itemJson = JSON.stringify(item.content);
-        const created = await ApiClient.addBlock(opNoteId, item.type, itemJson, colIdx + i);
-        if (currentNoteIdRef.current !== opNoteId) return;
-        createdBlocks.push({ created, fallbackContent: item.content, fallbackContentJson: itemJson });
+    await runSerializedStructuralOp(async () => {
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+      const liveColumnsId = resolveLiveBlockId(columnsBlockId);
+      try {
+        setIsSaving(true);
+        await ApiClient.deleteBlock(liveColumnsId);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        history.markConfirmedStep({ type: 'delete', id: liveColumnsId });
+
+        let allStillPresent = true;
+        for (let i = 0; i < remaining.length; i++) {
+          const item = remaining[i];
+          const itemJson = JSON.stringify(item.content);
+          const created = await ApiClient.addBlock(opNoteId, item.type, itemJson, colIdx + i);
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+          const { stillPresent } = await finalizeOptimisticCreatedBlock({
+            opNoteId,
+            opSessionVersion,
+            tempId: tempIds[i],
+            created,
+            type: item.type,
+            fallbackContent: item.content,
+            fallbackContentJson: itemJson,
+            targetIndex: colIdx + i,
+          });
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+          if (!stillPresent) {
+            allStillPresent = false;
+          }
+        }
+
+        if (allStillPresent) {
+          const orderIds = blocksRef.current.map(b => b.id);
+          await ApiClient.reorderBlocks(opNoteId, orderIds);
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+          history.markConfirmedStep({ type: 'reorder', finalOrderIds: orderIds });
+        }
+        setLastSaved(new Date());
+      } catch (err) {
+        console.error('Failed to unwrap columns block', err);
+      } finally {
+        if (currentNoteIdRef.current === opNoteId) {
+          setIsSaving(false);
+        }
       }
-      const replaceTempIds = (list: BlockDto[]) => {
-        const firstTempIdx = list.findIndex(b => tempIds.includes(b.id));
-        if (firstTempIdx === -1) return list;
-        const merged = createdBlocks.map((entry, offset) => {
-          const liveBlock = list.find(b => b.id === tempIds[offset]);
-          return mergeCreatedBlockWithLive(
-            entry.created,
-            liveBlock,
-            entry.fallbackContent,
-            entry.fallbackContentJson,
-            opNoteId
-          );
-        });
-        const withoutTemps = list.filter(b => !tempIds.includes(b.id));
-        withoutTemps.splice(firstTempIdx, 0, ...merged);
-        return withoutTemps;
-      };
-      const finalBlocks = replaceTempIds(blocksRef.current);
-      blocksRef.current = finalBlocks;
-      setBlocks(finalBlocks);
-      onNoteUpdated({ ...noteRef.current, blocks: finalBlocks });
-      await ApiClient.reorderBlocks(opNoteId, finalBlocks.map(b => b.id));
-      if (currentNoteIdRef.current !== opNoteId) return;
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to unwrap columns block', err);
-    } finally {
-      if (currentNoteIdRef.current === opNoteId) {
-        setIsSaving(false);
-      }
-    }
+    });
   };
 
   const handleMoveTopLevelBlockIntoNested = async (
@@ -901,6 +1444,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     if (!sourceBlockId || !targetContainerId || sourceBlockId === targetContainerId) return;
 
     const opNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
     const currentBlocks = blocksRef.current;
     const sourceBlock = currentBlocks.find(b => b.id === sourceBlockId);
     if (!sourceBlock || sourceBlock.type === 'columns') return;
@@ -920,6 +1464,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     };
 
     let updatedTopLevelId: string | null = null;
+    let updatedTargetType: BlockType = 'toggle';
     let updatedTargetContent: any = null;
 
     const targetContainer = currentBlocks.find(b => b.id === targetContainerId);
@@ -933,6 +1478,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         const nextChildren = [...existingChildren];
         nextChildren.splice(clampedIdx, 0, nestedBlock);
         updatedTopLevelId = targetContainerId;
+        updatedTargetType = targetContainer.type;
         updatedTargetContent = {
           ...containerContent,
           isOpen: true,
@@ -946,6 +1492,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         const nextList = [...existingList];
         nextList.splice(clampedIdx, 0, nestedBlock);
         updatedTopLevelId = targetContainerId;
+        updatedTargetType = targetContainer.type;
         updatedTargetContent = {
           ...containerContent,
           [slot]: nextList,
@@ -962,6 +1509,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           const res = insertIntoNestedToggleById(children, targetContainerId, nestedBlock, insertIndex);
           if (res.inserted) {
             updatedTopLevelId = b.id;
+            updatedTargetType = b.type;
             updatedTargetContent = { ...parsed, children: res.next };
             break;
           }
@@ -972,12 +1520,14 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           const leftRes = insertIntoNestedToggleById(left, targetContainerId, nestedBlock, insertIndex);
           if (leftRes.inserted) {
             updatedTopLevelId = b.id;
+            updatedTargetType = b.type;
             updatedTargetContent = { ...parsed, left: leftRes.next };
             break;
           }
           const rightRes = insertIntoNestedToggleById(right, targetContainerId, nestedBlock, insertIndex);
           if (rightRes.inserted) {
             updatedTopLevelId = b.id;
+            updatedTargetType = b.type;
             updatedTargetContent = { ...parsed, right: rightRes.next };
             break;
           }
@@ -1001,26 +1551,47 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     blocksRef.current = nextBlocks;
     setBlocks(nextBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: nextBlocks });
+    history.recordSnapshot(toNoteSnapshot(noteRef.current.title, nextBlocks), 'discrete');
 
     setDraggedIndex(null);
     setDragOverIndex(null);
     setDragOverRightBlockId(null);
     clearActiveDrag();
 
-    try {
-      setIsSaving(true);
-      await ApiClient.patchBlock(updatedTopLevelId, { contentJson });
-      if (currentNoteIdRef.current !== opNoteId) return;
-      await ApiClient.deleteBlock(sourceBlockId);
-      if (currentNoteIdRef.current !== opNoteId) return;
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to move block into nested container', err);
-    } finally {
-      if (currentNoteIdRef.current === opNoteId) {
-        setIsSaving(false);
+    const capturedTargetId = updatedTopLevelId;
+    const capturedTargetPos = Math.max(0, nextBlocks.findIndex(b => b.id === capturedTargetId));
+
+    await runSerializedStructuralOp(async () => {
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+      const liveTargetId = resolveLiveBlockId(capturedTargetId);
+      const liveSourceId = resolveLiveBlockId(sourceBlockId);
+      try {
+        setIsSaving(true);
+        await ApiClient.patchBlock(liveTargetId, { contentJson });
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        history.markConfirmedStep({
+          type: 'patch',
+          block: toSnapshotBlock(
+            liveTargetId,
+            updatedTargetType,
+            updatedTargetContent,
+            capturedTargetPos,
+            contentJson,
+          ),
+        });
+
+        await ApiClient.deleteBlock(liveSourceId);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        history.markConfirmedStep({ type: 'delete', id: liveSourceId });
+        setLastSaved(new Date());
+      } catch (err) {
+        console.error('Failed to move block into nested container', err);
+      } finally {
+        if (currentNoteIdRef.current === opNoteId) {
+          setIsSaving(false);
+        }
       }
-    }
+    });
   };
 
   const isNestedDragEvent = (e: React.DragEvent): boolean =>
@@ -1256,22 +1827,47 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       updatedAt: '',
     } as any));
 
+  interface PatchedContainerUpdate {
+    id: string;
+    type: BlockType;
+    content: unknown;
+    contentJson: string;
+  }
+
   const persistUnwrappedAndDeletedColumns = async (
     opNoteId: string,
-    patchedContainers: { id: string; contentJson: string }[],
+    opSessionVersion: number,
+    patchedContainers: PatchedContainerUpdate[],
     deletedColumnIds: string[],
     unwrappedGroups: UnwrappedGroup[]
-  ): Promise<boolean> => {
+  ): Promise<{ completed: boolean; allUnwrappedStillPresent: boolean }> => {
     for (const container of patchedContainers) {
-      await ApiClient.patchBlock(container.id, { contentJson: container.contentJson });
-      if (currentNoteIdRef.current !== opNoteId) return false;
+      const liveContainerId = resolveLiveBlockId(container.id);
+      await ApiClient.patchBlock(liveContainerId, { contentJson: container.contentJson });
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) {
+        return { completed: false, allUnwrappedStillPresent: false };
+      }
+      history.markConfirmedStep({
+        type: 'patch',
+        block: toSnapshotBlock(
+          liveContainerId,
+          container.type,
+          container.content,
+          0,
+          container.contentJson,
+        ),
+      });
     }
     for (const colId of deletedColumnIds) {
-      await ApiClient.deleteBlock(colId);
-      if (currentNoteIdRef.current !== opNoteId) return false;
+      const liveColId = resolveLiveBlockId(colId);
+      await ApiClient.deleteBlock(liveColId);
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) {
+        return { completed: false, allUnwrappedStillPresent: false };
+      }
+      history.markConfirmedStep({ type: 'delete', id: liveColId });
     }
+    let allUnwrappedStillPresent = true;
     for (const group of unwrappedGroups) {
-      const createdEntries: { created: any; fallbackContent: any; fallbackContentJson: string }[] = [];
       for (let i = 0; i < group.items.length; i++) {
         const item = group.items[i];
         const itemJson = JSON.stringify(item.content);
@@ -1281,35 +1877,28 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           itemJson,
           group.insertPosition + i
         );
-        if (currentNoteIdRef.current !== opNoteId) return false;
-        createdEntries.push({
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) {
+          return { completed: false, allUnwrappedStillPresent: false };
+        }
+        const { stillPresent } = await finalizeOptimisticCreatedBlock({
+          opNoteId,
+          opSessionVersion,
+          tempId: group.tempIds[i],
           created,
+          type: item.type,
           fallbackContent: item.content,
           fallbackContentJson: itemJson,
+          targetIndex: group.insertPosition + i,
         });
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) {
+          return { completed: false, allUnwrappedStillPresent: false };
+        }
+        if (!stillPresent) {
+          allUnwrappedStillPresent = false;
+        }
       }
-      const replaceTemps = (list: BlockDto[]) => {
-        const firstTempIdx = list.findIndex(b => group.tempIds.includes(b.id));
-        if (firstTempIdx === -1) return list;
-        const merged = createdEntries.map((entry, offset) => {
-          const liveBlock = list.find(b => b.id === group.tempIds[offset]);
-          return mergeCreatedBlockWithLive(
-            entry.created,
-            liveBlock,
-            entry.fallbackContent,
-            entry.fallbackContentJson,
-            opNoteId
-          );
-        });
-        const withoutTemps = list.filter(b => !group.tempIds.includes(b.id));
-        withoutTemps.splice(firstTempIdx, 0, ...merged);
-        return withoutTemps;
-      };
-      const nextList = replaceTemps(blocksRef.current);
-      blocksRef.current = nextList;
-      setBlocks(nextList);
     }
-    return true;
+    return { completed: true, allUnwrappedStillPresent };
   };
 
   const removeNestedFromTopLevelContainers = (
@@ -1317,7 +1906,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     sourceId: string,
     targetIndexForMapping = 0
   ) => {
-    const patchedContainers: { id: string; contentJson: string }[] = [];
+    const patchedContainers: PatchedContainerUpdate[] = [];
     const deletedColumnIds: string[] = [];
     const unwrappedGroups: UnwrappedGroup[] = [];
     const nextBlocks: BlockDto[] = [];
@@ -1334,7 +1923,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           const nextContent = { ...parsed, children: res.next };
           const contentJson = JSON.stringify(nextContent);
           clearBlockSaveTimer(b.id);
-          patchedContainers.push({ id: b.id, contentJson });
+          patchedContainers.push({ id: b.id, type: b.type, content: nextContent, contentJson });
           nextBlocks.push({ ...b, content: nextContent, contentJson } as any);
           continue;
         }
@@ -1373,7 +1962,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
 
           const nextContent = { ...parsed, left: nextLeft, right: nextRight };
           const contentJson = JSON.stringify(nextContent);
-          patchedContainers.push({ id: b.id, contentJson });
+          patchedContainers.push({ id: b.id, type: b.type, content: nextContent, contentJson });
           nextBlocks.push({ ...b, content: nextContent, contentJson } as any);
           continue;
         }
@@ -1415,7 +2004,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     });
     if (!targetExists) return;
 
-    const patchedContainers: { id: string; contentJson: string }[] = [];
+    const patchedContainers: PatchedContainerUpdate[] = [];
     const deletedColumnIds: string[] = [];
     const unwrappedGroups: UnwrappedGroup[] = [];
     const updatedBlocks: BlockDto[] = [];
@@ -1519,7 +2108,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         didMutate = true;
         const contentJson = JSON.stringify(parsed);
         clearBlockSaveTimer(b.id);
-        patchedContainers.push({ id: b.id, contentJson });
+        patchedContainers.push({ id: b.id, type: b.type, content: parsed, contentJson });
         updatedBlocks.push({ ...b, content: parsed, contentJson } as any);
       } else {
         updatedBlocks.push(b);
@@ -1529,40 +2118,49 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     if (!didMutate) return;
 
     const opNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
     setDragOverIndex(null);
     setDragOverRightBlockId(null);
     clearActiveDrag();
     blocksRef.current = updatedBlocks;
     setBlocks(updatedBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: updatedBlocks });
+    history.recordSnapshot(toNoteSnapshot(noteRef.current.title, updatedBlocks), 'discrete');
 
-    try {
-      setIsSaving(true);
-      const completed = await persistUnwrappedAndDeletedColumns(
-        opNoteId,
-        patchedContainers,
-        deletedColumnIds,
-        unwrappedGroups
-      );
-      if (!completed || currentNoteIdRef.current !== opNoteId) return;
-      if (deletedColumnIds.length > 0 || unwrappedGroups.length > 0) {
-        onNoteUpdated({ ...noteRef.current, blocks: blocksRef.current });
-        await ApiClient.reorderBlocks(opNoteId, blocksRef.current.map(b => b.id));
-        if (currentNoteIdRef.current !== opNoteId) return;
+    await runSerializedStructuralOp(async () => {
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+      try {
+        setIsSaving(true);
+        const { completed, allUnwrappedStillPresent } = await persistUnwrappedAndDeletedColumns(
+          opNoteId,
+          opSessionVersion,
+          patchedContainers,
+          deletedColumnIds,
+          unwrappedGroups
+        );
+        if (!completed || !isNoteOpActive(opNoteId, opSessionVersion)) return;
+        if ((deletedColumnIds.length > 0 || unwrappedGroups.length > 0) && allUnwrappedStillPresent) {
+          onNoteUpdated({ ...noteRef.current, blocks: blocksRef.current });
+          const orderIds = blocksRef.current.map(b => b.id);
+          await ApiClient.reorderBlocks(opNoteId, orderIds);
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+          history.markConfirmedStep({ type: 'reorder', finalOrderIds: orderIds });
+        }
+        setLastSaved(new Date());
+      } catch (err) {
+        console.error('Failed to move nested block between containers', err);
+      } finally {
+        if (currentNoteIdRef.current === opNoteId) {
+          setIsSaving(false);
+        }
       }
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to move nested block between containers', err);
-    } finally {
-      if (currentNoteIdRef.current === opNoteId) {
-        setIsSaving(false);
-      }
-    }
+    });
   };
 
   const handleSplitNestedIntoColumns = async (targetBlockId: string, nestedSource: NestedBlock) => {
     if (!targetBlockId || !nestedSource?.id || !nestedSource?.type) return;
     const opNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
     const initialTarget = blocksRef.current.find(b => b.id === targetBlockId);
     if (!initialTarget || initialTarget.type === 'columns') return;
 
@@ -1604,48 +2202,67 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     blocksRef.current = nextBlocks;
     setBlocks(nextBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: nextBlocks });
+    history.recordSnapshot(toNoteSnapshot(noteRef.current.title, nextBlocks), 'discrete');
 
-    try {
-      setIsSaving(true);
-      const completed = await persistUnwrappedAndDeletedColumns(
-        opNoteId,
-        patchedContainers,
-        deletedColumnIds,
-        unwrappedGroups
-      );
-      if (!completed || currentNoteIdRef.current !== opNoteId) return;
-      await ApiClient.deleteBlock(targetBlockId);
-      if (currentNoteIdRef.current !== opNoteId) return;
-      const created = await ApiClient.addBlock(
-        opNoteId,
-        'columns',
-        contentJson,
-        targetIndex
-      );
-      if (currentNoteIdRef.current !== opNoteId) return;
-      const finalBlocks = blocksRef.current.map(b =>
-        b.id === tempId
-          ? mergeCreatedBlockWithLive(created, b, columnsContent, contentJson, opNoteId)
-          : b
-      );
-      blocksRef.current = finalBlocks;
-      setBlocks(finalBlocks);
-      onNoteUpdated({ ...noteRef.current, blocks: finalBlocks });
-      await ApiClient.reorderBlocks(opNoteId, finalBlocks.map(b => b.id));
-      if (currentNoteIdRef.current !== opNoteId) return;
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to split nested block into columns', err);
-    } finally {
-      if (currentNoteIdRef.current === opNoteId) {
-        setIsSaving(false);
+    await runSerializedStructuralOp(async () => {
+      if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+      const liveTargetId = resolveLiveBlockId(targetBlockId);
+      try {
+        setIsSaving(true);
+        const { completed } = await persistUnwrappedAndDeletedColumns(
+          opNoteId,
+          opSessionVersion,
+          patchedContainers,
+          deletedColumnIds,
+          unwrappedGroups
+        );
+        if (!completed || !isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+        await ApiClient.deleteBlock(liveTargetId);
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        history.markConfirmedStep({ type: 'delete', id: liveTargetId });
+
+        const created = await ApiClient.addBlock(
+          opNoteId,
+          'columns',
+          contentJson,
+          targetIndex
+        );
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+        const { stillPresent } = await finalizeOptimisticCreatedBlock({
+          opNoteId,
+          opSessionVersion,
+          tempId,
+          created,
+          type: 'columns',
+          fallbackContent: columnsContent,
+          fallbackContentJson: contentJson,
+          targetIndex,
+        });
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+        if (stillPresent) {
+          const orderIds = blocksRef.current.map(b => b.id);
+          await ApiClient.reorderBlocks(opNoteId, orderIds);
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+          history.markConfirmedStep({ type: 'reorder', finalOrderIds: orderIds });
+        }
+        setLastSaved(new Date());
+      } catch (err) {
+        console.error('Failed to split nested block into columns', err);
+      } finally {
+        if (currentNoteIdRef.current === opNoteId) {
+          setIsSaving(false);
+        }
       }
-    }
+    });
   };
 
   const handleDrop = async (e: React.DragEvent, targetIndex: number) => {
     e.preventDefault();
     const opNoteId = currentNoteIdRef.current;
+    const opSessionVersion = noteSessionVersionRef.current;
     const activeDrag = getActiveDrag();
     const sourceIndex = resolveTopLevelSourceIndex(e);
     setDragOverIndex(null);
@@ -1697,41 +2314,57 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       blocksRef.current = nextBlocks;
       setBlocks(nextBlocks);
       onNoteUpdated({ ...noteRef.current, blocks: nextBlocks });
+      history.recordSnapshot(toNoteSnapshot(noteRef.current.title, nextBlocks), 'discrete');
 
-      try {
-        setIsSaving(true);
-        const completed = await persistUnwrappedAndDeletedColumns(
-          opNoteId,
-          patchedContainers,
-          deletedColumnIds,
-          unwrappedGroups
-        );
-        if (!completed || currentNoteIdRef.current !== opNoteId) return;
-        const created = await ApiClient.addBlock(
-          opNoteId,
-          nestedSource.type,
-          contentJson,
-          insertIdx
-        );
-        if (currentNoteIdRef.current !== opNoteId) return;
-        const finalBlocks = blocksRef.current.map(b =>
-          b.id === tempId
-            ? mergeCreatedBlockWithLive(created, b, contentObj, contentJson, opNoteId)
-            : b
-        );
-        blocksRef.current = finalBlocks;
-        setBlocks(finalBlocks);
-        onNoteUpdated({ ...noteRef.current, blocks: finalBlocks });
-        await ApiClient.reorderBlocks(opNoteId, finalBlocks.map(b => b.id));
-        if (currentNoteIdRef.current !== opNoteId) return;
-        setLastSaved(new Date());
-      } catch (err) {
-        console.error('Failed to move nested block to top-level', err);
-      } finally {
-        if (currentNoteIdRef.current === opNoteId) {
-          setIsSaving(false);
+      const capturedType = nestedSource.type;
+      await runSerializedStructuralOp(async () => {
+        if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+        try {
+          setIsSaving(true);
+          const { completed } = await persistUnwrappedAndDeletedColumns(
+            opNoteId,
+            opSessionVersion,
+            patchedContainers,
+            deletedColumnIds,
+            unwrappedGroups
+          );
+          if (!completed || !isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+          const created = await ApiClient.addBlock(
+            opNoteId,
+            capturedType,
+            contentJson,
+            insertIdx
+          );
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+          const { stillPresent } = await finalizeOptimisticCreatedBlock({
+            opNoteId,
+            opSessionVersion,
+            tempId,
+            created,
+            type: capturedType,
+            fallbackContent: contentObj,
+            fallbackContentJson: contentJson,
+            targetIndex: insertIdx,
+          });
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+
+          if (stillPresent) {
+            const orderIds = blocksRef.current.map(b => b.id);
+            await ApiClient.reorderBlocks(opNoteId, orderIds);
+            if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+            history.markConfirmedStep({ type: 'reorder', finalOrderIds: orderIds });
+          }
+          setLastSaved(new Date());
+        } catch (err) {
+          console.error('Failed to move nested block to top-level', err);
+        } finally {
+          if (currentNoteIdRef.current === opNoteId) {
+            setIsSaving(false);
+          }
         }
-      }
+      });
       return;
     }
 
@@ -1749,25 +2382,24 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     blocksRef.current = newBlocks;
     setBlocks(newBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: newBlocks });
+    history.recordSnapshot(toNoteSnapshot(noteRef.current.title, newBlocks), 'discrete');
 
-    try {
-      await ApiClient.reorderBlocks(opNoteId, newBlocks.map(b => b.id));
-      if (currentNoteIdRef.current !== opNoteId) return;
-      setLastSaved(new Date());
-    } catch (err) {
-      console.error('Failed to reorder blocks', err);
-    }
+    await persistTopLevelReorder(opNoteId, opSessionVersion, newBlocks);
   };
 
   // Slash command handler
   const handleSlashCommand = (blockId: string, option: SlashCommandOption) => {
     if (option.type === 'text') {
-      handleBlockChange(blockId, { text: '', level: option.level || 'paragraph' });
+      handleBlockChange(
+        blockId,
+        { text: '', level: option.level || 'paragraph' },
+        { historyMode: 'discrete' },
+      );
       return;
     }
     // For checklist, table, image: convert block or add new block
-    handleDeleteBlock(blockId);
-    handleAddBlock(option.type);
+    void handleDeleteBlock(blockId);
+    void handleAddBlock(option.type);
   };
 
   // Canvas click to add block anywhere (Notion style)
@@ -1983,11 +2615,15 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         onApplyStyle={formatting.applyStyle}
         onApplyBgColor={formatting.applyBgColor}
         onClearFormatting={formatting.clearFormatting}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
         className="sm:px-8 shrink-0"
       />
 
       {/* Layout Body: Content Area */}
-      <div className="flex-1 flex overflow-hidden min-h-0 w-full h-full">
+      <div className="relative flex-1 flex flex-col overflow-hidden min-h-0 w-full h-full">
         {/* Scrollable Block List: spans full available width so scrollbar is at the edge */}
         <div
           data-testid="modal-editor-content-area"
@@ -1996,7 +2632,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         >
           <div
             data-testid="note-content-column"
-            className={`flex-1 flex flex-col w-full pt-6 pb-4 transition-all duration-300 ease-in-out ${
+            className={`flex-1 flex flex-col w-full pt-6 pb-20 transition-all duration-300 ease-in-out ${
               isFullWidth
                 ? 'w-full max-w-full px-8 sm:px-12 md:px-16'
                 : 'max-w-4xl mx-auto px-6 sm:px-8'
@@ -2341,20 +2977,29 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
               )}
             </div>
 
-            {/* Backlinks panel with integrated bottom toolbar */}
+            {/* Backlinks panel */}
             <BacklinksPanel
               noteId={note.id}
               onOpenNote={handleOpenNote}
-              rightContent={
-                <EditorToolbar
-                  onAddBlock={handleAddBlock}
-                  isSaving={isSaving}
-                  lastSaved={lastSaved}
-                />
-              }
             />
             </div>
           </div>
+
+        {/* Floating bottom toolbar pinned at the very bottom of the note area */}
+        <div
+          data-testid="floating-editor-toolbar-container"
+          className="pointer-events-none absolute bottom-3 inset-x-0 z-20 flex justify-center px-3"
+        >
+          <div className="pointer-events-auto max-w-full">
+            <EditorToolbar
+              onAddBlock={handleAddBlock}
+              isSaving={isSaving || history.isSyncing}
+              lastSaved={lastSaved}
+              syncError={history.syncError}
+              onRetrySync={handleRetrySync}
+            />
+          </div>
+        </div>
         </div>
     </>
   );

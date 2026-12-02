@@ -495,6 +495,65 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
     }
   }, [selectedRange, tableTargetId]);
 
+  // Clamp or clear selection/active coordinates when table dimensions shrink externally (e.g. Undo/Redo)
+  useEffect(() => {
+    const maxRow = rows.length - 1;
+    const maxCol = columns.length - 1;
+
+    const currentRange = selectedRangeRef.current;
+    if (currentRange) {
+      const norm = normalizeRange(currentRange);
+      if (norm.minR > maxRow || norm.minC > maxCol) {
+        updateSelectedRange(null);
+      } else if (
+        norm.maxR > maxRow ||
+        norm.maxC > maxCol ||
+        norm.minR < -1 ||
+        norm.minC < 0
+      ) {
+        updateSelectedRange({
+          start: {
+            row: clamp(currentRange.start.row, -1, maxRow),
+            col: clamp(currentRange.start.col, 0, maxCol),
+          },
+          end: {
+            row: clamp(currentRange.end.row, -1, maxRow),
+            col: clamp(currentRange.end.col, 0, maxCol),
+          },
+        });
+      }
+    }
+
+    if (
+      focusedCellRef.current &&
+      (focusedCellRef.current.row > maxRow || focusedCellRef.current.col > maxCol)
+    ) {
+      focusedCellRef.current = null;
+    }
+
+    if (
+      anchorRef.current &&
+      (anchorRef.current.row > maxRow || anchorRef.current.col > maxCol)
+    ) {
+      anchorRef.current = null;
+    }
+
+    setActiveMenu((prev) => {
+      if (!prev) return prev;
+      if (prev.type === 'row' && prev.index > maxRow) return null;
+      if (prev.type === 'col' && prev.index > maxCol) return null;
+      return prev;
+    });
+
+    if (
+      !selectedRangeRef.current &&
+      !focusedCellRef.current &&
+      formattingRef.current.activeTargetId === tableTargetId
+    ) {
+      formattingRef.current.setActiveTarget(null);
+    }
+  }, [columns.length, rows.length, tableTargetId, updateSelectedRange]);
+
   useEffect(() => {
     if (formattingRef.current.activeTargetId === tableTargetId) {
       formattingRef.current.notifySelectionChange(tableTargetId);

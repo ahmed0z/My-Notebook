@@ -1604,5 +1604,123 @@ describe('TableBlock (Notion Simple Table)', () => {
         },
       });
     });
+
+    it('clears or clamps out-of-bounds selectedRange and activeCell when content shrinks externally (Undo/Redo)', () => {
+      const onChange = vi.fn();
+      const threeByThree: TableBlockContent = {
+        columns: ['C0', 'C1', 'C2'],
+        rows: [
+          ['R0C0', 'R0C1', 'R0C2'],
+          ['R1C0', 'R1C1', 'R1C2'],
+          ['R2C0', 'R2C1', 'R2C2'],
+        ],
+      };
+      const twoByTwo: TableBlockContent = {
+        columns: ['C0', 'C1'],
+        rows: [
+          ['R0C0', 'R0C1'],
+          ['R1C0', 'R1C1'],
+        ],
+      };
+
+      const { container, rerender } = render(
+        <FormattingProvider>
+          <FormattingBarHost />
+          <TableBlock content={threeByThree} onChange={onChange} />
+        </FormattingProvider>,
+      );
+
+      // 1. Select out-of-bounds single cell at row 2, col 2, then shrink externally to 2x2
+      const r2c2Editable = screen.getByText('R2C2');
+      act(() => {
+        r2c2Editable.focus();
+      });
+      fireEvent.keyDown(r2c2Editable, { key: 'Escape' });
+      const r2c2Td = container.querySelector('td[data-row-index="2"][data-col-index="2"]') as HTMLElement;
+      expect(r2c2Td.className).toContain('bg-[#2383E2]/10');
+
+      rerender(
+        <FormattingProvider>
+          <FormattingBarHost />
+          <TableBlock content={twoByTwo} onChange={onChange} />
+        </FormattingProvider>,
+      );
+
+      expect(container.querySelectorAll('thead th')).toHaveLength(2);
+      expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
+      expect(container.querySelectorAll('.bg-\\[\\#2383E2\\]\\/10')).toHaveLength(0);
+
+      // Pressing Delete or clicking FormattingBar Bold must NOT mutate remaining cells or throw
+      fireEvent.keyDown(window, { key: 'Delete' });
+      fireEvent.click(screen.getByLabelText('Bold'));
+      expect(onChange).not.toHaveBeenCalled();
+
+      // 2. Focus cell (2, 2) without range selection, then shrink externally to 2x2 -> clears activeCell
+      rerender(
+        <FormattingProvider>
+          <FormattingBarHost />
+          <TableBlock content={threeByThree} onChange={onChange} />
+        </FormattingProvider>,
+      );
+      const r2c2Again = screen.getByText('R2C2');
+      act(() => {
+        r2c2Again.focus();
+      });
+      rerender(
+        <FormattingProvider>
+          <FormattingBarHost />
+          <TableBlock content={twoByTwo} onChange={onChange} />
+        </FormattingProvider>,
+      );
+      fireEvent.click(screen.getByLabelText('Background color'));
+      fireEvent.click(screen.getByLabelText('Background color: Yellow'));
+      expect(onChange).not.toHaveBeenCalled();
+
+      // 3. Select multi-cell range (0, 0)..(2, 2), then shrink externally to 2x2 -> clamps to valid (0, 0)..(1, 1)
+      rerender(
+        <FormattingProvider>
+          <FormattingBarHost />
+          <TableBlock content={threeByThree} onChange={onChange} />
+        </FormattingProvider>,
+      );
+      const r0c0Td = container.querySelector('td[data-row-index="0"][data-col-index="0"]') as HTMLElement;
+      const r2c2TdAgain = container.querySelector('td[data-row-index="2"][data-col-index="2"]') as HTMLElement;
+      fireEvent.mouseDown(r0c0Td, { button: 0 });
+      fireEvent.mouseEnter(r2c2TdAgain);
+      fireEvent.mouseUp(window);
+
+      rerender(
+        <FormattingProvider>
+          <FormattingBarHost />
+          <TableBlock content={twoByTwo} onChange={onChange} />
+        </FormattingProvider>,
+      );
+
+      const remainingTds = container.querySelectorAll('tbody td');
+      expect(remainingTds).toHaveLength(4);
+      remainingTds.forEach((td) => {
+        expect(td.className).toContain('bg-[#2383E2]/10');
+      });
+
+      // Applying Bold works cleanly on the clamped 2x2 selection without out-of-bounds rows/cols
+      fireEvent.click(screen.getByLabelText('Bold'));
+      expect(onChange).toHaveBeenCalledWith({
+        columns: ['C0', 'C1'],
+        rows: [
+          ['R0C0', 'R0C1'],
+          ['R1C0', 'R1C1'],
+        ],
+        cellRuns: [
+          [
+            [{ start: 0, end: 4, bold: true }],
+            [{ start: 0, end: 4, bold: true }],
+          ],
+          [
+            [{ start: 0, end: 4, bold: true }],
+            [{ start: 0, end: 4, bold: true }],
+          ],
+        ],
+      });
+    });
   });
 });

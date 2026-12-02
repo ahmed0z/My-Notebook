@@ -105,18 +105,33 @@ export function useRichEditable({
   const prevPropRunsRef = useRef<StyleRun[] | undefined>(runs);
   const latestTextRef = useRef<string>(text);
   const latestRunsRef = useRef<StyleRun[] | undefined>(runs);
-
-  if (text !== prevPropTextRef.current || runs !== prevPropRunsRef.current) {
-    prevPropTextRef.current = text;
-    prevPropRunsRef.current = runs;
-    latestTextRef.current = text;
-    latestRunsRef.current = runs;
-  }
-
   const pendingStyleRef = useRef<InlineStyle | null>(null);
   const lastSelectionRef = useRef<SelectionOffsets | null>(null);
   const pendingRestoreSelectionRef = useRef<SelectionOffsets | null>(null);
   const isComposingRef = useRef(false);
+
+  if (text !== prevPropTextRef.current || runs !== prevPropRunsRef.current) {
+    const isSameAsLatest =
+      text === latestTextRef.current && runs === latestRunsRef.current;
+    prevPropTextRef.current = text;
+    prevPropRunsRef.current = runs;
+    latestTextRef.current = text;
+    latestRunsRef.current = runs;
+
+    // External prop updates (e.g. Undo/Redo) must discard any armed collapsed-caret style
+    // and stale selection restore targets without disrupting normal typing echoes.
+    if (!isSameAsLatest) {
+      pendingStyleRef.current = null;
+      pendingRestoreSelectionRef.current = null;
+      if (lastSelectionRef.current) {
+        const len = text.length;
+        lastSelectionRef.current = {
+          start: Math.max(0, Math.min(len, lastSelectionRef.current.start)),
+          end: Math.max(0, Math.min(len, lastSelectionRef.current.end)),
+        };
+      }
+    }
+  }
 
   const formattingRef = useRef(formatting);
   formattingRef.current = formatting;

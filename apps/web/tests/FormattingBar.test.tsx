@@ -10,6 +10,7 @@ import {
   StyleRun,
 } from '@notebook/shared';
 import { FormattingBar } from '../src/components/editor/FormattingBar';
+import { EditorToolbar } from '../src/components/editor/EditorToolbar';
 import {
   FormattingActiveState,
   FormattingProvider,
@@ -383,6 +384,126 @@ describe('FormattingBar', () => {
     } finally {
       document.removeEventListener('keydown', docBubbleKeyDown);
     }
+  });
+
+  it('renders Undo and Redo controls inside formatting-bar, honors disabled states, prevents focus steal, and invokes callbacks', () => {
+    const onUndo = vi.fn();
+    const onRedo = vi.fn();
+    const { rerender } = render(
+      <FormattingBar
+        isOpen={true}
+        activeState={emptyState}
+        onApplyStyle={vi.fn()}
+        onApplyBgColor={vi.fn()}
+        onClearFormatting={vi.fn()}
+        canUndo={false}
+        canRedo={false}
+        onUndo={onUndo}
+        onRedo={onRedo}
+      />,
+    );
+
+    const bar = screen.getByTestId('formatting-bar');
+    const undoBtn = screen.getByTestId('formatting-undo-btn');
+    const redoBtn = screen.getByTestId('formatting-redo-btn');
+
+    expect(bar).toContainElement(undoBtn);
+    expect(bar).toContainElement(redoBtn);
+    expect(undoBtn).toHaveAttribute('aria-label', 'Undo');
+    expect(redoBtn).toHaveAttribute('aria-label', 'Redo');
+    expect(undoBtn).toBeDisabled();
+    expect(redoBtn).toBeDisabled();
+
+    expect(fireEvent.mouseDown(undoBtn)).toBe(false);
+    expect(fireEvent.mouseDown(redoBtn)).toBe(false);
+    fireEvent.click(undoBtn);
+    fireEvent.click(redoBtn);
+    expect(onUndo).not.toHaveBeenCalled();
+    expect(onRedo).not.toHaveBeenCalled();
+
+    rerender(
+      <FormattingBar
+        isOpen={true}
+        activeState={emptyState}
+        onApplyStyle={vi.fn()}
+        onApplyBgColor={vi.fn()}
+        onClearFormatting={vi.fn()}
+        canUndo={true}
+        canRedo={true}
+        onUndo={onUndo}
+        onRedo={onRedo}
+      />,
+    );
+
+    expect(undoBtn).toBeEnabled();
+    expect(redoBtn).toBeEnabled();
+    expect(fireEvent.mouseDown(undoBtn)).toBe(false);
+    expect(fireEvent.mouseDown(redoBtn)).toBe(false);
+
+    fireEvent.click(undoBtn);
+    fireEvent.click(redoBtn);
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    expect(onRedo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('EditorToolbar', () => {
+  it('renders retry-sync-btn when syncError is true and preserves fixed-width status layout otherwise', () => {
+    const onRetrySync = vi.fn();
+    const { rerender } = render(
+      <EditorToolbar
+        onAddBlock={vi.fn()}
+        isSaving={false}
+        lastSaved={null}
+        syncError={false}
+        onRetrySync={onRetrySync}
+      />,
+    );
+
+    const indicator = screen.getByTestId('save-status-indicator');
+    expect(indicator).toHaveClass('w-[72px]', 'shrink-0', 'whitespace-nowrap');
+    expect(indicator).toHaveTextContent('Ready');
+    expect(screen.queryByTestId('retry-sync-btn')).not.toBeInTheDocument();
+
+    rerender(
+      <EditorToolbar
+        onAddBlock={vi.fn()}
+        isSaving={false}
+        lastSaved={new Date('2026-01-01T00:00:00Z')}
+        syncError={false}
+        onRetrySync={onRetrySync}
+      />,
+    );
+    expect(indicator).toHaveTextContent('Saved');
+    expect(screen.queryByTestId('retry-sync-btn')).not.toBeInTheDocument();
+
+    rerender(
+      <EditorToolbar
+        onAddBlock={vi.fn()}
+        isSaving={true}
+        lastSaved={null}
+        syncError={true}
+        onRetrySync={onRetrySync}
+      />,
+    );
+    expect(indicator).toHaveTextContent('Saving...');
+    expect(screen.queryByTestId('retry-sync-btn')).not.toBeInTheDocument();
+
+    rerender(
+      <EditorToolbar
+        onAddBlock={vi.fn()}
+        isSaving={false}
+        lastSaved={null}
+        syncError={true}
+        onRetrySync={onRetrySync}
+      />,
+    );
+    const retryBtn = screen.getByTestId('retry-sync-btn');
+    expect(indicator).toContainElement(retryBtn);
+    expect(indicator).toHaveClass('w-[72px]', 'shrink-0', 'whitespace-nowrap');
+    expect(retryBtn).toHaveAttribute('aria-label', 'Sync failed, retry');
+    fireEvent.click(retryBtn);
+    expect(onRetrySync).toHaveBeenCalledTimes(1);
   });
 });
 

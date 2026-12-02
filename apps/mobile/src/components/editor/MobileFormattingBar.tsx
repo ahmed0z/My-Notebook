@@ -18,6 +18,10 @@ export interface MobileFormattingBarProps {
   onApplyStyle: (patch: Partial<InlineStyle>) => void;
   onApplyBgColor: (bg: BgColorToken) => void;
   onClearFormatting: () => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 const SIZE_OPTIONS: ReadonlyArray<{
@@ -37,6 +41,10 @@ export const MobileFormattingBar: React.FC<MobileFormattingBarProps> = ({
   onApplyStyle,
   onApplyBgColor,
   onClearFormatting,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
 }) => {
   const { isDark, colors } = useTheme();
 
@@ -89,6 +97,41 @@ export const MobileFormattingBar: React.FC<MobileFormattingBarProps> = ({
         keyboardShouldPersistTaps="always"
         contentContainerStyle={styles.scrollContent}
       >
+        {/* Note-level Undo / Redo */}
+        <TouchableOpacity
+          testID="mobile-formatting-undo"
+          onPress={() => {
+            if (canUndo) {
+              onUndo?.();
+            }
+          }}
+          disabled={!canUndo}
+          accessibilityRole="button"
+          accessibilityLabel="Undo"
+          accessibilityState={{ disabled: !canUndo }}
+          style={[styles.toggleBtn, !canUndo && styles.disabledBtn]}
+        >
+          <Text style={[styles.historyBtnText, { color: colors.text }]}>↶</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          testID="mobile-formatting-redo"
+          onPress={() => {
+            if (canRedo) {
+              onRedo?.();
+            }
+          }}
+          disabled={!canRedo}
+          accessibilityRole="button"
+          accessibilityLabel="Redo"
+          accessibilityState={{ disabled: !canRedo }}
+          style={[styles.toggleBtn, !canRedo && styles.disabledBtn]}
+        >
+          <Text style={[styles.historyBtnText, { color: colors.text }]}>↷</Text>
+        </TouchableOpacity>
+
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
         {/* Inline style toggles */}
         <TouchableOpacity
           onPress={() => onApplyStyle({ bold: !isBoldActive })}
@@ -255,6 +298,13 @@ const styles = StyleSheet.create({
   },
   toggleBtnText: {
     fontSize: 14,
+  },
+  historyBtnText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  disabledBtn: {
+    opacity: 0.35,
   },
   boldText: {
     fontWeight: 'bold',
