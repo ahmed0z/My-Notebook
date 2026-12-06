@@ -197,7 +197,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
                   e.stopPropagation();
                   onCreateNote(node.space.id);
                 }}
-                className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-notebook-canvas text-notebook-muted hover:text-notebook-ink transition"
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded hover:bg-notebook-canvas text-notebook-muted hover:text-notebook-ink transition"
               >
                 <Plus className="w-3 h-3" />
               </button>
@@ -232,7 +232,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
       <aside
         data-testid="side-menu"
         aria-label="Main Navigation"
-        className={`fixed top-0 bottom-0 left-0 w-64 bg-notebook-surface text-notebook-ink border-r border-notebook-border z-50 flex flex-col shadow-xl md:shadow-none transition-transform duration-300 ease-in-out ${
+        className={`fixed top-0 bottom-0 left-0 w-64 bg-notebook-surface text-notebook-ink border-r border-notebook-border z-50 flex flex-col shadow-xl md:shadow-none transition-transform duration-300 ease-in-out motion-reduce:transition-none ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

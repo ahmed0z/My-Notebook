@@ -33,3 +33,41 @@
 ## Concerns
 
 - The workspace `build` script remains blocked by the known TypeScript error in the untracked baseline test, although Vite production bundling succeeds independently.
+
+## Round 1 Fix
+
+Addressed both reviewer findings:
+
+- Added `focus-visible:opacity-100` to each space's “new note” action so keyboard focus makes it visible even when the action is otherwise transparent.
+- Added `motion-reduce:transition-none` to the sidebar. The production CSS confirms Tailwind emits this rule under `@media (prefers-reduced-motion: reduce)`.
+- Added focused tests for focused-action visibility and reduced-motion behavior in `AuthenticatedShell.test.tsx`.
+
+Focused test command:
+
+```text
+npm run test --workspace @notebook/web -- tests/AuthenticatedShell.test.tsx
+```
+
+Exact test output:
+
+```text
+> @notebook/web@0.1.3-beta test
+> vitest run "tests/AuthenticatedShell.test.tsx"
+
+ RUN  v1.6.1 /workspace/My-NoteBook/apps/web
+
+ ✓ tests/AuthenticatedShell.test.tsx  (5 tests) 660ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  15:05:12
+   Duration  4.71s (transform 733ms, setup 1ms, collect 1.40s, tests 660ms, environment 1.23s, prepare 593ms)
+```
+
+Production CSS verification:
+
+```text
+cd apps/web && ../../node_modules/.bin/vite build
+✓ 1544 modules transformed.
+✓ built in 11.51s
+```

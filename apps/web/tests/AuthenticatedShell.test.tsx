@@ -31,6 +31,38 @@ describe('Authenticated shell', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('reveals a space note action when it receives keyboard focus', () => {
+    render(
+      <SideMenu
+        isOpen
+        onClose={vi.fn()}
+        onNavigate={vi.fn()}
+        currentPage="home"
+        spaces={[{ id: 'space-1', name: 'Projects', parentSpaceId: null, position: 0, createdAt: '' }]}
+        onCreateNote={vi.fn()}
+      />
+    );
+
+    const createNoteButton = screen.getByRole('button', { name: 'New note in Projects' });
+    createNoteButton.focus();
+
+    expect(createNoteButton).toHaveFocus();
+    expect(createNoteButton).toHaveClass('focus-visible:opacity-100');
+  });
+
+  it('disables sidebar motion for reduced-motion preferences', () => {
+    render(
+      <SideMenu
+        isOpen
+        onClose={vi.fn()}
+        onNavigate={vi.fn()}
+        currentPage="home"
+      />
+    );
+
+    expect(screen.getByTestId('side-menu')).toHaveClass('motion-reduce:transition-none');
+  });
+
   it('keeps search accessible and reports entered queries', async () => {
     vi.useFakeTimers();
     const onSearch = vi.fn();
