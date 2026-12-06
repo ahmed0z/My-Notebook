@@ -2527,12 +2527,6 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             <span>All notes</span>
           </button>
 
-          {/* Saved status with pulsing .live dot */}
-          <div className="hidden sm:flex items-center gap-1.5 text-xs font-medium text-[#5B5780] dark:text-stone-400 shrink-0">
-            <span className="live w-2 h-2 rounded-full bg-[#2BC7A0] inline-block" aria-hidden="true" />
-            <span>{lastSaved ? 'Saved just now' : 'Saved'}</span>
-          </div>
-
           <input
             type="text"
             value={note.title}
@@ -2666,8 +2660,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             {loading ? (
               <div className="py-12 text-center text-xs text-stone-400 dark:text-stone-500">Loading blocks...</div>
             ) : (
-              <article className="max-w-[820px] w-full mx-auto rounded-[32px] bg-white dark:bg-stone-900 shadow-[0_24px_60px_rgba(60,40,160,0.12)] overflow-hidden">
-                <div className="cover h-[120px] w-full" aria-hidden="true" />
+              <article className={`${isFullWidth ? 'w-full' : 'max-w-[820px] w-full mx-auto'} rounded-[32px] bg-white dark:bg-stone-900 shadow-[0_24px_60px_rgba(60,40,160,0.12)] overflow-hidden`}>
                 <div
                   className="p-6 sm:p-10 space-y-1.5"
                   onDragOver={handleContainerDragOver}

@@ -4163,9 +4163,8 @@ describe('BlockEditorModal', () => {
     expect(backBtn).toBeInTheDocument();
     expect(backBtn).toHaveClass('min-h-[44px]');
 
-    expect(container.querySelector('.live')).toBeInTheDocument();
     await waitFor(() => {
-      expect(container.querySelector('.cover')).toBeInTheDocument();
+      expect(container.querySelector('article')).toBeInTheDocument();
     });
 
     fireEvent.click(backBtn);
