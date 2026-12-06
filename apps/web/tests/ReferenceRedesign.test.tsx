@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NoteDto } from '@notebook/shared';
@@ -17,6 +17,18 @@ const makeNote = (id: string, title: string): NoteDto => ({
   createdAt: '',
   updatedAt: '',
 });
+
+const getContrastRatio = (foreground: string, background: string) => {
+  const luminance = (color: string) => {
+    const channels = color.match(/[a-f\d]{2}/gi)!.map((channel) => parseInt(channel, 16) / 255);
+    const [red, green, blue] = channels.map((channel) =>
+      channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+    );
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -47,11 +59,18 @@ describe('HomePage note workspace', () => {
       </ThemeProvider>
     );
 
-    expect(lightRender.container.firstElementChild).toHaveStyle({ backgroundColor: lightColor });
+    const lightCard = lightRender.container.firstElementChild as HTMLElement;
+    expect(lightCard.style.getPropertyValue('--notebook-card-light-bg')).toBe(lightColor);
+    expect(getContrastRatio('#1c1917', lightColor)).toBeGreaterThanOrEqual(4.5);
     fireEvent.click(screen.getByRole('button', { name: 'Change color' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sand' }));
     expect(onColorChange).toHaveBeenCalledWith(note, '#fff8b8');
     expect(note.color).toBe(storedColor);
+    document.documentElement.classList.add('dark');
+    expect(lightCard.className).toContain('dark:bg-[var(--notebook-card-dark-bg)]');
+    expect(lightCard.style.getPropertyValue('--notebook-card-dark-bg')).toBe(darkColor);
+    expect(screen.getByRole('heading', { name: 'Color note' })).toHaveClass('dark:text-stone-100');
+    expect(getContrastRatio('#f5f5f4', darkColor)).toBeGreaterThanOrEqual(4.5);
     lightRender.unmount();
 
     localStorage.setItem(THEME_STORAGE_KEY, 'dark');
@@ -67,7 +86,31 @@ describe('HomePage note workspace', () => {
       </ThemeProvider>
     );
 
-    expect(darkRender.container.firstElementChild).toHaveStyle({ backgroundColor: darkColor });
+    expect((darkRender.container.firstElementChild as HTMLElement).style.getPropertyValue('--notebook-card-dark-bg'))
+      .toBe(darkColor);
+  });
+
+  it('uses a high-contrast dark surface for stored colors without a dark palette mapping', () => {
+    const note = { ...makeNote('custom-color', 'Custom color'), color: '#fff475' };
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+
+    const { container } = render(
+      <ThemeProvider>
+        <NoteCard
+          note={note}
+          onSelect={vi.fn()}
+          onPinToggle={vi.fn()}
+          onArchiveToggle={vi.fn()}
+          onColorChange={vi.fn()}
+        />
+      </ThemeProvider>
+    );
+    const card = container.firstElementChild as HTMLElement;
+    const darkBackground = card.style.getPropertyValue('--notebook-card-dark-bg');
+
+    expect(darkBackground).toBe('#1c1917');
+    expect(getContrastRatio('#f5f5f4', darkBackground)).toBeGreaterThanOrEqual(4.5);
+    expect(note.color).toBe('#fff475');
   });
 
   it('uses the existing muted palette for recent folders and keeps folder selection', () => {
@@ -84,16 +127,27 @@ describe('HomePage note workspace', () => {
       </ThemeProvider>
     );
 
-    expect(screen.getByRole('button', { name: 'Open folder Movie Reviews' })).toHaveStyle({
-      backgroundColor: '#aeccdc',
-    });
-    expect(screen.getByRole('button', { name: 'Open folder Class Notes' })).toHaveStyle({
-      backgroundColor: '#faafa8',
-    });
-    expect(screen.getByRole('button', { name: 'Open folder Book Lists' })).toHaveStyle({
-      backgroundColor: '#fff8b8',
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Open folder Movie Reviews' }));
+    const movieFolder = screen.getByRole('button', { name: 'Open folder Movie Reviews' });
+    const classFolder = screen.getByRole('button', { name: 'Open folder Class Notes' });
+    const bookFolder = screen.getByRole('button', { name: 'Open folder Book Lists' });
+    expect(movieFolder.style.getPropertyValue('--notebook-card-light-bg')).toBe('#aeccdc');
+    expect(classFolder.style.getPropertyValue('--notebook-card-light-bg')).toBe('#faafa8');
+    expect(bookFolder.style.getPropertyValue('--notebook-card-light-bg')).toBe('#fff8b8');
+    expect(movieFolder).toHaveClass('dark:bg-[var(--notebook-card-dark-bg)]');
+    expect(within(movieFolder).getByText('Movie Reviews')).toHaveClass('text-notebook-ink');
+    expect(within(movieFolder).getByText('0 notes')).toHaveClass('dark:text-stone-200');
+    expect(getContrastRatio('#17252d', '#aeccdc')).toBeGreaterThanOrEqual(4.5);
+    expect(movieFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#1e293b');
+    expect(classFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#492321');
+    expect(bookFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#423d0e');
+    for (const darkBackground of [
+      movieFolder.style.getPropertyValue('--notebook-card-dark-bg'),
+      classFolder.style.getPropertyValue('--notebook-card-dark-bg'),
+      bookFolder.style.getPropertyValue('--notebook-card-dark-bg'),
+    ]) {
+      expect(getContrastRatio('#edf4f6', darkBackground)).toBeGreaterThanOrEqual(4.5);
+    }
+    fireEvent.click(movieFolder);
     expect(onSelectSpace).toHaveBeenCalledWith('space-1');
     unmount();
 
@@ -103,9 +157,9 @@ describe('HomePage note workspace', () => {
         <HomePage notes={[]} spaces={spaces} onSelectSpace={onSelectSpace} onSelectNote={vi.fn()} />
       </ThemeProvider>
     );
-    expect(screen.getByRole('button', { name: 'Open folder Movie Reviews' })).toHaveStyle({
-      backgroundColor: '#1e293b',
-    });
+    const darkMovieFolder = screen.getByRole('button', { name: 'Open folder Movie Reviews' });
+    expect(darkMovieFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#1e293b');
+    expect(getContrastRatio('#edf4f6', '#1e293b')).toBeGreaterThanOrEqual(4.5);
     darkRender.unmount();
   });
 

@@ -43,7 +43,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onMoveNote
 }) => {
   const { logout, username } = useAuth();
-  const { isDark, getNoteCardColor } = useTheme();
+  const { getNoteCardColor } = useTheme();
   const [internalNotes, setInternalNotes] = useState<NoteDto[]>([]);
   const [internalLoading, setInternalLoading] = useState(true);
   const [searchResults, setSearchResults] = useState<NoteDto[] | null>(null);
@@ -249,8 +249,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                         type="button"
                         aria-label={`Open folder ${space.name}`}
                         onClick={() => onSelectSpace?.(space.id)}
-                        style={{ backgroundColor: getNoteCardColor(folderColor, isDark) }}
-                        className="group flex min-h-24 min-w-0 items-center gap-3 rounded-2xl border border-notebook-border bg-notebook-surface p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-notebook-focus hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-notebook-focus motion-reduce:transform-none motion-reduce:transition-none"
+                        style={{
+                          '--notebook-card-light-bg': getNoteCardColor(folderColor, false),
+                          '--notebook-card-dark-bg': getNoteCardColor(folderColor, true),
+                        } as React.CSSProperties}
+                        className="group flex min-h-24 min-w-0 items-center gap-3 rounded-2xl border border-notebook-border bg-[var(--notebook-card-light-bg)] p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-notebook-focus hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-notebook-focus motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)]"
                       >
                         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-black/5 text-notebook-ink dark:bg-white/10">
                           <Folder className="h-5 w-5" aria-hidden="true" />

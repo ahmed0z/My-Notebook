@@ -75,9 +75,93 @@ The existing screenshot set was inspected in both themes. Each file's PNG dimens
 | 1024px | `1024-light.png` | `1024-dark.png` | Folder cards remain in two columns; note groups fit the workspace without visible horizontal clipping. |
 | 1440px | `1440-light.png` | `1440-dark.png` | Three folder cards fit across the row; note cards remain within the workspace. |
 
-These captures predate the color-only correction; the responsive layout did not change. The supplied script also reports document widths, but no numeric `documentWidth` output was persisted with the screenshots. I did not rerun it because it writes browser extraction and screenshot files under `/tmp`.
+These captures predate the color-only correction; the responsive layout did not change. The original report lacked fresh numeric `documentWidth` output. This is corrected by the controller run and post-Round-2 run recorded below.
 
 ### Round 1 concerns
 
 - The standard web build remains blocked by the pre-existing `colorContract.test.ts` TypeScript error described above.
-- There is no post-fix browser capture or fresh numeric `documentWidth` result; the existing captures verify the layout, while the new focused tests verify the corrected light/dark colors and folder palette.
+- The post-Round-2 capture results below supersede the earlier note that no fresh browser capture or width metrics were available.
+
+## Round 2 fix: dark surface and text parity
+
+### Root cause and changes
+
+- The visual harness toggles the root `.dark` class directly. Before this fix, card and folder fills were inline colors chosen from React `ThemeContext.isDark`, while text and semantic `notebook-ink` colors followed the `.dark` CSS class. In the harness, context stayed light after the class changed, leaving pale fills behind near-white dark-theme text.
+- Note cards and Recent folders now carry both light and dark fill values in CSS custom properties. Tailwind light/dark background classes select the matching value from the root `.dark` class, so surfaces stay synchronized with dark text even when the class is toggled independently of React state.
+- The existing canonical note colors, `DARK_NOTE_COLORS` mapping, stored note values, `ColorPicker` values/callbacks, and note actions remain unchanged.
+
+### Contrast regression coverage
+
+- Extended `ReferenceRedesign.test.tsx` to assert that note and folder surfaces provide both theme values and that the dark selectors are present.
+- Tests compute WCAG contrast ratios for the actual dark surface values against the respective rendered foreground mappings. Note title ratios are 10.10:1 or higher; folder title ratios are 9.90:1 or higher; folder note-count ratios are 8.78:1 or higher. Each exceeds the 4.5:1 ordinary-text target.
+- The tests also retain the alias/picker assertions, proving display mapping does not rewrite `note.color` and the picker still emits canonical hex values.
+
+### Controller screenshot evidence
+
+The controller reran the supplied harness after commit `ec49df3`:
+
+```text
+PLAYWRIGHT_BROWSERS_PATH=/tmp/notebook-playwright-browsers node .superpowers/sdd/2026-12-06-notebook-reference-redesign-web/visual-check.cjs
+```
+
+Its console reported the following viewport/document widths for all eight combinations, followed by no browser errors:
+
+```text
+{"width":375,"theme":"light","viewport":375,"documentWidth":375}
+{"width":375,"theme":"dark","viewport":375,"documentWidth":375}
+{"width":768,"theme":"light","viewport":768,"documentWidth":768}
+{"width":768,"theme":"dark","viewport":768,"documentWidth":768}
+{"width":1024,"theme":"light","viewport":1024,"documentWidth":1024}
+{"width":1024,"theme":"dark","viewport":1024,"documentWidth":1024}
+{"width":1440,"theme":"light","viewport":1440,"documentWidth":1440}
+{"width":1440,"theme":"dark","viewport":1440,"documentWidth":1440}
+{"pageErrors":[]}
+```
+
+After the Round 2 code change, I reran the same browser scenario with a temporary workspace-local copy of the visual harness, reusing the already-extracted browser and placing its profile, screenshots, and temporary files under the task directory rather than `/tmp`:
+
+```text
+TMPDIR="$PWD/.superpowers/sdd/2026-12-06-notebook-reference-redesign-web/round2-tmp" node .superpowers/sdd/2026-12-06-notebook-reference-redesign-web/visual-check-round2.cjs
+```
+
+The post-change run again reported `documentWidth === viewport` at 375, 768, 1024, and 1440 in both light and dark themes, with `pageErrors: []`. I inspected all eight post-change captures: light folder/note fills retain the muted reference palette; dark cards use the mapped dark surfaces with readable light text; no horizontal clipping is visible. Temporary runner, profile, and screenshots were removed after inspection.
+
+### Exact commands and results
+
+- Red check before the CSS surface fix: `npm run test --workspace @notebook/web -- tests/ReferenceRedesign.test.tsx` — the four new surface/contrast assertions failed as expected; the three existing interaction tests passed.
+- `npm run test --workspace @notebook/web -- tests/ReferenceRedesign.test.tsx` — passed, 7 tests.
+- `npm run test --workspace @notebook/web -- --exclude tests/colorContract.test.ts` — passed, 36 files and 382 tests.
+- `npm exec --workspace @notebook/web -- vite build` — passed; 1,544 modules transformed.
+- `git diff --check` — passed.
+
+### Round 2 concerns
+
+- The normal `npm run build` TypeScript failure in the untouched baseline `colorContract.test.ts` remains as previously documented; the requested Vite build and excluded web suite pass.
+
+## Follow-up fix: unmapped stored note colors in dark mode
+
+### Change and regression test
+
+- Root cause: an existing stored CSS color such as `#fff475` has no `DARK_NOTE_COLORS` entry, so `getNoteCardColor(color, true)` returns the original pale fill. The card's dark-theme foreground is light, producing insufficient contrast.
+- For note colors whose light and dark mappings are identical, NoteCard now uses the existing dark default returned by `getNoteCardColor(undefined, true)` as its dark-only surface. Known palette mappings are unchanged, and the original stored value and ColorPicker behavior are preserved.
+- Added a regression test that verifies the unmapped `#fff475` value gets the dark fallback, meets the 4.5:1 contrast threshold against the actual dark foreground, and remains unchanged in note data.
+- The controller's eight screenshot fixtures use the existing `yellow`, `coral`, and `blue` aliases, all of which have explicit light/dark palette mappings; this fallback does not affect their rendered surfaces. The Round 2 post-change screenshots remain applicable to those fixtures. The new fallback branch is covered by the focused regression test.
+
+### Exact commands and results
+
+- Red check before the fallback: `npm run test --workspace @notebook/web -- tests/ReferenceRedesign.test.tsx` — failed as expected because `#fff475` remained the dark surface; the other 7 focused tests passed.
+- `npm run test --workspace @notebook/web -- tests/ReferenceRedesign.test.tsx` — passed, 8 tests.
+- `npm run test --workspace @notebook/web -- --exclude tests/colorContract.test.ts` — passed (exit code 0).
+- `npm run test --workspace @notebook/web -- --exclude tests/colorContract.test.ts --reporter=dot` — passed, 36 files and 383 tests. Existing React `act(...)` warnings were printed by unrelated tests.
+- `npm exec --workspace @notebook/web -- vite build` — passed; 1,544 modules transformed.
+- `git diff --check` — passed.
+
+### Final self-review and scope
+
+- Current task changes are limited to `NoteCard.tsx`, `HomePage.tsx`, `ReferenceRedesign.test.tsx`, and this report. Note color values, picker callback values, note actions, and folder selection remain unchanged.
+- The `colorContract.test.ts` baseline issue remains untouched. `SideMenu.tsx` and unrelated pre-existing modified/untracked files were not included.
+- The generated backend `wwwroot` changes and other dirty/untracked files in the checkout are unrelated; they are intentionally excluded from the task commit.
+
+### Concerns
+
+- The standard web TypeScript build remains blocked by the known baseline `colorContract.test.ts` error documented above. The requested Vite build and excluded test suite pass.

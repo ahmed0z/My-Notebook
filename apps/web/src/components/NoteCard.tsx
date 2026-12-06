@@ -40,16 +40,24 @@ export const NoteCard: React.FC<NoteCardProps> = ({
 }) => {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showSpacePicker, setShowSpacePicker] = useState(false);
-  const { isDark, getNoteCardColor } = useTheme();
+  const { getNoteCardColor } = useTheme();
 
-  const cardBg = getNoteCardColor(getDisplayedNoteColor(note.color), isDark);
+  const displayColor = getDisplayedNoteColor(note.color);
+  const lightCardBg = getNoteCardColor(displayColor, false);
+  const mappedDarkCardBg = getNoteCardColor(displayColor, true);
+  const darkCardBg = mappedDarkCardBg === lightCardBg
+    ? getNoteCardColor(undefined, true)
+    : mappedDarkCardBg;
   const currentSpace = spaces.find(s => s.id === note.spaceId);
 
   return (
     <div
       onClick={() => onSelect(note)}
-      style={{ backgroundColor: cardBg }}
-      className={`group relative flex h-full min-w-0 cursor-pointer flex-col justify-between rounded-2xl border border-notebook-border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-notebook-focus hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none ${
+      style={{
+        '--notebook-card-light-bg': lightCardBg,
+        '--notebook-card-dark-bg': darkCardBg,
+      } as React.CSSProperties}
+      className={`group relative flex h-full min-w-0 cursor-pointer flex-col justify-between rounded-2xl border border-notebook-border bg-[var(--notebook-card-light-bg)] p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-notebook-focus hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)] ${
         (showColorPicker || showSpacePicker) ? 'z-30' : 'z-0'
       }`}
     >
