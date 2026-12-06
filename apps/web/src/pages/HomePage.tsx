@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { NoteGrid } from '../components/NoteGrid';
 import { QuickCaptureBar } from '../components/QuickCaptureBar';
 import { Header } from '../components/Header';
-import { Loader2 } from 'lucide-react';
+import { Folder, Loader2 } from 'lucide-react';
 
 export interface HomePageProps {
   onSelectNote: (note: NoteDto) => void;
@@ -181,7 +181,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const filteredNotes = activeSpaceId ? notes.filter(n => n.spaceId === activeSpaceId) : notes;
 
   return (
-    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 pb-20 transition-colors">
+    <div className="min-h-screen bg-notebook-canvas pb-20 text-notebook-ink transition-colors">
       <Header
         onSearch={handleSearch}
         username={username}
@@ -192,43 +192,90 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       {/* Main Content */}
-      <main className="w-full px-4 sm:px-6 lg:px-8 pt-8">
+      <main className="w-full px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8">
         <QuickCaptureBar onCreate={handleCreate} />
 
         {loading || searchLoading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-2 text-stone-400 dark:text-stone-500">
+          <div className="flex flex-col items-center justify-center gap-2 py-20 text-notebook-muted">
             <Loader2 className="w-6 h-6 animate-spin" />
             <span className="text-xs">{searchLoading ? 'Searching notes...' : 'Loading notes...'}</span>
           </div>
         ) : searchResults !== null ? (
           searchResults.length === 0 ? (
-            <div className="py-24 text-center">
-              <p className="text-stone-400 dark:text-stone-500 text-sm">No matching notes found</p>
+            <div className="py-24 text-center" role="status">
+              <p className="text-sm text-notebook-muted">No matching notes found</p>
             </div>
           ) : (
-            <NoteGrid
-              notes={searchResults}
-              onSelectNote={onSelectNote}
-              onPinToggle={handlePinToggle}
-              onArchiveToggle={handleArchiveToggle}
-              onColorChange={handleColorChange}
-              onDeleteNote={handleDelete}
-              spaces={spaces}
-              onMoveNote={onMoveNote}
-            />
+            <section aria-labelledby="notes-heading" className="space-y-5">
+              <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
+                Search results
+              </h2>
+              <NoteGrid
+                notes={searchResults}
+                onSelectNote={onSelectNote}
+                onPinToggle={handlePinToggle}
+                onArchiveToggle={handleArchiveToggle}
+                onColorChange={handleColorChange}
+                onDeleteNote={handleDelete}
+                spaces={spaces}
+                onMoveNote={onMoveNote}
+              />
+            </section>
           )
         ) : (
-          <NoteGrid
-            notes={filteredNotes}
-            onSelectNote={onSelectNote}
-            onPinToggle={handlePinToggle}
-            onArchiveToggle={handleArchiveToggle}
-            onColorChange={handleColorChange}
-            onDeleteNote={handleDelete}
-            spaces={spaces}
-            onMoveNote={onMoveNote}
-            emptyMessage={activeSpace ? `No notes in "${activeSpace.name}" yet` : undefined}
-          />
+          <>
+            {!activeSpaceId && spaces.length > 0 && (
+              <section aria-labelledby="recent-folders-heading" className="mb-10">
+                <div className="mb-4 flex items-center gap-2">
+                  <Folder className="h-5 w-5 text-notebook-focus" aria-hidden="true" />
+                  <h2 id="recent-folders-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
+                    Recent folders
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                  {spaces.map((space) => {
+                    const noteCount = notes.filter((note) => note.spaceId === space.id).length;
+                    return (
+                      <button
+                        key={space.id}
+                        type="button"
+                        aria-label={`Open folder ${space.name}`}
+                        onClick={() => onSelectSpace?.(space.id)}
+                        className="group flex min-h-24 min-w-0 items-center gap-3 rounded-2xl border border-notebook-border bg-notebook-surface p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-notebook-focus hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-notebook-focus motion-reduce:transform-none motion-reduce:transition-none"
+                      >
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-notebook-canvas text-notebook-focus">
+                          <Folder className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold text-notebook-ink">{space.name}</span>
+                          <span className="mt-1 block text-xs text-notebook-muted">
+                            {noteCount} {noteCount === 1 ? 'note' : 'notes'}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section aria-labelledby="notes-heading" className="space-y-5">
+              <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
+                My notes
+              </h2>
+              <NoteGrid
+                notes={filteredNotes}
+                onSelectNote={onSelectNote}
+                onPinToggle={handlePinToggle}
+                onArchiveToggle={handleArchiveToggle}
+                onColorChange={handleColorChange}
+                onDeleteNote={handleDelete}
+                spaces={spaces}
+                onMoveNote={onMoveNote}
+                emptyMessage={activeSpace ? `No notes in "${activeSpace.name}" yet` : undefined}
+              />
+            </section>
+          </>
         )}
       </main>
     </div>

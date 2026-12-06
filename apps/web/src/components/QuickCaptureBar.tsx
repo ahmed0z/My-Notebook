@@ -18,7 +18,7 @@ export const QuickCaptureBar: React.FC<QuickCaptureBarProps> = ({ onCreate }) =>
   return (
     <form
       onSubmit={handleSubmit}
-      className="max-w-xl mx-auto mb-8 bg-white/90 dark:bg-stone-900/90 backdrop-blur-md rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm hover:shadow-md transition-all p-2 flex items-center gap-2"
+      className="mx-auto mb-8 flex w-full max-w-2xl items-center gap-2 rounded-2xl border border-notebook-border bg-notebook-surface p-2 shadow-sm transition-shadow hover:shadow-md motion-reduce:transition-none"
     >
       <input
         type="text"
@@ -26,14 +26,14 @@ export const QuickCaptureBar: React.FC<QuickCaptureBarProps> = ({ onCreate }) =>
         aria-label="Take a note"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        className="flex-1 px-3 py-1.5 text-stone-900 dark:text-stone-100 bg-transparent placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none text-sm font-medium"
+        className="min-w-0 flex-1 rounded-xl bg-transparent px-3 py-2 text-sm font-medium text-notebook-ink placeholder:text-notebook-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-notebook-focus"
       />
       <button
         type="submit"
         disabled={!title.trim()}
         title="Create note"
         aria-label="Create note"
-        className="p-2 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 disabled:opacity-30 disabled:pointer-events-none hover:bg-stone-800 dark:hover:bg-stone-200 transition"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-notebook-ink text-notebook-surface transition-colors hover:opacity-90 disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none"
       >
         <Plus className="w-4 h-4" />
       </button>

@@ -37,50 +37,48 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
   return (
     <div className="space-y-8">
       {pinnedNotes.length > 0 && (
-        <section>
-          <h2 className="text-xs uppercase tracking-wider font-semibold text-stone-400 dark:text-stone-500 mb-3 px-1">
+        <section aria-labelledby="pinned-notes-heading">
+          <h3 id="pinned-notes-heading" className="mb-3 px-1 text-xs font-semibold uppercase tracking-wider text-notebook-muted">
             Pinned
-          </h2>
-          <div className="masonry-grid">
+          </h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {pinnedNotes.map(n => (
-              <div key={n.id} className="masonry-item">
-                <NoteCard
-                  note={n}
-                  onSelect={onSelectNote}
-                  onPinToggle={onPinToggle}
-                  onArchiveToggle={onArchiveToggle}
-                  onColorChange={onColorChange}
-                  onDelete={onDeleteNote}
-                  spaces={spaces}
-                  onMoveNote={onMoveNote}
-                />
-              </div>
+              <NoteCard
+                key={n.id}
+                note={n}
+                onSelect={onSelectNote}
+                onPinToggle={onPinToggle}
+                onArchiveToggle={onArchiveToggle}
+                onColorChange={onColorChange}
+                onDelete={onDeleteNote}
+                spaces={spaces}
+                onMoveNote={onMoveNote}
+              />
             ))}
           </div>
         </section>
       )}
 
       {otherNotes.length > 0 && (
-        <section>
+        <section aria-labelledby={pinnedNotes.length > 0 ? 'other-notes-heading' : undefined}>
           {pinnedNotes.length > 0 && (
-            <h2 className="text-xs uppercase tracking-wider font-semibold text-stone-400 dark:text-stone-500 mb-3 px-1">
+            <h3 id="other-notes-heading" className="mb-3 px-1 text-xs font-semibold uppercase tracking-wider text-notebook-muted">
               Others
-            </h2>
+            </h3>
           )}
-          <div className="masonry-grid">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {otherNotes.map(n => (
-              <div key={n.id} className="masonry-item">
-                <NoteCard
-                  note={n}
-                  onSelect={onSelectNote}
-                  onPinToggle={onPinToggle}
-                  onArchiveToggle={onArchiveToggle}
-                  onColorChange={onColorChange}
-                  onDelete={onDeleteNote}
-                  spaces={spaces}
-                  onMoveNote={onMoveNote}
-                />
-              </div>
+              <NoteCard
+                key={n.id}
+                note={n}
+                onSelect={onSelectNote}
+                onPinToggle={onPinToggle}
+                onArchiveToggle={onArchiveToggle}
+                onColorChange={onColorChange}
+                onDelete={onDeleteNote}
+                spaces={spaces}
+                onMoveNote={onMoveNote}
+              />
             ))}
           </div>
         </section>
@@ -88,7 +86,7 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
 
       {pinnedNotes.length === 0 && otherNotes.length === 0 && (
         <div className="py-24 text-center">
-          <p className="text-stone-400 dark:text-stone-500 text-sm">
+          <p className="text-sm text-notebook-muted">
             {emptyMessage || (showArchived ? 'No archived notes' : 'Notes you add appear here')}
           </p>
         </div>
