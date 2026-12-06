@@ -2484,8 +2484,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     }
   };
 
-  const { isDark, getNoteCardColor } = useTheme();
+  const { isDark, getNoteCardColor, getNoteCardGradient } = useTheme();
   const modalBg = getNoteCardColor(note.color, isDark);
+  const articleBg = getNoteCardGradient(note.color, isDark);
   const noteSpace = spacesList.find(s => s.id === note.spaceId);
 
   const dialogContent = (
@@ -2671,7 +2672,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             {loading ? (
               <div className="py-12 text-center text-xs text-stone-400 dark:text-stone-500">Loading blocks...</div>
             ) : (
-              <article className={`${isFullWidth ? 'w-full' : 'max-w-[820px] w-full mx-auto'} rounded-[32px] bg-white dark:bg-stone-900 shadow-[0_24px_60px_rgba(60,40,160,0.12)]`}>
+              <article
+                style={{ background: articleBg }}
+                className={`${isFullWidth ? 'w-full' : 'max-w-[820px] w-full mx-auto'} rounded-[32px] bg-white dark:bg-[#1E1B2E] shadow-[0_24px_60px_rgba(60,40,160,0.12)]`}
+              >
                 <div
                   className="p-6 sm:p-10 space-y-1.5"
                   onDragOver={handleContainerDragOver}
