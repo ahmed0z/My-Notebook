@@ -371,4 +371,23 @@ describe('ChecklistBlock (Web)', () => {
 
     expect(screen.getByLabelText('Bold')).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('displays dynamic X of Y progress count and progress bar width matching checked items', () => {
+    const content: ChecklistBlockContent = {
+      items: [
+        { id: 'item-1', text: 'Task 1', checked: true },
+        { id: 'item-2', text: 'Task 2', checked: true },
+        { id: 'item-3', text: 'Task 3', checked: false },
+        { id: 'item-4', text: 'Task 4', checked: false },
+        { id: 'item-5', text: 'Task 5', checked: false },
+      ],
+    };
+
+    const { container } = render(<ChecklistBlock content={content} onChange={vi.fn()} />);
+
+    expect(screen.getByText('2 of 5')).toBeInTheDocument();
+    const fill = container.querySelector('.grow') as HTMLElement;
+    expect(fill).toBeInTheDocument();
+    expect(fill.style.width).toBe('40%');
+  });
 });

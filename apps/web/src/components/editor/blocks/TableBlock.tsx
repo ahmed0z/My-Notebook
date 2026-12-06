@@ -1500,7 +1500,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
       className="relative w-full my-0.5 group/table select-none"
     >
       {/* Horizontal scroll container */}
-      <div className="w-full overflow-x-auto custom-scrollbar">
+      <div className="w-full overflow-x-auto custom-scrollbar rounded-[20px] border border-[#EEEAFB] dark:border-stone-800">
         <div
           onMouseLeave={() => {
             setHoveredRow(null);

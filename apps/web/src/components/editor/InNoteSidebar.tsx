@@ -86,11 +86,11 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
         style={{ paddingLeft: `${(depth + 1) * 16}px` }}
         className={`w-full flex items-center gap-2 py-1.5 pr-2.5 rounded-lg text-xs transition text-left ${
           isActive
-            ? 'bg-amber-100/90 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-semibold shadow-xs'
-            : 'text-stone-600 dark:text-stone-400 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 hover:text-stone-900 dark:hover:text-stone-100'
+            ? 'bg-[#ECE8FF] dark:bg-violet-950/60 text-[#1B1740] dark:text-violet-200 font-semibold'
+            : 'text-[#5B5780] dark:text-stone-400 hover:bg-[#F4F1FF] dark:hover:bg-stone-800/60 hover:text-[#1B1740] dark:hover:text-stone-100'
         }`}
       >
-        <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-amber-600 dark:text-amber-400' : 'text-stone-400'}`} />
+        <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[#5B3FF0] dark:text-violet-400' : 'text-[#5B5780]/70 dark:text-stone-400'}`} />
         <span className="truncate flex-1">{n.title || 'Untitled Note'}</span>
       </button>
     );

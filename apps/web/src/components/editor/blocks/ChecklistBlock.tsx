@@ -66,7 +66,7 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
   }, [item.id, editableRef, registerItemElement]);
 
   return (
-    <div className="group/item flex items-center gap-2">
+    <div className="group/item flex items-center gap-3 px-3.5 py-2.5 rounded-[16px] bg-[#FAF9FF] dark:bg-stone-800/40">
       <button
         type="button"
         role="checkbox"
@@ -230,8 +230,27 @@ export const ChecklistBlock: React.FC<ChecklistBlockProps> = ({ content, onChang
     [insertItemAfter, removeItem],
   );
 
+  const checkedCount = items.filter((it) => it.checked).length;
+  const progressPct = items.length > 0 ? Math.round((checkedCount / items.length) * 100) : 0;
+
   return (
     <div className="space-y-1.5 w-full">
+      {items.length > 0 && (
+        <div className="flex items-center gap-3 mb-2">
+          <div className="flex-1 h-2.5 rounded-full bg-[#ECE8FF] dark:bg-stone-800 overflow-hidden">
+            <div
+              className="grow h-full rounded-full"
+              style={{
+                width: `${progressPct}%`,
+                background: 'linear-gradient(90deg, #5B3FF0, #9A82FF)',
+              }}
+            />
+          </div>
+          <span className="text-xs font-extrabold text-[#1B1740] dark:text-stone-200 tabular-nums shrink-0">
+            {checkedCount} of {items.length}
+          </span>
+        </div>
+      )}
       {items.map((it, idx) => (
         <ChecklistItemRow
           key={it.id}

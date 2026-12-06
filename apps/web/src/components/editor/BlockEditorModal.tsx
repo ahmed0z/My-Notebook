@@ -58,7 +58,8 @@ import {
   GripVertical,
   Folder,
   PanelLeft,
-  ALargeSmall
+  ALargeSmall,
+  ArrowLeft,
 } from 'lucide-react';
 
 interface BlockEditorModalProps {
@@ -2516,13 +2517,29 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             </div>
           )}
 
+          {/* All notes back pill */}
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] px-4 rounded-full bg-white dark:bg-stone-800 shadow-[0_4px_14px_rgba(60,40,160,0.1)] text-[#1B1740] dark:text-stone-100 font-bold text-sm flex items-center gap-2 shrink-0 hover:bg-[#F1EEFF] dark:hover:bg-stone-700 transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>All notes</span>
+          </button>
+
+          {/* Saved status with pulsing .live dot */}
+          <div className="hidden sm:flex items-center gap-1.5 text-xs font-medium text-[#5B5780] dark:text-stone-400 shrink-0">
+            <span className="live w-2 h-2 rounded-full bg-[#2BC7A0] inline-block" aria-hidden="true" />
+            <span>{lastSaved ? 'Saved just now' : 'Saved'}</span>
+          </div>
+
           <input
             type="text"
             value={note.title}
             placeholder="Title"
             aria-label="Note title"
             onChange={(e) => handleTitleChange(e.target.value)}
-            className="text-xl sm:text-2xl font-bold bg-transparent border-none focus:outline-none w-full text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500"
+            className="text-xl sm:text-2xl font-extrabold bg-transparent border-none focus:outline-none w-full text-[#1B1740] dark:text-stone-100 placeholder-[#5B5780]/50 dark:placeholder-stone-500"
           />
         </div>
 
@@ -2649,12 +2666,14 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             {loading ? (
               <div className="py-12 text-center text-xs text-stone-400 dark:text-stone-500">Loading blocks...</div>
             ) : (
-              <div
-                className="space-y-1.5"
-                onDragOver={handleContainerDragOver}
-                onDrop={handleContainerDrop}
-                onDragLeave={handleContainerDragLeave}
-              >
+              <article className="max-w-[820px] w-full mx-auto rounded-[32px] bg-white dark:bg-stone-900 shadow-[0_24px_60px_rgba(60,40,160,0.12)] overflow-hidden">
+                <div className="cover h-[120px] w-full" aria-hidden="true" />
+                <div
+                  className="p-6 sm:p-10 space-y-1.5"
+                  onDragOver={handleContainerDragOver}
+                  onDrop={handleContainerDrop}
+                  onDragLeave={handleContainerDragLeave}
+                >
                 {blocks.map((block, idx) => {
                   let rawContent: any = (block as any).contentJson ?? block.content;
                   let parsedContent: any = rawContent;
@@ -2965,7 +2984,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                     className="relative min-h-[28px] w-full cursor-text rounded transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
                   />
                 )}
-              </div>
+                </div>
+              </article>
           )}
 
           {/* Click anywhere below to add block (Notion style) */}

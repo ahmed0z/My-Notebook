@@ -1722,5 +1722,18 @@ describe('TableBlock (Notion Simple Table)', () => {
         ],
       });
     });
+
+    it('wraps table in overflow-x-auto rounded-[20px] container with #EEEAFB border', () => {
+      const content: TableBlockContent = {
+        columns: ['Item', 'Status'],
+        rows: [['Beta', 'Done']],
+      };
+
+      const { container } = render(<TableBlock content={content} onChange={vi.fn()} />);
+      const wrapper = container.querySelector('.overflow-x-auto');
+      expect(wrapper).toBeInTheDocument();
+      expect(wrapper).toHaveClass('rounded-[20px]');
+      expect(wrapper).toHaveClass('border-[#EEEAFB]');
+    });
   });
 });

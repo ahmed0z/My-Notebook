@@ -4148,4 +4148,27 @@ describe('BlockEditorModal', () => {
       vi.useRealTimers();
     }
   });
+
+  it('renders All notes back pill, Saved status with pulsing .live dot, and cover banner', async () => {
+    const handleClose = vi.fn();
+    const { container } = render(
+      <BlockEditorModal
+        note={{ id: 'note-1', title: 'Launch plan', color: 'default', spaceId: 'space-1', position: 0, isPinned: false, isArchived: false, createdAt: '', updatedAt: '', blocks: [] }}
+        onClose={handleClose}
+        onNoteUpdated={() => {}}
+      />
+    );
+
+    const backBtn = screen.getByRole('button', { name: /all notes/i });
+    expect(backBtn).toBeInTheDocument();
+    expect(backBtn).toHaveClass('min-h-[44px]');
+
+    expect(container.querySelector('.live')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(container.querySelector('.cover')).toBeInTheDocument();
+    });
+
+    fireEvent.click(backBtn);
+    expect(handleClose).toHaveBeenCalled();
+  });
 });

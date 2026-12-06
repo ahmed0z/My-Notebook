@@ -169,7 +169,7 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
   return (
     <div
       ref={menuRef}
-      className={`w-72 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md rounded-2xl shadow-xl border border-stone-200/80 dark:border-stone-800 p-1.5 z-50 overflow-hidden ${className}`}
+      className={`pop w-[270px] bg-white/95 dark:bg-stone-900/95 backdrop-blur-md rounded-[20px] shadow-[0_16px_40px_rgba(60,40,160,0.2)] border border-[#EEEAFB] dark:border-stone-800 p-2 z-50 overflow-hidden ${className}`}
     >
       <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase text-stone-400 dark:text-stone-500">
         Basic blocks
