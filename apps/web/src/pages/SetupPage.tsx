@@ -27,16 +27,16 @@ export const SetupPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-stone-50 via-white to-stone-100 dark:from-stone-950 dark:via-stone-900 dark:to-stone-950 dark:bg-stone-950 transition-colors">
-      <div className="max-w-md w-full bg-white/80 dark:bg-stone-900/90 backdrop-blur-xl p-8 rounded-3xl border border-stone-200/70 dark:border-stone-800 shadow-xl space-y-6">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[#F7F6FB] dark:bg-stone-950 transition-colors">
+      <div className="max-w-md w-full bg-white dark:bg-stone-900/90 backdrop-blur-xl p-8 rounded-[28px] border border-[#EEEAFB] dark:border-stone-800 shadow-[0_20px_50px_rgba(60,40,160,0.12)] space-y-6">
         <div className="text-center space-y-2">
           <img
             src="/logo.png"
             alt="NoteBook"
             className="w-16 h-16 mx-auto drop-shadow-md object-contain"
           />
-          <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Welcome to NoteBook</h1>
-          <p className="text-sm text-stone-500 dark:text-stone-400">
+          <h1 className="text-2xl font-bold text-[#1B1740] dark:text-stone-100">Welcome to NoteBook</h1>
+          <p className="text-sm text-[#5B5780] dark:text-stone-400">
             Create your owner credentials. This is a one-time setup and will lock permanently after creation.
           </p>
         </div>
@@ -49,25 +49,25 @@ export const SetupPage: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Username</label>
+            <label className="block text-xs font-semibold text-[#1B1740] dark:text-stone-300 mb-1">Username</label>
             <input
               type="text"
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEAFB] dark:border-stone-700 bg-white dark:bg-stone-800 text-[#1B1740] dark:text-stone-100 placeholder-[#5B5780]/60 dark:placeholder-stone-500 focus:ring-2 focus:ring-[#5B3FF0] dark:focus:ring-[#9A82FF] focus:outline-none text-sm"
               placeholder="e.g. owner"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Master Password</label>
+            <label className="block text-xs font-semibold text-[#1B1740] dark:text-stone-300 mb-1">Master Password</label>
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEAFB] dark:border-stone-700 bg-white dark:bg-stone-800 text-[#1B1740] dark:text-stone-100 placeholder-[#5B5780]/60 dark:placeholder-stone-500 focus:ring-2 focus:ring-[#5B3FF0] dark:focus:ring-[#9A82FF] focus:outline-none text-sm"
               placeholder="••••••••••••"
             />
           </div>
@@ -75,7 +75,7 @@ export const SetupPage: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 font-medium text-sm hover:bg-stone-800 dark:hover:bg-stone-200 transition flex items-center justify-center gap-2 shadow-md disabled:opacity-50"
+            className="w-full py-2.5 rounded-xl bg-[#5B3FF0] sheen text-white font-semibold text-sm hover:opacity-95 transition flex items-center justify-center gap-2 shadow-md disabled:opacity-50"
           >
             <ShieldCheck className="w-4 h-4" />
             {loading ? 'Configuring...' : 'Initialize NoteBook'}

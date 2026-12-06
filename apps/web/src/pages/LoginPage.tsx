@@ -157,15 +157,15 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-stone-50 via-white to-stone-100 dark:from-stone-950 dark:via-stone-900 dark:to-stone-950 dark:bg-stone-950 transition-colors">
-      <div className="max-w-md w-full bg-white/90 dark:bg-stone-900/90 backdrop-blur-xl p-8 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-xl space-y-6 transition-all">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[#F7F6FB] dark:bg-stone-950 transition-colors">
+      <div className="max-w-md w-full bg-white dark:bg-stone-900/90 backdrop-blur-xl p-8 rounded-[28px] border border-[#EEEAFB] dark:border-stone-800 shadow-[0_20px_50px_rgba(60,40,160,0.12)] space-y-6 transition-all">
         {mode !== 'forgot' ? (
           <>
             {/* Material Design 3 Pill Segmented Control */}
             <div
               role="tablist"
               aria-label="Authentication Options"
-              className="grid grid-cols-2 p-1.5 bg-stone-100 dark:bg-stone-800 rounded-2xl border border-stone-200/70 dark:border-stone-700/60"
+              className="grid grid-cols-2 p-1.5 bg-[#FAF9FF] dark:bg-stone-800 rounded-2xl border border-[#EEEAFB] dark:border-stone-700/60"
             >
               <button
                 type="button"
@@ -176,8 +176,8 @@ export const LoginPage: React.FC = () => {
                 onClick={() => handleTabSwitch('login')}
                 className={`py-2 text-sm font-medium rounded-xl transition-all ${
                   mode === 'login'
-                    ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-stone-100 font-semibold shadow-sm'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                    ? 'bg-white dark:bg-stone-700 text-[#1B1740] dark:text-stone-100 font-semibold shadow-sm'
+                    : 'text-[#5B5780] dark:text-stone-400 hover:text-[#1B1740] dark:hover:text-stone-200'
                 }`}
               >
                 Sign In
@@ -191,8 +191,8 @@ export const LoginPage: React.FC = () => {
                 onClick={() => handleTabSwitch('signup')}
                 className={`py-2 text-sm font-medium rounded-xl transition-all ${
                   mode === 'signup'
-                    ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-stone-100 font-semibold shadow-sm'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                    ? 'bg-white dark:bg-stone-700 text-[#1B1740] dark:text-stone-100 font-semibold shadow-sm'
+                    : 'text-[#5B5780] dark:text-stone-400 hover:text-[#1B1740] dark:hover:text-stone-200'
                 }`}
               >
                 Create Account
@@ -206,10 +206,10 @@ export const LoginPage: React.FC = () => {
                 alt="NoteBook"
                 className="w-16 h-16 mx-auto drop-shadow-md object-contain"
               />
-              <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">
+              <h1 className="text-2xl font-bold text-[#1B1740] dark:text-stone-100">
                 {mode === 'login' ? 'Unlock NoteBook' : 'Create Account'}
               </h1>
-              <p className="text-sm text-stone-500 dark:text-stone-400">
+              <p className="text-sm text-[#5B5780] dark:text-stone-400">
                 {mode === 'login'
                   ? 'Sign in to access your personal workspace'
                   : 'Start your journey with a private, dedicated workspace'}
@@ -314,7 +314,7 @@ export const LoginPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 font-medium text-sm hover:bg-stone-800 dark:hover:bg-stone-200 transition-all shadow-md active:scale-[0.99] disabled:opacity-50"
+                  className="w-full py-2.5 rounded-xl bg-[#5B3FF0] sheen text-white font-semibold text-sm hover:opacity-95 transition-all shadow-md active:scale-[0.99] disabled:opacity-50"
                 >
                   {loading ? 'Authenticating...' : 'Sign In'}
                 </button>
@@ -440,7 +440,7 @@ export const LoginPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 font-medium text-sm hover:bg-stone-800 dark:hover:bg-stone-200 transition-all shadow-md active:scale-[0.99] disabled:opacity-50"
+                  className="w-full py-2.5 rounded-xl bg-[#5B3FF0] sheen text-white font-semibold text-sm hover:opacity-95 transition-all shadow-md active:scale-[0.99] disabled:opacity-50"
                 >
                   {loading ? 'Creating Account...' : 'Create Workspace & Account'}
                 </button>
@@ -524,7 +524,7 @@ export const LoginPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 font-medium text-sm hover:bg-stone-800 dark:hover:bg-stone-200 transition shadow-md disabled:opacity-50"
+                  className="w-full py-2.5 rounded-xl bg-[#5B3FF0] sheen text-white font-semibold text-sm hover:opacity-95 transition shadow-md disabled:opacity-50"
                 >
                   {loading ? 'Sending code...' : 'Send Verification Code via Email'}
                 </button>
@@ -625,7 +625,7 @@ export const LoginPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 font-medium text-sm hover:bg-stone-800 dark:hover:bg-stone-200 transition shadow-md disabled:opacity-50"
+                    className="flex-1 py-2.5 rounded-xl bg-[#5B3FF0] sheen text-white font-semibold text-sm hover:opacity-95 transition shadow-md disabled:opacity-50"
                   >
                     {loading ? 'Resetting...' : 'Reset Password'}
                   </button>

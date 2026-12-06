@@ -202,9 +202,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 pb-20 transition-colors">
+    <div className="min-h-screen bg-[#F7F6FB] dark:bg-stone-950 pb-20 transition-colors">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-stone-50/80 dark:bg-stone-900/90 backdrop-blur-md border-b border-stone-200/60 dark:border-stone-800 px-4 py-3 sm:px-6 lg:px-8 transition-colors">
+      <header className="sticky top-0 z-10 bg-[#F7F6FB]/85 dark:bg-stone-900/90 backdrop-blur-md border-b border-[#EEEAFB] dark:border-stone-800 px-4 py-3 sm:px-6 lg:px-8 transition-colors">
         <div className="w-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             {onToggleSideMenu && (
@@ -257,7 +257,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         {/* Appearance Section */}
         <section
           data-testid="settings-section-theme"
-          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/70 dark:border-stone-800 p-6 shadow-sm"
+          className="bg-white dark:bg-stone-900 rounded-[28px] border border-[#EEEAFB] dark:border-stone-800 p-6 shadow-[0_20px_50px_rgba(60,40,160,0.12)]"
         >
           <div className="flex items-start gap-4">
             <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
@@ -285,7 +285,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       onClick={() => setTheme(opt.value)}
                       className={`flex flex-col items-center gap-2 p-3.5 rounded-xl border text-xs font-medium transition ${
                         isActive
-                          ? 'border-stone-900 dark:border-stone-100 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-sm'
+                          ? 'border-[#5B3FF0] dark:border-[#9A82FF] bg-[#F4F1FF] dark:bg-stone-800 text-[#1B1740] dark:text-stone-100 shadow-sm'
                           : 'border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
                       }`}
                     >
@@ -302,7 +302,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         {/* Note Editor View Section */}
         <section
           data-testid="settings-section-layout"
-          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/70 dark:border-stone-800 p-6 shadow-sm"
+          className="bg-white dark:bg-stone-900 rounded-[28px] border border-[#EEEAFB] dark:border-stone-800 p-6 shadow-[0_20px_50px_rgba(60,40,160,0.12)]"
         >
           <div className="flex items-start gap-4">
             <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
@@ -330,7 +330,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       onClick={() => setDefaultView(opt.value)}
                       className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition ${
                         isActive
-                          ? 'border-stone-900 dark:border-stone-100 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-sm'
+                          ? 'border-[#5B3FF0] dark:border-[#9A82FF] bg-[#F4F1FF] dark:bg-stone-800 text-[#1B1740] dark:text-stone-100 shadow-sm'
                           : 'border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
                       }`}
                     >
@@ -354,7 +354,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         {/* Profile & Account Section */}
         <section
           data-testid="settings-section-account"
-          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/70 dark:border-stone-800 p-6 shadow-sm"
+          className="bg-white dark:bg-stone-900 rounded-[28px] border border-[#EEEAFB] dark:border-stone-800 p-6 shadow-[0_20px_50px_rgba(60,40,160,0.12)]"
         >
           <div className="flex items-start gap-4">
             <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
@@ -500,7 +500,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   type="submit"
                   disabled={profileLoading}
                   data-testid="save-profile-submit"
-                  className="px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-medium hover:bg-stone-800 dark:hover:bg-stone-200 transition shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-[#5B3FF0] sheen text-white text-xs font-semibold hover:opacity-95 transition shadow-sm disabled:opacity-50"
                 >
                   {profileLoading ? 'Saving...' : 'Save Profile'}
                 </button>
@@ -545,7 +545,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       type="submit"
                       disabled={pwLoading || (!profileEmail && !email)}
                       data-testid="request-pw-code-btn"
-                      className="px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-medium hover:bg-stone-800 dark:hover:bg-stone-200 transition shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+                      className="px-4 py-2 rounded-xl bg-[#5B3FF0] sheen text-white text-xs font-semibold hover:opacity-95 transition shadow-sm disabled:opacity-50 flex items-center gap-1.5"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>{pwLoading ? 'Sending...' : 'Send Verification Code via Email'}</span>
@@ -615,7 +615,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         type="submit"
                         disabled={pwLoading}
                         data-testid="confirm-pw-change-btn"
-                        className="px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-medium hover:bg-stone-800 dark:hover:bg-stone-200 transition shadow-sm disabled:opacity-50"
+                        className="px-4 py-2 rounded-xl bg-[#5B3FF0] sheen text-white text-xs font-semibold hover:opacity-95 transition shadow-sm disabled:opacity-50"
                       >
                         {pwLoading ? 'Updating...' : 'Change Password'}
                       </button>
