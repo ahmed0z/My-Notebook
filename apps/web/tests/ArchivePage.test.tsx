@@ -59,6 +59,8 @@ describe('ArchivePage', () => {
       />
     );
 
+    expect(screen.getByRole('heading', { name: 'Archive', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /switch to .* mode/i })).toBeInTheDocument();
     expect(screen.getByText('Archived Note 1')).toBeInTheDocument();
     expect(screen.getByText('Pinned Archived Note')).toBeInTheDocument();
     expect(screen.queryByText('Active Note')).not.toBeInTheDocument();

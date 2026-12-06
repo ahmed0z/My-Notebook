@@ -202,9 +202,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 pb-20 transition-colors">
+    <div className="min-h-screen bg-notebook-canvas pb-20 text-notebook-ink transition-colors">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-stone-50/80 dark:bg-stone-900/90 backdrop-blur-md border-b border-stone-200/60 dark:border-stone-800 px-4 py-3 sm:px-6 lg:px-8 transition-colors">
+      <header className="sticky top-0 z-10 border-b border-notebook-border bg-notebook-surface px-4 py-3 transition-colors sm:px-6 lg:px-8">
         <div className="w-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             {onToggleSideMenu && (
@@ -213,7 +213,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 onClick={onToggleSideMenu}
                 title="Open menu"
                 aria-label="Open menu"
-                className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition md:hidden"
+                className="rounded-lg p-1.5 text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink md:hidden"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -224,14 +224,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 onClick={onBack}
                 title="Back to notes"
                 aria-label="Back to notes"
-                className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+                className="rounded-lg p-1.5 text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
             )}
             <div className="flex items-center gap-2">
-              <Settings className="w-5 h-5 text-stone-600 dark:text-stone-400" />
-              <h1 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+              <Settings className="w-5 h-5 text-notebook-focus" />
+              <h1 className="text-xl font-bold tracking-tight text-notebook-ink">
                 Settings
               </h1>
             </div>
@@ -243,7 +243,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               onClick={logout}
               title="Sign out"
               aria-label="Sign out"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-stone-600 dark:text-stone-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition"
+              className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-notebook-muted transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden sm:inline">Sign out</span>
@@ -253,22 +253,22 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </header>
 
       {/* Main Content */}
-      <main className="max-w-3xl mx-auto px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+      <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {/* Appearance Section */}
         <section
           data-testid="settings-section-theme"
-          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/70 dark:border-stone-800 p-6 shadow-sm"
+          className="rounded-2xl border border-notebook-border bg-notebook-surface p-6 shadow-sm"
         >
           <div className="flex items-start gap-4">
-            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
-              <Palette className="w-5 h-5" />
+            <div className="rounded-xl bg-notebook-canvas p-2.5 text-notebook-focus">
+              <Palette className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="flex-1 space-y-4">
               <div>
-                <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+                <h2 className="text-base font-semibold text-notebook-ink">
                   Appearance
                 </h2>
-                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                <p className="mt-0.5 text-xs text-notebook-muted">
                   Customize the theme and interface styling
                 </p>
               </div>
@@ -285,8 +285,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       onClick={() => setTheme(opt.value)}
                       className={`flex flex-col items-center gap-2 p-3.5 rounded-xl border text-xs font-medium transition ${
                         isActive
-                          ? 'border-stone-900 dark:border-stone-100 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-sm'
-                          : 'border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                          ? 'border-notebook-focus bg-notebook-canvas text-notebook-ink shadow-sm'
+                          : 'border-notebook-border text-notebook-muted hover:border-notebook-focus hover:text-notebook-ink'
                       }`}
                     >
                       <Icon className="w-5 h-5" />
@@ -302,18 +302,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         {/* Note Editor View Section */}
         <section
           data-testid="settings-section-layout"
-          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/70 dark:border-stone-800 p-6 shadow-sm"
+          className="rounded-2xl border border-notebook-border bg-notebook-surface p-6 shadow-sm"
         >
           <div className="flex items-start gap-4">
-            <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
-              <Layout className="w-5 h-5" />
+            <div className="rounded-xl bg-notebook-canvas p-2.5 text-notebook-focus">
+              <Layout className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="flex-1 space-y-4">
               <div>
-                <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+                <h2 className="text-base font-semibold text-notebook-ink">
                   Note Editor View
                 </h2>
-                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                <p className="mt-0.5 text-xs text-notebook-muted">
                   Choose default modal or fullscreen presentation when opening notes
                 </p>
               </div>
@@ -330,16 +330,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       onClick={() => setDefaultView(opt.value)}
                       className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition ${
                         isActive
-                          ? 'border-stone-900 dark:border-stone-100 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-sm'
-                          : 'border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                          ? 'border-notebook-focus bg-notebook-canvas text-notebook-ink shadow-sm'
+                          : 'border-notebook-border text-notebook-muted hover:border-notebook-focus hover:text-notebook-ink'
                       }`}
                     >
                       <Icon className="w-5 h-5 mt-0.5 shrink-0" />
                       <div>
-                        <div className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                        <div className="text-xs font-semibold text-notebook-ink">
                           {opt.label}
                         </div>
-                        <div className="text-xs text-stone-500 dark:text-stone-400">
+                        <div className="text-xs text-notebook-muted">
                           {opt.description}
                         </div>
                       </div>
@@ -354,18 +354,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         {/* Profile & Account Section */}
         <section
           data-testid="settings-section-account"
-          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/70 dark:border-stone-800 p-6 shadow-sm"
+          className="rounded-2xl border border-notebook-border bg-notebook-surface p-6 shadow-sm"
         >
           <div className="flex items-start gap-4">
-            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
-              <User className="w-5 h-5" />
+            <div className="rounded-xl bg-notebook-canvas p-2.5 text-notebook-focus">
+              <User className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="flex-1 space-y-6">
               <div>
-                <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+                <h2 className="text-base font-semibold text-notebook-ink">
                   Profile & Workspace
                 </h2>
-                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                <p className="mt-0.5 text-xs text-notebook-muted">
                   Update your username, avatar icon, and registered recovery email
                 </p>
               </div>
@@ -392,12 +392,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                 {/* Avatar Selection & Preview */}
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                  <label className="block text-xs font-semibold text-notebook-ink">
                     Profile Avatar
                   </label>
                   <div className="flex items-center gap-4">
                     {/* Live Avatar Preview */}
-                    <div className="w-14 h-14 rounded-2xl bg-stone-100 dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-notebook-border bg-notebook-canvas shadow-sm">
                       <Avatar
                         avatarUrl={profileAvatarUrl || null}
                         username={profileUsername}
@@ -408,7 +408,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                     {/* Geometric Preset Avatars */}
                     <div className="flex-1">
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mb-1.5">
+                      <p className="mb-1.5 text-[11px] text-notebook-muted">
                         Choose a geometric avatar or upload an image:
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -423,8 +423,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             onClick={() => setProfileAvatarUrl(preset.value)}
                             className={`w-8 h-8 rounded-xl p-0.5 flex items-center justify-center border transition ${
                               profileAvatarUrl === preset.value
-                                ? 'border-stone-900 dark:border-stone-100 bg-stone-200/70 dark:bg-stone-700 scale-105'
-                                : 'border-stone-200 dark:border-stone-700/60 hover:bg-stone-100 dark:hover:bg-stone-800'
+                                ? 'scale-105 border-notebook-focus bg-notebook-canvas'
+                                : 'border-notebook-border hover:bg-notebook-canvas'
                             }`}
                           >
                             <Avatar
@@ -442,7 +442,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           onClick={() => fileInputRef.current?.click()}
                           disabled={avatarUploading}
                           title="Upload avatar image"
-                          className="px-2.5 py-1 rounded-xl text-xs flex items-center gap-1 border border-dashed border-stone-300 dark:border-stone-600 hover:border-stone-400 dark:hover:border-stone-500 text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                          className="flex items-center gap-1 rounded-xl border border-dashed border-notebook-border px-2.5 py-1 text-xs text-notebook-muted transition hover:border-notebook-focus hover:bg-notebook-canvas"
                         >
                           <Camera className="w-3.5 h-3.5" />
                           <span>{avatarUploading ? 'Uploading...' : 'Upload'}</span>
@@ -463,7 +463,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <div>
                     <label
                       htmlFor="profile-username"
-                      className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                      className="mb-1 block text-xs font-semibold text-notebook-ink"
                     >
                       Username
                     </label>
@@ -474,14 +474,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       value={profileUsername}
                       onChange={(e) => setProfileUsername(e.target.value)}
                       placeholder="Your unique username"
-                      className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-stone-400/20"
+                      className="w-full rounded-xl border border-notebook-border bg-notebook-canvas px-3.5 py-2.5 text-xs text-notebook-ink placeholder:text-notebook-muted focus:border-notebook-focus focus:outline-none focus:ring-2 focus:ring-notebook-focus/20"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="profile-email"
-                      className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                      className="mb-1 block text-xs font-semibold text-notebook-ink"
                     >
                       Email Address
                     </label>
@@ -491,7 +491,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       value={profileEmail}
                       onChange={(e) => setProfileEmail(e.target.value)}
                       placeholder="name@example.com"
-                      className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-stone-400/20"
+                      className="w-full rounded-xl border border-notebook-border bg-notebook-canvas px-3.5 py-2.5 text-xs text-notebook-ink placeholder:text-notebook-muted focus:border-notebook-focus focus:outline-none focus:ring-2 focus:ring-notebook-focus/20"
                     />
                   </div>
                 </div>
@@ -500,21 +500,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   type="submit"
                   disabled={profileLoading}
                   data-testid="save-profile-submit"
-                  className="px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-medium hover:bg-stone-800 dark:hover:bg-stone-200 transition shadow-sm disabled:opacity-50"
+                  className="rounded-xl bg-notebook-ink px-4 py-2 text-xs font-medium text-notebook-surface shadow-sm transition hover:opacity-90 disabled:opacity-50"
                 >
                   {profileLoading ? 'Saving...' : 'Save Profile'}
                 </button>
               </form>
 
               {/* Password Change via Email Code Section */}
-              <div className="pt-6 border-t border-stone-200/70 dark:border-stone-800 space-y-4">
+              <div className="space-y-4 border-t border-notebook-border pt-6">
                 <div className="flex items-center gap-2">
-                  <KeyRound className="w-4 h-4 text-stone-600 dark:text-stone-400" />
-                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                  <KeyRound className="h-4 w-4 text-notebook-focus" />
+                  <h3 className="text-sm font-semibold text-notebook-ink">
                     Change Password via Email Code
                   </h3>
                 </div>
-                <p className="text-xs text-stone-500 dark:text-stone-400">
+                <p className="text-xs text-notebook-muted">
                   To ensure security, a 6-digit verification code is delivered to your registered email address before changing your password.
                 </p>
 
@@ -538,14 +538,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                 {pwStep === 'request' ? (
                   <form onSubmit={handleRequestPasswordCode} className="space-y-3">
-                    <p className="text-xs text-stone-600 dark:text-stone-400">
-                      Verification code will be sent to: <span className="font-semibold text-stone-900 dark:text-stone-100">{profileEmail || email || '(no email set)'}</span>
+                    <p className="text-xs text-notebook-muted">
+                      Verification code will be sent to: <span className="font-semibold text-notebook-ink">{profileEmail || email || '(no email set)'}</span>
                     </p>
                     <button
                       type="submit"
                       disabled={pwLoading || (!profileEmail && !email)}
                       data-testid="request-pw-code-btn"
-                      className="px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-medium hover:bg-stone-800 dark:hover:bg-stone-200 transition shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+                      className="flex items-center gap-1.5 rounded-xl bg-notebook-ink px-4 py-2 text-xs font-medium text-notebook-surface shadow-sm transition hover:opacity-90 disabled:opacity-50"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>{pwLoading ? 'Sending...' : 'Send Verification Code via Email'}</span>
@@ -556,7 +556,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     <div>
                       <label
                         htmlFor="pw-reset-code"
-                        className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                        className="mb-1 block text-xs font-semibold text-notebook-ink"
                       >
                         6-Digit Verification Code
                       </label>
@@ -568,7 +568,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         value={pwCode}
                         onChange={(e) => setPwCode(e.target.value)}
                         placeholder="123456"
-                        className="w-full max-w-xs text-sm font-mono tracking-widest text-center px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-stone-400/20"
+                        className="w-full max-w-xs rounded-xl border border-notebook-border bg-notebook-canvas px-3.5 py-2.5 text-center font-mono text-sm tracking-widest text-notebook-ink placeholder:text-notebook-muted focus:border-notebook-focus focus:outline-none focus:ring-2 focus:ring-notebook-focus/20"
                       />
                     </div>
 
@@ -576,7 +576,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       <div>
                         <label
                           htmlFor="pw-new-password"
-                          className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                          className="mb-1 block text-xs font-semibold text-notebook-ink"
                         >
                           New Password
                         </label>
@@ -587,14 +587,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           value={pwNewPassword}
                           onChange={(e) => setPwNewPassword(e.target.value)}
                           placeholder="Min 6 characters"
-                          className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-stone-400/20"
+                          className="w-full rounded-xl border border-notebook-border bg-notebook-canvas px-3.5 py-2.5 text-xs text-notebook-ink placeholder:text-notebook-muted focus:border-notebook-focus focus:outline-none focus:ring-2 focus:ring-notebook-focus/20"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor="pw-confirm-password"
-                          className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                          className="mb-1 block text-xs font-semibold text-notebook-ink"
                         >
                           Confirm New Password
                         </label>
@@ -605,7 +605,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           value={pwConfirmPassword}
                           onChange={(e) => setPwConfirmPassword(e.target.value)}
                           placeholder="Re-enter new password"
-                          className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-stone-400/20"
+                          className="w-full rounded-xl border border-notebook-border bg-notebook-canvas px-3.5 py-2.5 text-xs text-notebook-ink placeholder:text-notebook-muted focus:border-notebook-focus focus:outline-none focus:ring-2 focus:ring-notebook-focus/20"
                         />
                       </div>
                     </div>
@@ -615,7 +615,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         type="submit"
                         disabled={pwLoading}
                         data-testid="confirm-pw-change-btn"
-                        className="px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-medium hover:bg-stone-800 dark:hover:bg-stone-200 transition shadow-sm disabled:opacity-50"
+                        className="rounded-xl bg-notebook-ink px-4 py-2 text-xs font-medium text-notebook-surface shadow-sm transition hover:opacity-90 disabled:opacity-50"
                       >
                         {pwLoading ? 'Updating...' : 'Change Password'}
                       </button>
@@ -623,7 +623,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setPwStep('request')}
-                        className="text-xs text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200"
+                        className="text-xs text-notebook-muted hover:text-notebook-ink"
                       >
                         Resend code
                       </button>
@@ -636,10 +636,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </section>
 
         {/* App Version & Info */}
-        <div className="pt-2 pb-6 text-center text-xs text-stone-400 dark:text-stone-500 flex items-center justify-center gap-2">
+        <div className="flex items-center justify-center gap-2 pb-6 pt-2 text-center text-xs text-notebook-muted">
           <span>NoteBook</span>
           <span>•</span>
-          <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border border-stone-200 dark:border-stone-700 font-medium">
+          <span className="rounded-full border border-notebook-border bg-notebook-canvas px-2 py-0.5 font-mono text-[11px] font-medium text-notebook-muted">
             v0.1.3 Beta
           </span>
         </div>

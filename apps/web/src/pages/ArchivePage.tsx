@@ -121,9 +121,9 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 pb-20 transition-colors">
+    <div className="min-h-screen bg-notebook-canvas pb-20 text-notebook-ink transition-colors">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-stone-50/80 dark:bg-stone-900/90 backdrop-blur-md border-b border-stone-200/60 dark:border-stone-800 px-4 py-3 sm:px-6 lg:px-8 transition-colors">
+      <header className="sticky top-0 z-10 border-b border-notebook-border bg-notebook-surface px-4 py-3 transition-colors sm:px-6 lg:px-8">
         <div className="w-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             {onToggleSideMenu && (
@@ -132,7 +132,7 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
                 onClick={onToggleSideMenu}
                 title="Open menu"
                 aria-label="Open menu"
-                className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+                className="p-1.5 rounded-lg text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -143,14 +143,14 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
                 onClick={onBack}
                 title="Back to notes"
                 aria-label="Back to notes"
-                className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition mr-1"
+                className="mr-1 rounded-lg p-1.5 text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
             )}
             <div className="flex items-center gap-2">
-              <Archive className="w-5 h-5 text-stone-700 dark:text-stone-300" />
-              <h1 className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
+              <Archive className="w-5 h-5 text-notebook-focus" />
+              <h1 className="text-xl font-bold tracking-tight text-notebook-ink">
                 Archive
               </h1>
             </div>
@@ -162,19 +162,19 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
               onClick={toggleTheme}
               title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+              className="rounded-lg p-1.5 text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
             >
               {isDark ? (
                 <Sun className="w-4 h-4 text-amber-400" />
               ) : (
-                <Moon className="w-4 h-4 text-stone-600 dark:text-stone-300" />
+                <Moon className="h-4 w-4 text-notebook-muted" />
               )}
             </button>
 
             {username && (
-              <div className="flex items-center gap-1.5 py-1 px-2 rounded-xl bg-stone-100/70 dark:bg-stone-800/60 border border-stone-200/50 dark:border-stone-700/50">
+              <div className="flex items-center gap-1.5 rounded-xl border border-notebook-border bg-notebook-canvas px-2 py-1">
                 <Avatar avatarUrl={avatarUrl} username={username} size="sm" />
-                <span className="text-xs font-medium text-stone-700 dark:text-stone-300 hidden sm:inline">
+                <span className="hidden text-xs font-medium text-notebook-ink sm:inline">
                   {username}
                 </span>
               </div>
@@ -185,7 +185,7 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
               onClick={logout}
               title="Sign out"
               aria-label="Sign out"
-              className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+              className="rounded-lg p-1.5 text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -194,9 +194,9 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
       </header>
 
       {/* Main Content */}
-      <main className="w-full px-4 sm:px-6 lg:px-8 pt-8">
+      <main className="w-full px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8">
         {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-2 text-stone-400 dark:text-stone-500">
+          <div className="flex flex-col items-center justify-center gap-2 py-20 text-notebook-muted">
             <Loader2 className="w-6 h-6 animate-spin" />
             <span className="text-xs">Loading archived notes...</span>
           </div>

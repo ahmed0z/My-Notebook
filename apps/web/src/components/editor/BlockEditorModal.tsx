@@ -2479,7 +2479,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const dialogContent = (
     <>
       {/* Modal / Page Header */}
-      <div className="flex items-center justify-between p-4 sm:px-8 border-b border-stone-200/40 dark:border-stone-800/60 transition-colors shrink-0">
+      <div className="flex shrink-0 items-center justify-between border-b border-notebook-border p-4 transition-colors sm:px-8">
         <div className="flex items-center flex-1 min-w-0 mr-2">
           {/* Button to toggle master sidebar */}
           {onToggleMasterSidebar && (
@@ -2488,8 +2488,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
               onClick={onToggleMasterSidebar}
               title={isMasterSidebarOpen ? "Collapse sidebar (Ctrl+\\)" : "Expand sidebar (Ctrl+\\)"}
               aria-label={isMasterSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-              className={`p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition mr-2 shrink-0 ${
-                isMasterSidebarOpen ? 'text-amber-600 dark:text-amber-400' : 'text-stone-500 dark:text-stone-400'
+              className={`mr-2 shrink-0 rounded-xl p-2 transition hover:bg-notebook-canvas/60 ${
+                isMasterSidebarOpen ? 'text-notebook-focus' : 'text-notebook-muted'
               }`}
             >
               <PanelLeft className="w-4 h-4" />
@@ -2498,11 +2498,11 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
 
           {/* Notion-style Breadcrumb in embedded mode */}
           {isEmbedded && (
-            <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 mr-2 shrink-0">
+            <div className="mr-2 flex shrink-0 items-center gap-1.5 text-xs text-notebook-muted">
               <button
                 type="button"
                 onClick={onClose}
-                className="hover:text-stone-900 dark:hover:text-stone-100 font-medium transition cursor-pointer"
+                className="cursor-pointer font-medium transition hover:text-notebook-ink"
               >
                 Notes
               </button>
@@ -2522,7 +2522,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             placeholder="Title"
             aria-label="Note title"
             onChange={(e) => handleTitleChange(e.target.value)}
-            className="text-xl sm:text-2xl font-bold bg-transparent border-none focus:outline-none w-full text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500"
+            className="w-full border-none bg-transparent text-xl font-bold text-notebook-ink placeholder:text-notebook-muted focus:outline-none sm:text-2xl"
           />
         </div>
 
@@ -2535,10 +2535,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             title="Text formatting"
             aria-label="Text formatting"
             aria-expanded={isFormattingBarOpen}
-            className={`p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition ${
+            className={`rounded-xl p-2 transition hover:bg-notebook-canvas/60 ${
               isFormattingBarOpen
-                ? 'bg-black/5 dark:bg-white/10 text-stone-900 dark:text-stone-100'
-                : 'text-stone-500 dark:text-stone-400'
+                ? 'bg-notebook-canvas/60 text-notebook-ink'
+                : 'text-notebook-muted'
             }`}
           >
             <ALargeSmall className="w-4 h-4" />
@@ -2549,9 +2549,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             onClick={handlePinToggle}
             title={note.isPinned ? 'Unpin' : 'Pin note'}
             aria-label={note.isPinned ? 'Unpin' : 'Pin note'}
-            className={`p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition ${note.isPinned ? 'text-stone-900 dark:text-stone-100' : 'text-stone-400 dark:text-stone-500'}`}
+            className={`rounded-xl p-2 transition hover:bg-notebook-canvas/60 ${note.isPinned ? 'text-notebook-ink' : 'text-notebook-muted'}`}
           >
-            <Pin className={`w-4 h-4 ${note.isPinned ? 'fill-stone-900 dark:fill-stone-100' : ''}`} />
+            <Pin className={`w-4 h-4 ${note.isPinned ? 'fill-notebook-ink' : ''}`} />
           </button>
 
           {/* Color Palette */}
@@ -2561,7 +2561,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
               onClick={() => setShowColorPicker(!showColorPicker)}
               title="Color palette"
               aria-label="Change color"
-              className="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 text-stone-500 dark:text-stone-400 transition"
+              className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-canvas/60 hover:text-notebook-ink"
             >
               <Palette className="w-4 h-4" />
             </button>
@@ -2598,7 +2598,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             onClick={handleToggleFullscreen}
             title={isFullscreen ? 'Exit full screen' : 'Full screen'}
             aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
-            className="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition"
+            className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-canvas/60 hover:text-notebook-ink"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
@@ -2609,7 +2609,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             onClick={onClose}
             title="Close"
             aria-label="Close"
-            className="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition"
+            className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-canvas/60 hover:text-notebook-ink"
           >
             <X className="w-5 h-5" />
           </button>
@@ -2647,7 +2647,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             }`}
           >
             {loading ? (
-              <div className="py-12 text-center text-xs text-stone-400 dark:text-stone-500">Loading blocks...</div>
+              <div className="py-12 text-center text-xs text-notebook-muted">Loading blocks...</div>
             ) : (
               <div
                 className="space-y-1.5"
@@ -2756,7 +2756,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                                 setActiveMenuBlockId(block.id);
                               }
                             }}
-                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-md text-stone-400 hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-200 cursor-grab active:cursor-grabbing hover:bg-stone-200/50 dark:hover:bg-stone-800 transition select-none"
+                            className="cursor-grab select-none rounded-md p-1 text-notebook-muted opacity-0 transition hover:bg-notebook-canvas/60 hover:text-notebook-ink focus:opacity-100 active:cursor-grabbing group-hover:opacity-100"
                             title="Drag to move or click for options"
                             aria-label="Drag to move or click for options"
                           >
@@ -2951,7 +2951,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                           }`}
                         >
                           {dragOverRightBlockId === block.id && (
-                            <div className="w-1 h-full bg-blue-500 rounded-full shadow-[0_0_6px_rgba(59,130,246,0.45)] pointer-events-none" />
+                            <div className="pointer-events-none h-full w-1 rounded-full bg-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.45)]" />
                           )}
                         </div>
                       )}
@@ -3003,7 +3003,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             }}
           >
               {blocks.length === 0 && !loading && (
-                <p className="text-stone-400 dark:text-stone-500 text-sm italic select-none">
+                <p className="select-none text-sm italic text-notebook-muted">
                   Click here or type '/' for commands...
                 </p>
               )}
@@ -3059,7 +3059,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{ backgroundColor: modalBg }}
-        className="relative w-full max-w-4xl h-[90vh] rounded-2xl shadow-2xl border border-stone-200/80 dark:border-stone-800 flex flex-col overflow-hidden transition-all duration-200"
+        className="relative flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-notebook-border shadow-2xl transition-all duration-200"
       >
         {dialogContent}
       </div>

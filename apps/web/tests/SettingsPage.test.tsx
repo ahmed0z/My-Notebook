@@ -46,9 +46,9 @@ describe('SettingsPage', () => {
       </ThemeProvider>
     );
 
-    const lightOption = screen.getByTestId('theme-option-light');
-    const darkOption = screen.getByTestId('theme-option-dark');
-    const systemOption = screen.getByTestId('theme-option-system');
+    const lightOption = screen.getByRole('button', { name: 'Light' });
+    const darkOption = screen.getByRole('button', { name: 'Dark' });
+    const systemOption = screen.getByRole('button', { name: 'System' });
 
     expect(lightOption).toBeInTheDocument();
     expect(darkOption).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage onBack={vi.fn()} />);
 
-    const usernameInput = screen.getByTestId('current-username') as HTMLInputElement;
+    const usernameInput = screen.getByRole('textbox', { name: 'Username' }) as HTMLInputElement;
     expect(usernameInput.value).toBe('alice_admin');
 
     // Select geometric shape avatar
@@ -130,7 +130,7 @@ describe('SettingsPage', () => {
     fireEvent.change(usernameInput, { target: { value: 'alice_updated' } });
     fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'alice_new@example.com' } });
 
-    fireEvent.click(screen.getByTestId('save-profile-submit'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Profile' }));
 
     await waitFor(() => {
       expect(updateProfileSpy).toHaveBeenCalledWith({
