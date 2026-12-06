@@ -6,7 +6,7 @@ import { NoteDto } from '@notebook/shared';
 
 describe('NoteCard (Web)', () => {
   it('renders checklist preview with curved corners and transparent background', () => {
-    const note: NoteDto = {
+    const note = {
       id: '1',
       title: 'Note with Checklist',
       color: '#ffffff',
@@ -35,7 +35,7 @@ describe('NoteCard (Web)', () => {
 
     const { container } = render(
       <NoteCard
-        note={note}
+        note={note as NoteDto}
         onSelect={() => {}}
         onPinToggle={() => {}}
         onArchiveToggle={() => {}}
@@ -64,7 +64,7 @@ describe('NoteCard (Web)', () => {
   });
 
   it('renders clean previews for toggle and columns blocks', () => {
-    const note: NoteDto = {
+    const note = {
       id: '2',
       title: 'Note with Toggle and Columns',
       color: '#ffffff',
@@ -107,7 +107,7 @@ describe('NoteCard (Web)', () => {
 
     render(
       <NoteCard
-        note={note}
+        note={note as NoteDto}
         onSelect={() => {}}
         onPinToggle={() => {}}
         onArchiveToggle={() => {}}
@@ -121,7 +121,7 @@ describe('NoteCard (Web)', () => {
   });
 
   it('renders with rounded-[24px], 160deg pastel gradient background, and tag/space pill styling', () => {
-    const note: NoteDto = {
+    const note = {
       id: '3',
       title: 'Pastel Lilac Note',
       color: '#EFEAFF',
@@ -146,7 +146,7 @@ describe('NoteCard (Web)', () => {
 
     const { container } = render(
       <NoteCard
-        note={note}
+        note={note as NoteDto}
         onSelect={() => {}}
         onPinToggle={() => {}}
         onArchiveToggle={() => {}}

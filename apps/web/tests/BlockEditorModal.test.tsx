@@ -3740,7 +3740,7 @@ describe('BlockEditorModal', () => {
     expect(screen.getByRole('button', { name: 'Unpin' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Change color' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Coral' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Peach' }));
 
     fireEvent.click(screen.getByTitle('Note options'));
     fireEvent.click(screen.getByRole('switch', { name: /toggle full width/i }));

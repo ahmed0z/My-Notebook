@@ -223,6 +223,7 @@ export const useTheme = (): ThemeContextValue => {
       setTheme: () => {},
       toggleTheme: () => {},
       getNoteCardColor: (c?: string | null, dark?: boolean) => getNoteCardColor(c, dark !== undefined ? dark : systemDark),
+      getNoteCardGradient: (c?: string | null, dark?: boolean) => getNoteCardGradient(c, dark !== undefined ? dark : systemDark),
     };
   }
 };

@@ -141,7 +141,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
           <p className="text-xs text-[#5B5780] dark:text-stone-500 italic">Empty note</p>
         )}
 
-        {(currentSpace || (note.tags && note.tags.length > 0)) && (
+        {(currentSpace || (Array.isArray((note as any).tags) && (note as any).tags.length > 0)) && (
           <div className="flex flex-wrap items-center gap-1.5 mt-3">
             {currentSpace && (
               <span className="inline-flex items-center gap-1 bg-white/70 dark:bg-white/10 text-[#1B1740] dark:text-stone-100 rounded-full px-2.5 py-1 text-xs font-bold">
@@ -149,7 +149,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                 <span className="truncate max-w-[120px]">{currentSpace.name}</span>
               </span>
             )}
-            {note.tags?.map(tag => (
+            {((note as any).tags as string[] | undefined)?.map((tag: string) => (
               <span
                 key={tag}
                 className="inline-flex items-center bg-white/70 dark:bg-white/10 text-[#1B1740] dark:text-stone-100 rounded-full px-2.5 py-1 text-xs font-bold"
