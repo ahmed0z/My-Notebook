@@ -33,6 +33,7 @@ import { classifyBlockEditHistory } from './history/classifyBlockEditHistory';
 import { ColorPicker } from '../ColorPicker';
 import { SlashCommandOption } from './SlashCommandMenu';
 import { useTheme } from '../../context/ThemeContext';
+import { getNoteCardBackgrounds } from '../../utils/noteColor';
 import { useSettings } from '../../context/SettingsContext';
 import { NoteActionsMenu } from './NoteActionsMenu';
 import { BlockActionsMenu } from './BlockActionsMenu';
@@ -2472,8 +2473,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     }
   };
 
-  const { isDark, getNoteCardColor } = useTheme();
-  const modalBg = getNoteCardColor(note.color, isDark);
+  const { isDark } = useTheme();
+  const noteCardBackgrounds = getNoteCardBackgrounds(note.color);
+  const modalBg = isDark ? noteCardBackgrounds.dark : noteCardBackgrounds.light;
   const noteSpace = spacesList.find(s => s.id === note.spaceId);
 
   const dialogContent = (

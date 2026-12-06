@@ -6,6 +6,8 @@ import { SettingsProvider } from '../src/context/SettingsContext';
 import { NoteDto } from '@notebook/shared';
 import { ApiClient } from '../src/api/client';
 import { setEditableSelectionOffsets } from '../src/components/editor/formatting/formattingContext';
+import { NoteCard } from '../src/components/NoteCard';
+import { ThemeProvider } from '../src/context/ThemeContext';
 
 // Mock ApiClient
 vi.mock('../src/api/client', () => ({
@@ -54,6 +56,52 @@ describe('BlockEditorModal', () => {
   beforeEach(() => {
     localStorage.clear();
     Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it.each([
+    { color: 'yellow', theme: 'light', light: '#fff8b8', dark: '#423d0e', expected: '#fff8b8' },
+    { color: 'yellow', theme: 'dark', light: '#fff8b8', dark: '#423d0e', expected: '#423d0e' },
+    { color: '#fff475', theme: 'light', light: '#fff475', dark: '#1c1917', expected: '#fff475' },
+    { color: '#fff475', theme: 'dark', light: '#fff475', dark: '#1c1917', expected: '#1c1917' }
+  ])('matches the note card display surface for $color in $theme mode', ({ color, theme, light, dark, expected }) => {
+    localStorage.setItem('notebook_theme', theme);
+    const note: NoteDto = {
+      id: 'color-parity',
+      title: 'Color parity',
+      color,
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: []
+    };
+
+    const { container } = render(
+      <ThemeProvider>
+        <>
+          <div data-testid="color-parity-card">
+            <NoteCard
+              note={note}
+              onSelect={() => {}}
+              onPinToggle={() => {}}
+              onArchiveToggle={() => {}}
+              onColorChange={() => {}}
+            />
+          </div>
+          <BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />
+        </>
+      </ThemeProvider>
+    );
+
+    const card = container.querySelector('[data-testid="color-parity-card"]')!.firstElementChild as HTMLElement;
+    const editor = screen.getByTestId('block-editor-modal-dialog');
+    const expectedBackground = document.createElement('div');
+    expectedBackground.style.backgroundColor = expected;
+
+    expect(card.style.getPropertyValue('--notebook-card-light-bg')).toBe(light);
+    expect(card.style.getPropertyValue('--notebook-card-dark-bg')).toBe(dark);
+    expect(editor.style.backgroundColor).toBe(expectedBackground.style.backgroundColor);
   });
 
   it('renders floating card with canvas blur backdrop in compact mode and dismisses on backdrop click', () => {
