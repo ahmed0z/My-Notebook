@@ -32,7 +32,8 @@ describe('SideMenu', () => {
     const menu = screen.getByTestId('side-menu');
     expect(menu).toHaveClass('translate-x-0');
     expect(screen.getByTestId('side-menu-backdrop')).toBeInTheDocument();
-    expect(screen.getByText('Notes')).toBeInTheDocument();
+    expect(screen.getByText('NoteBook')).toBeInTheDocument();
+    expect(screen.getByText('All notes')).toBeInTheDocument();
     expect(screen.getByText('Archive')).toBeInTheDocument();
     expect(screen.getByText('Settings')).toBeInTheDocument();
   });
@@ -103,7 +104,7 @@ describe('SideMenu', () => {
     );
 
     const archiveBtn = screen.getByRole('button', { name: /archive/i });
-    expect(archiveBtn).toHaveClass('font-semibold');
+    expect(archiveBtn).toHaveClass('bg-[#ECE8FF]', 'font-bold');
   });
 
   it('renders spaces tree with nested notes and triggers onSelectNote', () => {

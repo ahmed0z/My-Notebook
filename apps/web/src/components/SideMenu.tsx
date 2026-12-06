@@ -40,10 +40,12 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'home', label: 'Notes', icon: StickyNote },
+  { id: 'home', label: 'All notes', icon: StickyNote },
   { id: 'archive', label: 'Archive', icon: Archive },
   { id: 'settings', label: 'Settings', icon: Settings }
 ];
+
+const SPACE_DOT_COLORS = ['#FF7A59', '#2BC7A0', '#FFC857'];
 
 interface SpaceNode {
   space: SpaceDto;
@@ -232,15 +234,20 @@ export const SideMenu: React.FC<SideMenuProps> = ({
       <aside
         data-testid="side-menu"
         aria-label="Main Navigation"
-        className={`fixed top-0 bottom-0 left-0 w-64 bg-stone-50 dark:bg-stone-900 border-r border-stone-200/80 dark:border-stone-800 z-50 flex flex-col shadow-xl md:shadow-none transition-transform duration-300 ease-in-out ${
+        className={`fixed top-0 bottom-0 left-0 w-[260px] bg-[#F7F6FB]/95 dark:bg-stone-900 backdrop-blur-md border-r border-[#EEEAFB] dark:border-stone-800 z-50 flex flex-col shadow-xl md:shadow-none transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200/60 dark:border-stone-800">
-          <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="NoteBook" className="w-7 h-7 rounded-md shrink-0 object-contain" />
-            <span className="text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#EEEAFB] dark:border-stone-800">
+          <div className="flex items-center gap-2.5">
+            <div
+              aria-hidden="true"
+              className="w-10 h-10 rounded-[14px] bg-[#5B3FF0] text-white font-extrabold text-[20px] flex items-center justify-center bob shrink-0"
+            >
+              N
+            </div>
+            <span className="text-[22px] font-extrabold tracking-tight text-[#1B1740] dark:text-stone-100">
               NoteBook
             </span>
           </div>
@@ -249,7 +256,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
             onClick={onClose}
             title="Collapse menu"
             aria-label="Collapse menu"
-            className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+            className="p-1.5 rounded-lg text-[#5B5780] hover:text-[#1B1740] dark:text-stone-400 dark:hover:text-stone-100 hover:bg-[#ECE8FF]/60 dark:hover:bg-stone-800 transition"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -257,11 +264,28 @@ export const SideMenu: React.FC<SideMenuProps> = ({
 
         {/* Navigation Items & Notion-style Tree */}
         <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto custom-scrollbar">
+          {onCreateNote && (
+            <button
+              type="button"
+              onClick={() => onCreateNote(null)}
+              className="w-full min-h-[44px] px-[18px] py-3 rounded-[16px] sheen text-white font-bold text-sm flex items-center justify-center gap-2.5 cursor-pointer"
+            >
+              <Plus className="w-[18px] h-[18px]" aria-hidden="true" />
+              <span>New note</span>
+            </button>
+          )}
+
           {/* Top Level Nav Items */}
           <div className="space-y-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = currentPage === item.id && !selectedNoteId;
+              const count =
+                item.id === 'home'
+                  ? notes.filter(n => !n.isArchived).length
+                  : item.id === 'archive'
+                  ? notes.filter(n => n.isArchived).length
+                  : undefined;
               return (
                 <button
                   key={item.id}
@@ -273,14 +297,21 @@ export const SideMenu: React.FC<SideMenuProps> = ({
                     }
                     onClose();
                   }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-[14px] text-sm nav transition ${
                     isActive
-                      ? 'bg-stone-200/70 dark:bg-stone-800 text-stone-900 dark:text-stone-100 font-semibold shadow-sm'
-                      : 'text-stone-600 dark:text-stone-400 hover:bg-stone-200/40 dark:hover:bg-stone-800/60 hover:text-stone-900 dark:hover:text-stone-100'
+                      ? 'bg-[#ECE8FF] dark:bg-stone-800 text-[#1B1740] dark:text-stone-100 font-bold shadow-sm'
+                      : 'text-[#3A3566] dark:text-stone-400 font-medium hover:bg-[#ECE8FF]/60 dark:hover:bg-stone-800/60 hover:text-[#1B1740] dark:hover:text-stone-100'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-stone-900 dark:text-stone-100' : 'text-stone-500 dark:text-stone-400'}`} />
-                  <span>{item.label}</span>
+                  <span className="flex items-center gap-3">
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-[#5B3FF0] dark:text-stone-100' : 'text-[#5B5780] dark:text-stone-400'}`} />
+                    <span>{item.label}</span>
+                  </span>
+                  {typeof count === 'number' && (
+                    <span className="text-xs font-bold text-[#5B5780] dark:text-stone-400">
+                      {count}
+                    </span>
+                  )}
                 </button>
               );
             })}

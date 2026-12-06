@@ -168,7 +168,18 @@ export const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-stone-50 dark:bg-stone-950 transition-colors flex">
+    <div className="relative h-screen w-screen overflow-hidden overflow-x-hidden bg-[#F7F6FB] dark:bg-stone-950 transition-colors flex">
+      {/* Ambient background blobs */}
+      <div
+        aria-hidden="true"
+        className="blob pointer-events-none absolute -top-[120px] -right-[80px] w-[420px] h-[420px] rounded-full bg-[#CFC4FF] opacity-60 dark:opacity-15 blur-[70px]"
+      />
+      <div
+        aria-hidden="true"
+        style={{ animationDelay: '-6s' }}
+        className="blob pointer-events-none absolute -bottom-[100px] left-[30%] w-[340px] h-[340px] rounded-full bg-[#FFD3C2] opacity-60 dark:opacity-15 blur-[70px]"
+      />
+
       {/* Notion-style Persistent Master Sidebar */}
       <SideMenu
         isOpen={sideMenuOpen}

@@ -12,11 +12,12 @@ describe('SearchBar (Web)', () => {
     vi.useRealTimers();
   });
 
-  it('renders input with default placeholder and search icon', () => {
+  it('renders input with default placeholder, aria-label, and pill styling', () => {
     render(<SearchBar onSearch={() => {}} />);
-    const input = screen.getByRole('textbox', { name: /search/i });
+    const input = screen.getByRole('textbox', { name: /search notes/i });
     expect(input).toBeInTheDocument();
     expect(input).toHaveAttribute('placeholder', 'Search notes...');
+    expect(input.parentElement).toHaveClass('rounded-full', 'min-w-[240px]');
   });
 
   it('renders with custom placeholder and initial value', () => {
@@ -128,8 +129,7 @@ describe('SearchBar (Web)', () => {
     render(<SearchBar onSearch={() => {}} />);
     const input = screen.getByRole('textbox', { name: /search/i });
 
-    expect(input.className).toContain('dark:bg-stone-800');
-    expect(input.className).toContain('dark:border-stone-700');
+    expect(input.parentElement?.className).toContain('dark:bg-stone-800');
     expect(input.className).toContain('dark:text-stone-100');
   });
 });

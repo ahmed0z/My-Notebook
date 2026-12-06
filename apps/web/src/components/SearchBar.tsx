@@ -63,8 +63,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   };
 
   return (
-    <div className={`relative flex items-center w-full ${className}`}>
-      <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+    <div className={`relative flex items-center w-full min-w-[240px] rounded-full bg-white dark:bg-stone-800 shadow-[0_4px_16px_rgba(60,40,160,0.08)] ${className}`}>
+      <Search aria-hidden="true" className="w-[18px] h-[18px] text-[#5B5780] dark:text-stone-400 absolute left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
       <input
         type="text"
         role="textbox"
@@ -72,14 +72,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         value={query}
         placeholder={placeholder}
         onChange={(e) => setQuery(e.target.value)}
-        className="w-full pl-9 pr-8 py-1.5 rounded-xl bg-stone-100/80 dark:bg-stone-800 border border-transparent dark:border-stone-700 text-sm text-stone-800 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-stone-400/20 transition"
+        className="w-full pl-12 pr-10 py-3 rounded-full bg-transparent border-0 text-sm text-[#1B1740] dark:text-stone-100 placeholder-[#5B5780] dark:placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-[#5B3FF0]/25 dark:focus:ring-stone-400/20 transition"
       />
       {query && (
         <button
           type="button"
           onClick={handleClear}
           aria-label="Clear search"
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 transition"
+          className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[#5B5780] hover:text-[#1B1740] dark:hover:text-stone-200 transition"
         >
           <X className="w-3.5 h-3.5" />
         </button>

@@ -246,7 +246,7 @@ export const Avatar: React.FC<AvatarProps> = ({
   if (shapeId) {
     return (
       <span
-        className={`inline-flex items-center justify-center rounded-full overflow-hidden shrink-0 ${sizeClass} ${className}`.trim()}
+        className={`inline-flex items-center justify-center rounded-full overflow-hidden shrink-0 ring-2 ring-[#ECE8FF] dark:ring-stone-700 ${sizeClass} ${className}`.trim()}
       >
         <svg
           data-testid={`avatar-shape-${shapeId}`}
@@ -266,7 +266,7 @@ export const Avatar: React.FC<AvatarProps> = ({
       <img
         src={trimmedAvatar}
         alt={username || 'Avatar'}
-        className={`rounded-full object-cover border border-stone-300 dark:border-stone-600 shadow-sm shrink-0 ${sizeClass} ${className}`.trim()}
+        className={`rounded-full object-cover ring-2 ring-[#ECE8FF] dark:ring-stone-700 shadow-sm shrink-0 ${sizeClass} ${className}`.trim()}
       />
     );
   }
@@ -274,7 +274,7 @@ export const Avatar: React.FC<AvatarProps> = ({
   const initial = (username?.trim().charAt(0) || 'U').toUpperCase();
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-full bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-300 font-bold uppercase shrink-0 ${sizeClass} ${className}`.trim()}
+      className={`inline-flex items-center justify-center rounded-full bg-[#ECE8FF] dark:bg-stone-700 text-[#1B1740] dark:text-stone-300 ring-2 ring-[#ECE8FF] dark:ring-stone-700 font-bold uppercase shrink-0 ${sizeClass} ${className}`.trim()}
     >
       {initial}
     </span>

@@ -4,16 +4,18 @@ import { describe, it, expect, vi } from 'vitest';
 import { Header } from '../src/components/Header';
 
 describe('Header', () => {
-  it('renders Header brand and controls', () => {
+  it('renders Header greeting and controls', () => {
     render(
       <Header
         onSearch={vi.fn()}
         username="alice"
+        noteCount={5}
         onLogout={vi.fn()}
       />
     );
 
-    expect(screen.getByText('NoteBook')).toBeInTheDocument();
+    expect(screen.getByText(/Good (morning|afternoon|evening), alice/)).toBeInTheDocument();
+    expect(screen.getByText('You have 5 notes')).toBeInTheDocument();
     expect(screen.getByText('alice')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /open menu/i })).not.toBeInTheDocument();
   });
