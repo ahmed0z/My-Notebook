@@ -18,7 +18,7 @@ export const QuickCaptureBar: React.FC<QuickCaptureBarProps> = ({ onCreate }) =>
   return (
     <form
       onSubmit={handleSubmit}
-      className="max-w-xl mx-auto mb-8 bg-white/90 dark:bg-stone-900/90 backdrop-blur-md rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm hover:shadow-md transition-all p-2 flex items-center gap-2"
+      className="max-w-xl mx-auto mb-8 bg-white dark:bg-stone-900 rounded-[28px] border border-[#EEEAFB] dark:border-stone-800 shadow-[0_20px_50px_rgba(60,40,160,0.12)] transition-all p-2 flex items-center gap-2"
     >
       <input
         type="text"

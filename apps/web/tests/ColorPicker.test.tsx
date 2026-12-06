@@ -10,41 +10,49 @@ describe('ColorPicker', () => {
     document.documentElement.classList.remove('dark');
   });
 
-  it('renders light-mode swatch colors in light mode and emits canonical hex on click', () => {
+  it('renders pastel swatches (Lilac, Peach, Mint, Butter) and White in light mode and emits canonical hex on click', () => {
     localStorage.setItem(THEME_STORAGE_KEY, 'light');
     const onSelectColor = vi.fn();
 
     render(
       <ThemeProvider>
-        <ColorPicker currentColor="#ffffff" onSelectColor={onSelectColor} />
+        <ColorPicker currentColor="#FFFFFF" onSelectColor={onSelectColor} />
       </ThemeProvider>
     );
 
-    const coralBtn = screen.getByRole('button', { name: 'Coral' });
-    expect(coralBtn).toHaveStyle({ backgroundColor: '#faafa8' });
+    const lilacBtn = screen.getByRole('button', { name: 'Lilac' });
+    const peachBtn = screen.getByRole('button', { name: 'Peach' });
+    const mintBtn = screen.getByRole('button', { name: 'Mint' });
+    const butterBtn = screen.getByRole('button', { name: 'Butter' });
+    const whiteBtn = screen.getByRole('button', { name: 'White' });
 
-    fireEvent.click(coralBtn);
-    expect(onSelectColor).toHaveBeenCalledWith('#faafa8');
+    expect(lilacBtn).toHaveStyle({ backgroundColor: '#EFEAFF' });
+    expect(peachBtn).toHaveStyle({ backgroundColor: '#FFEBE3' });
+    expect(mintBtn).toHaveStyle({ backgroundColor: '#E2FAF1' });
+    expect(butterBtn).toHaveStyle({ backgroundColor: '#FFF6D9' });
+    expect(whiteBtn).toHaveStyle({ backgroundColor: '#FFFFFF' });
+
+    fireEvent.click(lilacBtn);
+    expect(onSelectColor).toHaveBeenCalledWith('#EFEAFF');
   });
 
-  it('renders dark-mode swatch colors matching DARK_NOTE_COLORS in dark mode while still emitting canonical hex', () => {
+  it('renders dark-mode swatch colors in dark mode while still emitting canonical hex', () => {
     localStorage.setItem(THEME_STORAGE_KEY, 'dark');
     const onSelectColor = vi.fn();
 
     render(
       <ThemeProvider>
-        <ColorPicker currentColor="#ffffff" onSelectColor={onSelectColor} />
+        <ColorPicker currentColor="#FFFFFF" onSelectColor={onSelectColor} />
       </ThemeProvider>
     );
 
-    const defaultBtn = screen.getByRole('button', { name: 'Default' });
-    const coralBtn = screen.getByRole('button', { name: 'Coral' });
+    const whiteBtn = screen.getByRole('button', { name: 'White' });
+    const lilacBtn = screen.getByRole('button', { name: 'Lilac' });
 
-    expect(defaultBtn).toHaveStyle({ backgroundColor: DARK_NOTE_COLORS['#ffffff'] });
-    expect(coralBtn).toHaveStyle({ backgroundColor: DARK_NOTE_COLORS['#faafa8'] });
-    expect(defaultBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(whiteBtn).toHaveStyle({ backgroundColor: DARK_NOTE_COLORS['#ffffff'] });
+    expect(whiteBtn).toHaveAttribute('aria-pressed', 'true');
 
-    fireEvent.click(coralBtn);
-    expect(onSelectColor).toHaveBeenCalledWith('#faafa8');
+    fireEvent.click(lilacBtn);
+    expect(onSelectColor).toHaveBeenCalledWith('#EFEAFF');
   });
 });

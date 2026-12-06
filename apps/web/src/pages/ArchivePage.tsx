@@ -121,9 +121,9 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 pb-20 transition-colors">
+    <div className="min-h-screen bg-[#F7F6FB] dark:bg-stone-950 pb-20 transition-colors">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-stone-50/80 dark:bg-stone-900/90 backdrop-blur-md border-b border-stone-200/60 dark:border-stone-800 px-4 py-3 sm:px-6 lg:px-8 transition-colors">
+      <header className="sticky top-0 z-10 bg-[#F7F6FB]/80 dark:bg-stone-900/90 backdrop-blur-md border-b border-[#EEEAFB] dark:border-stone-800 px-4 py-3 sm:px-6 lg:px-8 transition-colors">
         <div className="w-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             {onToggleSideMenu && (
@@ -149,8 +149,8 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
               </button>
             )}
             <div className="flex items-center gap-2">
-              <Archive className="w-5 h-5 text-stone-700 dark:text-stone-300" />
-              <h1 className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
+              <Archive className="w-5 h-5 text-[#5B3FF0] dark:text-stone-300" />
+              <h1 className="text-xl font-extrabold tracking-tight text-[#1B1740] dark:text-stone-100">
                 Archive
               </h1>
             </div>

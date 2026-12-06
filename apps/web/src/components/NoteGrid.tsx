@@ -41,20 +41,20 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
           <h2 className="text-xs uppercase tracking-wider font-semibold text-stone-400 dark:text-stone-500 mb-3 px-1">
             Pinned
           </h2>
-          <div className="masonry-grid">
-            {pinnedNotes.map(n => (
-              <div key={n.id} className="masonry-item">
-                <NoteCard
-                  note={n}
-                  onSelect={onSelectNote}
-                  onPinToggle={onPinToggle}
-                  onArchiveToggle={onArchiveToggle}
-                  onColorChange={onColorChange}
-                  onDelete={onDeleteNote}
-                  spaces={spaces}
-                  onMoveNote={onMoveNote}
-                />
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {pinnedNotes.map((n, index) => (
+              <NoteCard
+                key={n.id}
+                note={n}
+                index={index}
+                onSelect={onSelectNote}
+                onPinToggle={onPinToggle}
+                onArchiveToggle={onArchiveToggle}
+                onColorChange={onColorChange}
+                onDelete={onDeleteNote}
+                spaces={spaces}
+                onMoveNote={onMoveNote}
+              />
             ))}
           </div>
         </section>
@@ -67,20 +67,20 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
               Others
             </h2>
           )}
-          <div className="masonry-grid">
-            {otherNotes.map(n => (
-              <div key={n.id} className="masonry-item">
-                <NoteCard
-                  note={n}
-                  onSelect={onSelectNote}
-                  onPinToggle={onPinToggle}
-                  onArchiveToggle={onArchiveToggle}
-                  onColorChange={onColorChange}
-                  onDelete={onDeleteNote}
-                  spaces={spaces}
-                  onMoveNote={onMoveNote}
-                />
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {otherNotes.map((n, index) => (
+              <NoteCard
+                key={n.id}
+                note={n}
+                index={index}
+                onSelect={onSelectNote}
+                onPinToggle={onPinToggle}
+                onArchiveToggle={onArchiveToggle}
+                onColorChange={onColorChange}
+                onDelete={onDeleteNote}
+                spaces={spaces}
+                onMoveNote={onMoveNote}
+              />
             ))}
           </div>
         </section>

@@ -181,7 +181,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const filteredNotes = activeSpaceId ? notes.filter(n => n.spaceId === activeSpaceId) : notes;
 
   return (
-    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 pb-20 transition-colors">
+    <div className="min-h-screen bg-[#F7F6FB] dark:bg-stone-950 pb-20 transition-colors">
       <Header
         onSearch={handleSearch}
         username={username}

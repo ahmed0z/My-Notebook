@@ -13,6 +13,7 @@ interface NoteCardProps {
   onDelete?: (note: NoteDto) => void;
   spaces?: SpaceDto[];
   onMoveNote?: (note: NoteDto, spaceId: string | null) => void;
+  index?: number;
 }
 
 export const NoteCard: React.FC<NoteCardProps> = ({
@@ -23,35 +24,30 @@ export const NoteCard: React.FC<NoteCardProps> = ({
   onColorChange,
   onDelete,
   spaces = [],
-  onMoveNote
+  onMoveNote,
+  index = 0
 }) => {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showSpacePicker, setShowSpacePicker] = useState(false);
-  const { isDark, getNoteCardColor } = useTheme();
+  const { isDark, getNoteCardGradient } = useTheme();
 
-  const cardBg = getNoteCardColor(note.color, isDark);
+  const cardBg = getNoteCardGradient(note.color, isDark);
   const currentSpace = spaces.find(s => s.id === note.spaceId);
 
   return (
     <div
       onClick={() => onSelect(note)}
-      style={{ backgroundColor: cardBg }}
-      className={`group relative rounded-2xl p-4 border border-stone-200/70 hover:border-stone-400/80 dark:border-stone-800 dark:hover:border-stone-700 shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between ${
+      style={{ background: cardBg, animationDelay: `${0.2 + 0.08 * index}s` }}
+      className={`group relative rounded-[24px] p-5 border border-black/5 dark:border-stone-800 lift rise cursor-pointer flex flex-col justify-between ${
         (showColorPicker || showSpacePicker) ? 'z-30' : 'z-0'
       }`}
     >
       <div>
         <div className="flex items-start justify-between gap-2 mb-2">
           <div>
-            <h3 className="font-semibold text-stone-900 dark:text-stone-100 text-base leading-snug line-clamp-2">
+            <h3 className="text-[17px] font-extrabold text-[#1B1740] dark:text-stone-100 leading-snug line-clamp-2">
               {note.title || 'Untitled Note'}
             </h3>
-            {currentSpace && (
-              <div className="flex items-center gap-1 mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                <Folder className="w-3 h-3 text-amber-500 shrink-0" />
-                <span className="truncate">{currentSpace.name}</span>
-              </div>
-            )}
           </div>
           <button
             type="button"
@@ -70,7 +66,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         </div>
 
         {note.blocks && note.blocks.length > 0 ? (
-          <div className="text-sm text-stone-600 dark:text-stone-300 space-y-1.5 my-2">
+          <div className="text-[14px] text-[#3A3566] dark:text-stone-300 space-y-1.5 my-2">
             {note.blocks.slice(0, 3).map(b => {
               try {
                 const raw = (b as any).contentJson ?? b.content;
@@ -142,7 +138,26 @@ export const NoteCard: React.FC<NoteCardProps> = ({
             })}
           </div>
         ) : (
-          <p className="text-xs text-stone-400 dark:text-stone-500 italic">Empty note</p>
+          <p className="text-xs text-[#5B5780] dark:text-stone-500 italic">Empty note</p>
+        )}
+
+        {(currentSpace || (note.tags && note.tags.length > 0)) && (
+          <div className="flex flex-wrap items-center gap-1.5 mt-3">
+            {currentSpace && (
+              <span className="inline-flex items-center gap-1 bg-white/70 dark:bg-white/10 text-[#1B1740] dark:text-stone-100 rounded-full px-2.5 py-1 text-xs font-bold">
+                <Folder className="w-3 h-3 shrink-0" />
+                <span className="truncate max-w-[120px]">{currentSpace.name}</span>
+              </span>
+            )}
+            {note.tags?.map(tag => (
+              <span
+                key={tag}
+                className="inline-flex items-center bg-white/70 dark:bg-white/10 text-[#1B1740] dark:text-stone-100 rounded-full px-2.5 py-1 text-xs font-bold"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
         )}
       </div>
 

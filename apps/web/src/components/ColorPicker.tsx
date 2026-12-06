@@ -3,18 +3,11 @@ import { Check } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
 export const KEEP_COLORS: { name: string; hex: string }[] = [
-  { name: 'Default', hex: '#ffffff' },
-  { name: 'Coral', hex: '#faafa8' },
-  { name: 'Peach', hex: '#f39f76' },
-  { name: 'Sand', hex: '#fff8b8' },
-  { name: 'Mint', hex: '#e2f6d3' },
-  { name: 'Sage', hex: '#b4ddd3' },
-  { name: 'Fog', hex: '#d4e4ed' },
-  { name: 'Storm', hex: '#aeccdc' },
-  { name: 'Dusk', hex: '#d3bfdb' },
-  { name: 'Blossom', hex: '#f6e2dd' },
-  { name: 'Clay', hex: '#e9e3d4' },
-  { name: 'Chalk', hex: '#efeff1' },
+  { name: 'White', hex: '#FFFFFF' },
+  { name: 'Lilac', hex: '#EFEAFF' },
+  { name: 'Peach', hex: '#FFEBE3' },
+  { name: 'Mint', hex: '#E2FAF1' },
+  { name: 'Butter', hex: '#FFF6D9' },
 ];
 
 interface ColorPickerProps {

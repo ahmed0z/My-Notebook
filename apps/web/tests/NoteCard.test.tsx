@@ -119,4 +119,44 @@ describe('NoteCard (Web)', () => {
     expect(screen.getByText('Left col item')).toBeInTheDocument();
     expect(screen.getByText('Right col item')).toBeInTheDocument();
   });
+
+  it('renders with rounded-[24px], 160deg pastel gradient background, and tag/space pill styling', () => {
+    const note: NoteDto = {
+      id: '3',
+      title: 'Pastel Lilac Note',
+      color: '#EFEAFF',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      tags: ['Work'],
+      blocks: [
+        {
+          id: 'b1',
+          noteId: '3',
+          type: 'text',
+          content: { text: 'Some excerpt text here', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    const { container } = render(
+      <NoteCard
+        note={note}
+        onSelect={() => {}}
+        onPinToggle={() => {}}
+        onArchiveToggle={() => {}}
+        onColorChange={() => {}}
+      />
+    );
+
+    const card = container.firstElementChild as HTMLElement;
+    expect(card.className).toContain('rounded-[24px]');
+    expect(card.style.background).toContain('160deg');
+    expect(screen.getByText('Work').className).toContain('rounded-full');
+  });
 });
