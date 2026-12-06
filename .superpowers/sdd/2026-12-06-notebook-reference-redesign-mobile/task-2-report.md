@@ -39,3 +39,104 @@ Checked availability with `command -v adb` (and the conditional `adb devices -l`
 - Kept existing accessibility labels and added button/search roles and selected states for the new touch controls.
 - Made long titles and previews line-limited, kept card actions in the footer with 44 px minimum controls, and left bottom scroll padding for the floating create action.
 - Changes are limited to the requested mobile workspace and directly related tests; LoginScreen, theme architecture, and unrelated dirty files were not edited.
+
+## Fix round 1 — visible keyboard focus
+
+### Review finding
+
+> “Issue: Newly styled controls have no visible keyboard-focus state. File: `apps/mobile/src/screens/NotesGridScreen.tsx:124`. Severity: Medium. Problem: The new header buttons and folder chips define no focus styling; the controls provide only press feedback. This leaves keyboard focus visually indistinguishable, contrary to the binding requirement for visible focus states. Evidence: The changed controls use `TouchableOpacity` without focus handlers or a focused style. The added tests do not check focus behavior. Suggested fix: Add a visible focus treatment for keyboard-focused controls and verify it on supported mobile platforms.”
+
+### Fix
+
+Added `onFocus`/`onBlur` tracking and a three-pixel semantic-color outline for the header actions (menu, back, theme, sign-out) and folder chips. Focused state is also exposed through `accessibilityState.focused`; selected folder state and all existing press feedback and callbacks remain intact. Added tests that simulate focus/blur and verify both the accessible state and visible style.
+
+### Tests and exact outputs
+
+TDD red run, before the implementation:
+
+```text
+FAIL  tests/NotesGridScreen.test.ts > NotesGridScreen (Mobile) > shows a visible focus treatment on header actions
+AssertionError: expected undefined to deeply equal Any<Function>
+FAIL  tests/NotesGridScreen.test.ts > NotesGridScreen (Mobile) > shows a visible focus treatment on folder chips
+AssertionError: expected undefined to deeply equal Any<Function>
+Tests  2 failed | 4 passed (6)
+```
+
+Final focused command:
+
+```sh
+npm run test --workspace @notebook/mobile -- tests/NotesGridScreen.test.ts
+```
+
+Captured output:
+
+```text
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  16:05:41
+   Duration  1.51s (transform 500ms, setup 0ms, collect 513ms, tests 95ms, environment 0ms, prepare 374ms)
+```
+
+Final full-suite command:
+
+```sh
+npm run test --workspace @notebook/mobile
+```
+
+Captured output:
+
+```text
+ ✓ tests/MobileSearchBar.test.ts  (4 tests) 72ms
+ ✓ tests/MobileAvatar.test.ts  (5 tests) 8ms
+ ✓ tests/MobileSideMenu.test.ts  (6 tests) 8ms
+ ✓ tests/LoginScreen.test.ts  (2 tests) 8ms
+ ✓ tests/MobileBlockEditor.test.ts  (4 tests) 5ms
+ ✓ tests/SettingsContext.test.ts  (6 tests) 4ms
+ ✓ tests/authStorage.test.ts  (5 tests) 3ms
+
+ Test Files  18 passed (18)
+      Tests  140 passed (140)
+   Start at  16:05:41
+   Duration  11.29s (transform 1.74s, setup 1ms, collect 3.25s, tests 1.03s, environment 3ms, prepare 2.38s)
+```
+
+The test output still contains the known invalid-hook warnings; they were not changed. `npx tsc --noEmit -p apps/mobile/tsconfig.json` still reports the existing `logo.png` module declaration errors and `fetch` mock `preconnect` typing errors described above; it reported no new focus-state diagnostics.
+
+Typecheck output:
+
+```text
+apps/mobile/src/components/MobileSideMenu.tsx(7,21): error TS2307: Cannot find module '../../assets/logo.png' or its corresponding type declarations.
+apps/mobile/src/screens/LoginScreen.tsx(6,21): error TS2307: Cannot find module '../../assets/logo.png' or its corresponding type declarations.
+apps/mobile/src/screens/NotesGridScreen.tsx(9,21): error TS2307: Cannot find module '../../assets/logo.png' or its corresponding type declarations.
+apps/mobile/tests/MobileSearchBar.test.ts(120,7): error TS2741: Property 'preconnect' is missing in type 'Mock<any, any>' but required in type 'typeof fetch'.
+apps/mobile/tests/MobileSpaceSelector.test.ts(226,5): error TS2741: Property 'preconnect' is missing in type 'Mock<any, any>' but required in type 'typeof fetch'.
+apps/mobile/tests/MobileSpaceSelector.test.ts(243,5): error TS2741: Property 'preconnect' is missing in type 'Mock<any, any>' but required in type 'typeof fetch'.
+apps/mobile/tests/MobileSpaceSelector.test.ts(263,5): error TS2741: Property 'preconnect' is missing in type 'Mock<any, any>' but required in type 'typeof fetch'.
+apps/mobile/tests/MobileSpaceSelector.test.ts(282,5): error TS2741: Property 'preconnect' is missing in type 'Mock<any, any>' but required in type 'typeof fetch'.
+```
+
+`git diff --check` output: no output (exit 0).
+
+### Device availability and unverified layouts
+
+Availability check output:
+
+```text
+adb: unavailable
+xcrun: unavailable
+emulator: unavailable
+expo: unavailable
+adb devices -l: skipped (adb unavailable)
+```
+
+⚠️ Cannot verify from diff: Portrait and landscape layouts on a small phone and larger device, in light and dark themes, were not inspected because no device or simulator tools were available. The controller should verify these layouts, including scrolling, control reachability, and long-text behavior.
+
+No mobile renderer was available to verify the focus outline on an actual device. The tests verify focus handlers, accessible focused state, and computed visible styles only.
+
+### Fix-round files and self-review
+
+- `apps/mobile/src/screens/NotesGridScreen.tsx`
+- `apps/mobile/tests/NotesGridScreen.test.ts`
+- `.superpowers/sdd/2026-12-06-notebook-reference-redesign-mobile/task-2-report.md`
+
+Focus is tracked per control, blur clears only the control that lost focus, selected chip state is retained, and touch press feedback and callback wiring are unchanged.

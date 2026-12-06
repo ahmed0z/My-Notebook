@@ -35,6 +35,7 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
   const [searching, setSearching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [movingNote, setMovingNote] = useState<NoteDto | null>(null);
+  const [focusedControl, setFocusedControl] = useState<string | null>(null);
 
   const loadNotes = async () => {
     try {
@@ -112,6 +113,19 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
   };
 
   const { isDark, toggleTheme, colors } = useTheme();
+  const focusProps = (controlId: string, selected?: boolean) => ({
+    onFocus: () => setFocusedControl(controlId),
+    onBlur: () => setFocusedControl((current) => current === controlId ? null : current),
+    accessibilityState: {
+      ...(selected === undefined ? {} : { selected }),
+      focused: focusedControl === controlId,
+    },
+  });
+  const focusStyle = (controlId: string, selected = false) =>
+    focusedControl === controlId && [
+      styles.focusedControl,
+      { borderColor: selected ? colors.accentText : colors.accent },
+    ];
   const activeSpace = activeSpaceId ? spaces.find((s) => s.id === activeSpaceId) : null;
   const filteredActiveNotes = activeSpaceId
     ? notes.filter((n) => !n.isArchived && n.spaceId === activeSpaceId)
@@ -126,10 +140,16 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
           {onToggleSideMenu && (
             <TouchableOpacity
               onPress={onToggleSideMenu}
-              style={[styles.headerButton, styles.menuToggleBtn, { backgroundColor: colors.surface }]}
+              style={[
+                styles.headerButton,
+                styles.menuToggleBtn,
+                { backgroundColor: colors.surface },
+                focusStyle('menu'),
+              ]}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityLabel="Open menu"
               accessibilityRole="button"
+              {...focusProps('menu')}
             >
               <Text style={[styles.menuToggleText, { color: colors.text }]}>☰</Text>
             </TouchableOpacity>
@@ -137,10 +157,16 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
           {activeSpace && onSelectSpace && (
             <TouchableOpacity
               onPress={() => onSelectSpace(null)}
-              style={[styles.headerButton, styles.backBtn, { backgroundColor: colors.surface }]}
+              style={[
+                styles.headerButton,
+                styles.backBtn,
+                { backgroundColor: colors.surface },
+                focusStyle('back'),
+              ]}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityLabel="Back to All Notes"
               accessibilityRole="button"
+              {...focusProps('back')}
             >
               <Text style={[styles.backBtnText, { color: colors.text }]}>←</Text>
             </TouchableOpacity>
@@ -159,19 +185,26 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
         <View style={styles.headerActions}>
           <TouchableOpacity
             onPress={toggleTheme}
-            style={[styles.headerButton, styles.themeToggleBtn, { backgroundColor: colors.surface }]}
+            style={[
+              styles.headerButton,
+              styles.themeToggleBtn,
+              { backgroundColor: colors.surface },
+              focusStyle('theme'),
+            ]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Toggle theme"
             accessibilityRole="button"
+            {...focusProps('theme')}
           >
             <Text style={styles.themeToggleText}>{isDark ? '☀️' : '🌙'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleLogoutPress}
-            style={styles.logoutBtn}
+            style={[styles.logoutBtn, focusStyle('logout')]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Sign out"
             accessibilityRole="button"
+            {...focusProps('logout')}
           >
             <Text style={[styles.logoutText, { color: colors.textMuted }]}>Sign Out</Text>
           </TouchableOpacity>
@@ -200,10 +233,11 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
                   backgroundColor: !activeSpaceId ? colors.accent : colors.surface,
                   borderColor: !activeSpaceId ? colors.accent : colors.border,
                 },
+                focusStyle('space:all', !activeSpaceId),
               ]}
               accessibilityLabel="All Notes"
               accessibilityRole="button"
-              accessibilityState={{ selected: !activeSpaceId }}
+              {...focusProps('space:all', !activeSpaceId)}
             >
               <Text
                 style={[
@@ -226,10 +260,11 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
                       backgroundColor: isActive ? colors.accent : colors.surface,
                       borderColor: isActive ? colors.accent : colors.border,
                     },
+                    focusStyle(`space:${space.id}`, isActive),
                   ]}
                   accessibilityLabel={`Open ${space.name}`}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: isActive }}
+                  {...focusProps(`space:${space.id}`, isActive)}
                 >
                   <Text
                     style={[
@@ -406,6 +441,14 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  focusedControl: {
+    borderWidth: 3,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.18,
+    shadowRadius: 3,
   },
   menuToggleBtn: {
     flexShrink: 0,

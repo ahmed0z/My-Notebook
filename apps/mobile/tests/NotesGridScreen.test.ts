@@ -134,6 +134,16 @@ function renderNotesGridScreen(props: any) {
   return NotesGridScreen(props);
 }
 
+function getElementStyle(element: any) {
+  const flatten = (style: any): Record<string, unknown> => {
+    if (Array.isArray(style)) {
+      return style.reduce((result, item) => Object.assign(result, flatten(item)), {});
+    }
+    return style && typeof style === 'object' ? style : {};
+  };
+  return flatten(element.props?.style);
+}
+
 describe('NotesGridScreen (Mobile)', () => {
   const mockSpaces: SpaceDto[] = [
     {
@@ -245,5 +255,69 @@ describe('NotesGridScreen (Mobile)', () => {
     expect(findElements(list.props.ListEmptyComponent, (el) =>
       el.type === 'Text' && el.props?.children === 'No matching notes found'
     )[0]).toBeDefined();
+  });
+
+  it('shows a visible focus treatment on header actions', () => {
+    const props = {
+      onSelectNote: vi.fn(),
+      onLogout: vi.fn(),
+      onToggleSideMenu: vi.fn(),
+      spaces: mockSpaces,
+    };
+    const initial = renderNotesGridScreen(props);
+    const menuButton = findElements(
+      initial,
+      (el) => el.props?.accessibilityLabel === 'Open menu'
+    )[0];
+
+    expect(menuButton.props.onFocus).toEqual(expect.any(Function));
+    menuButton.props.onFocus();
+
+    const focusedButton = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Open menu'
+    )[0];
+
+    expect(focusedButton.props.accessibilityState.focused).toBe(true);
+    expect(getElementStyle(focusedButton)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#176f8a',
+    });
+
+    focusedButton.props.onBlur();
+    const blurredButton = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Open menu'
+    )[0];
+    expect(blurredButton.props.accessibilityState.focused).toBe(false);
+    expect(getElementStyle(blurredButton).borderWidth).toBeUndefined();
+  });
+
+  it('shows a visible focus treatment on folder chips', () => {
+    const props = {
+      onSelectNote: vi.fn(),
+      onLogout: vi.fn(),
+      spaces: mockSpaces,
+      onSelectSpace: vi.fn(),
+    };
+    const initial = renderNotesGridScreen(props);
+    const folderChip = findElements(
+      initial,
+      (el) => el.props?.accessibilityLabel === 'Open Personal Space'
+    )[0];
+
+    expect(folderChip.props.onFocus).toEqual(expect.any(Function));
+    folderChip.props.onFocus();
+
+    const focusedChip = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Open Personal Space'
+    )[0];
+
+    expect(focusedChip.props.accessibilityState.focused).toBe(true);
+    expect(getElementStyle(focusedChip)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#176f8a',
+    });
   });
 });
