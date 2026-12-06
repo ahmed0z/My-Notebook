@@ -134,10 +134,10 @@ export const SideMenu: React.FC<SideMenuProps> = ({
         className={`w-full flex items-center gap-2 py-1.5 pr-2.5 rounded-xl text-xs transition text-left group ${
           isActive
             ? 'bg-amber-100/90 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-semibold shadow-xs'
-            : 'text-stone-600 dark:text-stone-400 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 hover:text-stone-900 dark:hover:text-stone-100'
+            : 'text-notebook-muted hover:bg-notebook-canvas hover:text-notebook-ink'
         }`}
       >
-        <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-amber-600 dark:text-amber-400' : 'text-stone-400 group-hover:text-stone-600 dark:group-hover:text-stone-300'}`} />
+        <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-amber-600 dark:text-amber-400' : 'text-notebook-muted group-hover:text-notebook-ink'}`} />
         <span className="truncate flex-1">{n.title || 'Untitled Note'}</span>
       </button>
     );
@@ -154,8 +154,8 @@ export const SideMenu: React.FC<SideMenuProps> = ({
           style={{ paddingLeft: `${depth * 12 + 8}px` }}
           className={`group flex items-center justify-between py-1.5 pr-2 rounded-xl text-xs font-medium transition cursor-pointer ${
             isSpaceActive && !selectedNoteId
-              ? 'bg-stone-200/80 dark:bg-stone-800 text-stone-900 dark:text-stone-100 font-semibold'
-              : 'text-stone-700 dark:text-stone-300 hover:bg-stone-200/40 dark:hover:bg-stone-800/40'
+            ? 'bg-notebook-canvas text-notebook-ink font-semibold'
+              : 'text-notebook-muted hover:bg-notebook-canvas'
           }`}
         >
           <div
@@ -166,7 +166,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
               type="button"
               aria-label={`Toggle ${node.space.name} folder`}
               onClick={(e) => toggleFolder(node.space.id, e)}
-              className="p-0.5 rounded text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+              className="p-0.5 rounded text-notebook-muted hover:text-notebook-ink"
             >
               {isCollapsed ? (
                 <ChevronRight className="w-3.5 h-3.5 shrink-0" />
@@ -185,7 +185,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
           </div>
 
           <div className="flex items-center gap-1">
-            <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono px-1">
+            <span className="text-[10px] text-notebook-muted font-mono px-1">
               {folderNotes.length}
             </span>
             {onCreateNote && (
@@ -197,7 +197,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
                   e.stopPropagation();
                   onCreateNote(node.space.id);
                 }}
-                className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-stone-300/50 dark:hover:bg-stone-700 text-stone-500 hover:text-stone-900 transition"
+                className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-notebook-canvas text-notebook-muted hover:text-notebook-ink transition"
               >
                 <Plus className="w-3 h-3" />
               </button>
@@ -232,15 +232,15 @@ export const SideMenu: React.FC<SideMenuProps> = ({
       <aside
         data-testid="side-menu"
         aria-label="Main Navigation"
-        className={`fixed top-0 bottom-0 left-0 w-64 bg-stone-50 dark:bg-stone-900 border-r border-stone-200/80 dark:border-stone-800 z-50 flex flex-col shadow-xl md:shadow-none transition-transform duration-300 ease-in-out ${
+        className={`fixed top-0 bottom-0 left-0 w-64 bg-notebook-surface text-notebook-ink border-r border-notebook-border z-50 flex flex-col shadow-xl md:shadow-none transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200/60 dark:border-stone-800">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-notebook-border">
           <div className="flex items-center gap-2">
             <img src="/logo.png" alt="NoteBook" className="w-7 h-7 rounded-md shrink-0 object-contain" />
-            <span className="text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100">
+            <span className="text-lg font-bold tracking-tight text-notebook-ink">
               NoteBook
             </span>
           </div>
@@ -249,7 +249,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
             onClick={onClose}
             title="Collapse menu"
             aria-label="Collapse menu"
-            className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+            className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-canvas transition"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -275,11 +275,11 @@ export const SideMenu: React.FC<SideMenuProps> = ({
                   }}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
                     isActive
-                      ? 'bg-stone-200/70 dark:bg-stone-800 text-stone-900 dark:text-stone-100 font-semibold shadow-sm'
-                      : 'text-stone-600 dark:text-stone-400 hover:bg-stone-200/40 dark:hover:bg-stone-800/60 hover:text-stone-900 dark:hover:text-stone-100'
+                      ? 'bg-notebook-canvas text-notebook-ink font-semibold shadow-sm'
+                      : 'text-notebook-muted hover:bg-notebook-canvas hover:text-notebook-ink'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-stone-900 dark:text-stone-100' : 'text-stone-500 dark:text-stone-400'}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-notebook-ink' : 'text-notebook-muted'}`} />
                   <span>{item.label}</span>
                 </button>
               );
@@ -287,8 +287,8 @@ export const SideMenu: React.FC<SideMenuProps> = ({
           </div>
 
           {/* Hierarchical Notion-style Spaces Tree with Nested Notes */}
-          <div className="pt-3 border-t border-stone-200/60 dark:border-stone-800 space-y-2">
-            <div className="flex items-center justify-between px-2 text-[11px] font-semibold text-stone-400 dark:text-stone-500 uppercase tracking-wider">
+          <div className="pt-3 border-t border-notebook-border space-y-2">
+            <div className="flex items-center justify-between px-2 text-[11px] font-semibold text-notebook-muted uppercase tracking-wider">
               <span>Spaces</span>
               {onCreateNote && (
                 <button
@@ -296,7 +296,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
                   title="Create new note"
                   aria-label="Create new note"
                   onClick={() => onCreateNote(null)}
-                  className="p-1 rounded hover:bg-stone-200/60 dark:hover:bg-stone-800 text-stone-500 hover:text-stone-900 transition"
+                  className="p-1 rounded hover:bg-notebook-canvas text-notebook-muted hover:text-notebook-ink transition"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -310,7 +310,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
             {/* Unassigned / General Notes */}
             {unassignedNotes.length > 0 && (
               <div className="pt-2">
-                <div className="px-2 py-1 text-[10px] font-semibold text-stone-400 uppercase tracking-wider">
+                <div className="px-2 py-1 text-[10px] font-semibold text-notebook-muted uppercase tracking-wider">
                   General Notes
                 </div>
                 <div className="space-y-0.5">
@@ -322,7 +322,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
 
           {/* Manage Spaces Selector if provided */}
           {onSelectSpace && onCreateSpace && (
-            <div className="pt-3 border-t border-stone-200/60 dark:border-stone-800">
+            <div className="pt-3 border-t border-notebook-border">
               <SpaceSelector
                 spaces={spaces}
                 activeSpaceId={activeSpaceId}
@@ -342,15 +342,15 @@ export const SideMenu: React.FC<SideMenuProps> = ({
         </nav>
 
         {/* Footer info & Profile */}
-        <div className="px-4 py-3 border-t border-stone-200/60 dark:border-stone-800 flex items-center gap-2.5">
+        <div className="px-4 py-3 border-t border-notebook-border flex items-center gap-2.5">
           <Avatar avatarUrl={avatarUrl} username={username} size="md" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-stone-800 dark:text-stone-200 truncate">
+            <p className="text-xs font-semibold text-notebook-ink truncate">
               {username || 'NoteBook User'}
             </p>
-            <div className="flex items-center justify-between gap-1 text-[11px] text-stone-400 dark:text-stone-500">
+            <div className="flex items-center justify-between gap-1 text-[11px] text-notebook-muted">
               <span className="truncate">Personal Workspace</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 font-medium shrink-0">v0.1.3 Beta</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-notebook-canvas text-notebook-muted font-medium shrink-0">v0.1.3 Beta</span>
             </div>
           </div>
         </div>

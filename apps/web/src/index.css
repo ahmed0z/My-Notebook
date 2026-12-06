@@ -4,6 +4,37 @@
 
 body {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--notebook-canvas);
+  color: var(--notebook-ink);
+}
+
+:root {
+  color-scheme: light;
+  --notebook-canvas: #e5f1f5;
+  --notebook-surface: #ffffff;
+  --notebook-border: #d3e2e8;
+  --notebook-ink: #17252d;
+  --notebook-muted: #60737c;
+  --notebook-focus: #176f8a;
+}
+
+.dark {
+  color-scheme: dark;
+  --notebook-canvas: #151f24;
+  --notebook-surface: #202c32;
+  --notebook-border: #35474f;
+  --notebook-ink: #edf4f6;
+  --notebook-muted: #a7b9c0;
+  --notebook-focus: #70c4df;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--notebook-focus) !important;
+  outline-offset: 2px;
 }
 
 /* Custom app-wide sleek scrollbar matching Material Design 3 and Notion aesthetic */

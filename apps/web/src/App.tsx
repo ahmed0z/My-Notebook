@@ -168,7 +168,7 @@ export const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-stone-50 dark:bg-stone-950 transition-colors flex">
+    <div className="h-screen w-screen overflow-hidden bg-notebook-canvas text-notebook-ink transition-colors flex">
       {/* Notion-style Persistent Master Sidebar */}
       <SideMenu
         isOpen={sideMenuOpen}

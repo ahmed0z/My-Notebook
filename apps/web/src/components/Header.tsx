@@ -30,8 +30,8 @@ export const Header: React.FC<HeaderProps> = ({
   const activeAvatar = avatarUrl !== undefined ? avatarUrl : contextAvatarUrl;
 
   return (
-    <header className="sticky top-0 z-10 bg-stone-50/80 dark:bg-stone-900/90 backdrop-blur-md border-b border-stone-200/60 dark:border-stone-800 px-4 py-3 sm:px-6 lg:px-8 transition-colors">
-      <div className="w-full flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-10 bg-notebook-surface border-b border-notebook-border px-4 py-3 sm:px-6 lg:px-8 transition-colors">
+      <div className="w-full flex items-center justify-between gap-3 sm:gap-4">
         <div className="flex items-center gap-2 min-w-0">
           {onToggleSideMenu && (
             <button
@@ -39,7 +39,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onToggleSideMenu}
               title="Open menu"
               aria-label="Open menu"
-              className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition shrink-0"
+              className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-canvas transition shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -51,7 +51,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onBackToAllNotes}
               title="Back to All Notes"
               aria-label="Back to All Notes"
-              className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition shrink-0 mr-1"
+              className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-canvas transition shrink-0 mr-1"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -61,14 +61,14 @@ export const Header: React.FC<HeaderProps> = ({
             {activeSpace ? (
               <>
                 <Folder className="w-5 h-5 text-amber-500 shrink-0" />
-                <h1 className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100 truncate max-w-[200px] sm:max-w-xs">
+                <h1 className="text-xl font-bold tracking-tight text-notebook-ink truncate max-w-[200px] sm:max-w-xs">
                   {activeSpace.name}
                 </h1>
               </>
             ) : (
               <div className="flex items-center gap-2">
                 <img src="/logo.png" alt="NoteBook" className="w-9 h-9 rounded-lg shrink-0 object-contain" />
-                <span className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
+                <span className="text-xl font-bold tracking-tight text-notebook-ink">
                   NoteBook
                 </span>
               </div>
@@ -76,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        <div className="flex-1 max-w-md mx-4">
+        <div className="min-w-0 flex-1 max-w-md mx-2 sm:mx-4">
           <SearchBar onSearch={onSearch} />
         </div>
 
@@ -86,19 +86,19 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={toggleTheme}
             title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+            className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-canvas transition"
           >
             {isDark ? (
               <Sun className="w-4 h-4 text-amber-400" />
             ) : (
-              <Moon className="w-4 h-4 text-stone-600 dark:text-stone-300" />
+              <Moon className="w-4 h-4 text-notebook-muted" />
             )}
           </button>
 
           {username && (
-            <div className="flex items-center gap-1.5 py-1 px-2 rounded-xl bg-stone-100/70 dark:bg-stone-800/60 border border-stone-200/50 dark:border-stone-700/50">
+            <div className="flex items-center gap-1.5 py-1 px-2 rounded-xl bg-notebook-canvas border border-notebook-border">
               <Avatar avatarUrl={activeAvatar} username={username} size="sm" />
-              <span className="text-xs font-medium text-stone-700 dark:text-stone-300 hidden sm:inline">
+              <span className="text-xs font-medium text-notebook-ink hidden sm:inline">
                 {username}
               </span>
             </div>
@@ -109,7 +109,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onLogout}
             title="Sign out"
             aria-label="Sign out"
-            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+            className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-canvas transition"
           >
             <LogOut className="w-4 h-4" />
           </button>

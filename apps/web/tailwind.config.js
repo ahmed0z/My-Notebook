@@ -8,6 +8,14 @@ export default {
   theme: {
     extend: {
       colors: {
+        notebook: {
+          canvas: 'var(--notebook-canvas)',
+          surface: 'var(--notebook-surface)',
+          border: 'var(--notebook-border)',
+          ink: 'var(--notebook-ink)',
+          muted: 'var(--notebook-muted)',
+          focus: 'var(--notebook-focus)',
+        },
         keep: {
           default: '#ffffff',
           coral: '#faafa8',
