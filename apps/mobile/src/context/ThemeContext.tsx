@@ -30,37 +30,37 @@ export interface ThemeColors {
 }
 
 export const lightThemeColors: ThemeColors = {
-  background: '#fafaf9',
+  background: '#e5f1f5',
   surface: '#ffffff',
   card: '#ffffff',
-  text: '#1c1917',
-  textSecondary: '#44403c',
-  textMuted: '#78716c',
-  border: '#e7e5e4',
-  inputBg: '#f5f5f4',
-  accent: '#1c1917',
+  text: '#17252d',
+  textSecondary: '#60737c',
+  textMuted: '#60737c',
+  border: '#d3e2e8',
+  inputBg: '#e5f1f5',
+  accent: '#176f8a',
   accentText: '#ffffff',
-  buttonBg: '#1c1917',
+  buttonBg: '#176f8a',
   buttonText: '#ffffff',
 };
 
 export const darkThemeColors: ThemeColors = {
-  background: '#0c0a09',
-  surface: '#1c1917',
-  card: '#1c1917',
-  text: '#f5f5f4',
-  textSecondary: '#d6d3d1',
-  textMuted: '#a8a29e',
-  border: '#292524',
-  inputBg: '#292524',
-  accent: '#f5f5f4',
-  accentText: '#1c1917',
-  buttonBg: '#f5f5f4',
-  buttonText: '#1c1917',
+  background: '#151f24',
+  surface: '#202c32',
+  card: '#202c32',
+  text: '#edf4f6',
+  textSecondary: '#a7b9c0',
+  textMuted: '#a7b9c0',
+  border: '#35474f',
+  inputBg: '#151f24',
+  accent: '#70c4df',
+  accentText: '#151f24',
+  buttonBg: '#70c4df',
+  buttonText: '#151f24',
 };
 
 export const DARK_NOTE_COLORS: Record<string, string> = {
-  '#ffffff': '#1c1917',
+  '#ffffff': darkThemeColors.card,
   '#faafa8': '#492321',
   '#f39f76': '#4e2c11',
   '#fff8b8': '#423d0e',
@@ -76,16 +76,16 @@ export const DARK_NOTE_COLORS: Record<string, string> = {
 
 export function getNoteCardColor(color?: string | null, isDark?: boolean): string {
   if (!isDark) {
-    return color || '#ffffff';
+    return color || lightThemeColors.card;
   }
 
   if (!color) {
-    return '#1c1917';
+    return darkThemeColors.card;
   }
 
   const normalized = color.toLowerCase().trim();
   if (normalized === '#ffffff' || normalized === '#fff' || normalized === 'white') {
-    return '#1c1917';
+    return darkThemeColors.card;
   }
 
   return DARK_NOTE_COLORS[normalized] || color;
