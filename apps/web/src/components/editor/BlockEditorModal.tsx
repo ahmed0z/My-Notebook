@@ -1082,7 +1082,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const handleConvertBlock = async (
     blockId: string,
     targetType: BlockType,
-    targetLevel?: 'paragraph' | 'h1' | 'h2' | 'h3'
+    targetLevel?: 'paragraph' | 'h1' | 'h2' | 'h3',
+    clearSlashText?: boolean
   ) => {
     const opNoteId = currentNoteIdRef.current;
     const opSessionVersion = noteSessionVersionRef.current;
@@ -1121,6 +1122,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       targetType as NestedBlockType,
       targetLevel
     );
+    if (clearSlashText && targetType === 'checklist' && Array.isArray(newContentObj?.items) && newContentObj.items.length > 0) {
+      newContentObj.items = [{ ...newContentObj.items[0], text: '' }, ...newContentObj.items.slice(1)];
+    }
 
     const contentJson = JSON.stringify(newContentObj);
     const tempId = `temp-${Date.now()}`;
@@ -2403,7 +2407,14 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       option.type === 'table' ||
       option.type === 'image'
     ) {
-      void handleConvertBlock(blockId, option.type);
+      void handleConvertBlock(blockId, option.type, undefined, true).then(() => {
+        if (option.type === 'checklist') {
+          requestAnimationFrame(() => {
+            const el = document.querySelector(`[data-block-id="${blockId}"] input[type="text"], [data-block-id="${blockId}"] textarea, [data-block-id="${blockId}"] [contenteditable="true"]`) as HTMLElement | null;
+            el?.focus();
+          });
+        }
+      });
       return;
     }
     // Keep the existing add-new-block behavior for the remaining slash targets.
@@ -2660,7 +2671,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             {loading ? (
               <div className="py-12 text-center text-xs text-stone-400 dark:text-stone-500">Loading blocks...</div>
             ) : (
-              <article className={`${isFullWidth ? 'w-full' : 'max-w-[820px] w-full mx-auto'} rounded-[32px] bg-white dark:bg-stone-900 shadow-[0_24px_60px_rgba(60,40,160,0.12)] overflow-hidden`}>
+              <article className={`${isFullWidth ? 'w-full' : 'max-w-[820px] w-full mx-auto'} rounded-[32px] bg-white dark:bg-stone-900 shadow-[0_24px_60px_rgba(60,40,160,0.12)]`}>
                 <div
                   className="p-6 sm:p-10 space-y-1.5"
                   onDragOver={handleContainerDragOver}
