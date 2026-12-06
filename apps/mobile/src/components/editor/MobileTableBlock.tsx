@@ -398,8 +398,10 @@ const styles = StyleSheet.create({
   },
   table: {
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 20,
+    borderColor: '#EEEAFB',
     overflow: 'hidden',
+    minWidth: 320,
   },
   headerRow: {
     flexDirection: 'row',

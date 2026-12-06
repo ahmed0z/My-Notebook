@@ -19,25 +19,63 @@ export const BlockToolbar: React.FC<BlockToolbarProps> = ({
   const { isDark, colors } = useTheme();
 
   return (
-    <View style={[styles.container, { borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: isDark ? colors.surface : '#FFFFFF',
+          borderTopColor: isDark ? 'rgba(255,255,255,0.08)' : '#EEEAFB',
+        },
+      ]}
+    >
       <View style={styles.buttons}>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('text')}>
-          <Text style={[styles.btnText, { color: colors.text }]}>+ Text</Text>
+        <TouchableOpacity
+          style={[styles.btn, { backgroundColor: isDark ? colors.inputBg : '#FAF9FF' }]}
+          onPress={() => onAddBlock('text')}
+          accessibilityRole="button"
+          accessibilityLabel="Add text block"
+        >
+          <Text style={[styles.btnText, { color: colors.accent }]}>T</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('checklist')}>
-          <Text style={[styles.btnText, { color: colors.text }]}>+ To-Do</Text>
+        <TouchableOpacity
+          style={[styles.btn, { backgroundColor: isDark ? colors.inputBg : '#ECE8FF' }]}
+          onPress={() => onAddBlock('checklist')}
+          accessibilityRole="button"
+          accessibilityLabel="Add checklist block"
+        >
+          <Text style={[styles.btnText, { color: colors.accent }]}>☑</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('table')}>
-          <Text style={[styles.btnText, { color: colors.text }]}>+ Table</Text>
+        <TouchableOpacity
+          style={[styles.btn, { backgroundColor: isDark ? colors.inputBg : '#FAF9FF' }]}
+          onPress={() => onAddBlock('table')}
+          accessibilityRole="button"
+          accessibilityLabel="Add table block"
+        >
+          <Text style={[styles.btnText, { color: colors.accent }]}>⊞</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('image')}>
-          <Text style={[styles.btnText, { color: colors.text }]}>+ Image</Text>
+        <TouchableOpacity
+          style={[styles.btn, { backgroundColor: isDark ? colors.inputBg : '#FAF9FF' }]}
+          onPress={() => onAddBlock('image')}
+          accessibilityRole="button"
+          accessibilityLabel="Add image block"
+        >
+          <Text style={[styles.btnText, { color: colors.accent }]}>🖼</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('toggle')}>
-          <Text style={[styles.btnText, { color: colors.text }]}>+ Toggle</Text>
+        <TouchableOpacity
+          style={[styles.btn, { backgroundColor: isDark ? colors.inputBg : '#FAF9FF' }]}
+          onPress={() => onAddBlock('toggle')}
+          accessibilityRole="button"
+          accessibilityLabel="Add toggle block"
+        >
+          <Text style={[styles.btnText, { color: colors.accent }]}>▸</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('columns')}>
-          <Text style={[styles.btnText, { color: colors.text }]}>+ 2-Col</Text>
+        <TouchableOpacity
+          style={[styles.btn, { backgroundColor: isDark ? colors.inputBg : '#FAF9FF' }]}
+          onPress={() => onAddBlock('columns')}
+          accessibilityRole="button"
+          accessibilityLabel="Add columns block"
+        >
+          <Text style={[styles.btnText, { color: colors.accent }]}>▥</Text>
         </TouchableOpacity>
       </View>
 
@@ -53,12 +91,10 @@ export const BlockToolbar: React.FC<BlockToolbarProps> = ({
           style={styles.retryBtn}
         >
           <Text style={[styles.retryText, { color: isDark ? '#fbbf24' : '#d97706' }]}>
-            Sync failed · Retry
+            Retry
           </Text>
         </TouchableOpacity>
-      ) : (
-        <Text style={[styles.statusText, { color: colors.textMuted }]}>Saved</Text>
-      )}
+      ) : null}
     </View>
   );
 };
@@ -68,40 +104,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.06)',
-    marginBottom: 10,
+    height: 68,
+    paddingHorizontal: 12,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    shadowColor: '#3C28A0',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 6,
   },
   buttons: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     flex: 1,
-    gap: 6,
-    marginRight: 8,
+    justifyContent: 'space-around',
   },
   btn: {
-    backgroundColor: '#f5f5f4',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   btnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1c1917',
+    fontSize: 18,
+    fontWeight: '700',
   },
   statusText: {
     fontSize: 11,
-    color: '#a8a29e',
+    fontWeight: '600',
+    marginLeft: 6,
   },
   retryBtn: {
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginLeft: 4,
   },
   retryText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

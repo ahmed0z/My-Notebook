@@ -103,14 +103,48 @@ export const MobileChecklistBlock: React.FC<MobileChecklistBlockProps> = ({ cont
     onChangeRef.current({ items: updated });
   };
 
+  const checkedCount = items.filter((it) => it.checked).length;
+  const totalCount = items.length;
+  const progressPct = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
+
   return (
     <View style={styles.container}>
+      {totalCount > 0 && (
+        <View style={styles.progressSection}>
+          <View style={styles.progressHeader}>
+            <Text style={[styles.progressLabel, { color: colors.text }]}>
+              {`${checkedCount} of ${totalCount}`}
+            </Text>
+          </View>
+          <View style={[styles.progressTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : '#ECE8FF' }]}>
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${progressPct}%`,
+                  backgroundColor: '#5B3FF0',
+                },
+              ]}
+            />
+          </View>
+        </View>
+      )}
       {items.map((it) => {
         const isEditing = editingItemId === it.id;
         const segments = splitTextByRuns(it.text, it.runs);
 
-        return (
-          <View key={it.id} style={styles.itemRow}>
+        const checkedCount = items.filter((it) => it.checked).length;
+  const totalCount = items.length;
+  const progressPct = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
+
+  return (
+          <View
+            key={it.id}
+            style={[
+              styles.itemRow,
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#FAF9FF' },
+            ]}
+          >
             <TouchableOpacity
               onPress={() => toggleItem(it.id)}
               accessibilityRole="checkbox"
@@ -180,7 +214,11 @@ export const MobileChecklistBlock: React.FC<MobileChecklistBlockProps> = ({ cont
                           ? 'underline line-through'
                           : 'line-through'
                         : segStyle.textDecorationLine;
-                      return (
+                      const checkedCount = items.filter((it) => it.checked).length;
+  const totalCount = items.length;
+  const progressPct = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
+
+  return (
                         <Text
                           key={`${seg.start}-${seg.end}`}
                           style={[
@@ -224,10 +262,38 @@ const styles = StyleSheet.create({
   container: {
     marginVertical: 4,
   },
+  progressSection: {
+    marginBottom: 10,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  progressLabel: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  progressTrack: {
+    height: 10,
+    borderRadius: 99,
+    backgroundColor: '#ECE8FF',
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 99,
+    backgroundColor: '#5B3FF0',
+  },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: '#FAF9FF',
+    marginBottom: 8,
   },
   checkbox: {
     width: 20,

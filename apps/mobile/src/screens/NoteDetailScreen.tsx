@@ -62,6 +62,7 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
   const historyEpochRef = useRef(0);
   const isMountedRef = useRef(true);
   const titleSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const editorBridgeRef = useRef<MobileBlockEditorBridge | null>(null);
 
   const clearTitleSaveTimer = () => {
@@ -354,27 +355,50 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
       ]}
     >
       {/* Header bar */}
-      <View style={[styles.header, { borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]}>
+      <View style={[styles.header, { borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : '#EEEAFB' }]}>
         <TouchableOpacity
           onPress={onBack}
-          style={styles.backBtn}
+          style={[styles.backBtn, { backgroundColor: isDark ? colors.surface : '#FFFFFF' }]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
           accessibilityLabel="Back to notes"
         >
-          <Text style={[styles.backText, { color: colors.text }]}>← Back</Text>
+          <Text style={[styles.backText, { color: colors.text }]}>←</Text>
         </TouchableOpacity>
+
+        <View style={styles.savedIndicator} accessibilityLabel="Saved">
+          <View style={styles.savedDot} />
+          <Text style={[styles.savedText, { color: colors.textMuted }]}>Saved</Text>
+        </View>
 
         <View style={styles.headerActions}>
           <TouchableOpacity
-            onPress={() => setIsFormattingBarOpen((prev) => !prev)}
+            onPress={() => setShowMoreMenu((prev) => !prev)}
+            style={[styles.moreBtn, { backgroundColor: isDark ? colors.surface : '#FFFFFF' }]}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="More options"
+            accessibilityState={{ expanded: showMoreMenu }}
+          >
+            <Text style={[styles.moreText, { color: colors.text }]}>•••</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {showMoreMenu && (
+        <View style={[styles.moreMenuBar, { backgroundColor: isDark ? colors.surface : '#FFFFFF', borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : '#EEEAFB' }]}>
+          <TouchableOpacity
+            onPress={() => {
+              setIsFormattingBarOpen((prev) => !prev);
+              setShowMoreMenu(false);
+            }}
             style={[
               styles.iconBtn,
               isFormattingBarOpen && {
-                backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
-                borderRadius: 6,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : '#ECE8FF',
+                borderRadius: 10,
               },
             ]}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
             accessibilityLabel="Text formatting"
             accessibilityState={{ expanded: isFormattingBarOpen }}
@@ -383,40 +407,48 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
             <Text style={[styles.iconText, styles.formattingIconText, { color: colors.text }]}>Aa</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => setIsFullScreen(prev => !prev)}
+            onPress={() => {
+              setIsFullScreen(prev => !prev);
+              setShowMoreMenu(false);
+            }}
             style={styles.iconBtn}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel={isFullScreen ? 'Exit full screen' : 'Full screen'}
             testID="toggle-fullscreen-btn"
           >
             <Text style={styles.iconText}>{isFullScreen ? '🗗' : '⛶'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => setShowSpaceModal(true)}
+            onPress={() => {
+              setShowSpaceModal(true);
+              setShowMoreMenu(false);
+            }}
             style={styles.iconBtn}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Move note to space"
           >
             <Text style={styles.iconText}>📁</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={handlePinToggle}
+            onPress={() => {
+              handlePinToggle();
+              setShowMoreMenu(false);
+            }}
             style={styles.iconBtn}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel={note.isPinned ? 'Unpin' : 'Pin note'}
           >
             <Text style={styles.iconText}>{note.isPinned ? '📌' : '📍'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={handleDelete}
+            onPress={() => {
+              setShowMoreMenu(false);
+              handleDelete();
+            }}
             style={styles.iconBtn}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Delete note"
           >
             <Text style={styles.iconText}>🗑️</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      )}
 
       <MobileFormattingBar
         isOpen={isFormattingBarOpen}
@@ -431,6 +463,13 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <View
+          style={[
+            styles.coverBanner,
+            { backgroundColor: isDark ? '#2E264D' : '#CFC4FF' },
+          ]}
+          accessibilityElementsHidden
+        />
         <TextInput
           style={[styles.titleInput, { color: colors.text }]}
           value={note.title}
@@ -570,20 +609,72 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(0,0,0,0.05)',
   },
   backBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 8,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#3C28A0',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 14,
+    elevation: 3,
   },
   backText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1c1917',
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1B1740',
+  },
+  savedIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  savedDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#2BC7A0',
+  },
+  savedText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   headerActions: {
     flexDirection: 'row',
     gap: 8,
   },
+  moreBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#3C28A0',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 14,
+    elevation: 3,
+  },
+  moreText: {
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  moreMenuBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
   iconBtn: {
-    padding: 6,
+    padding: 8,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconText: {
     fontSize: 16,
@@ -594,13 +685,19 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 20,
-    paddingBottom: 60,
+    paddingBottom: 96,
+  },
+  coverBanner: {
+    height: 72,
+    borderRadius: 24,
+    marginBottom: 16,
+    width: '100%',
   },
   titleInput: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1c1917',
-    marginBottom: 12,
+    fontSize: 32,
+    fontWeight: '800',
+    color: '#1B1740',
+    marginBottom: 14,
   },
   modalOverlay: {
     flex: 1,
