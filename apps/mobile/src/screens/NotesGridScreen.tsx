@@ -126,9 +126,10 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
           {onToggleSideMenu && (
             <TouchableOpacity
               onPress={onToggleSideMenu}
-              style={styles.menuToggleBtn}
+              style={[styles.headerButton, styles.menuToggleBtn, { backgroundColor: colors.surface }]}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityLabel="Open menu"
+              accessibilityRole="button"
             >
               <Text style={[styles.menuToggleText, { color: colors.text }]}>☰</Text>
             </TouchableOpacity>
@@ -136,9 +137,10 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
           {activeSpace && onSelectSpace && (
             <TouchableOpacity
               onPress={() => onSelectSpace(null)}
-              style={styles.backBtn}
+              style={[styles.headerButton, styles.backBtn, { backgroundColor: colors.surface }]}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityLabel="Back to All Notes"
+              accessibilityRole="button"
             >
               <Text style={[styles.backBtnText, { color: colors.text }]}>←</Text>
             </TouchableOpacity>
@@ -146,7 +148,7 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
           {!activeSpace && (
             <Image
               source={logoImg}
-              style={{ width: 32, height: 32, borderRadius: 6, marginRight: 8 }}
+              style={{ width: 34, height: 34, borderRadius: 10, marginRight: 4 }}
               accessibilityLabel="NoteBook logo"
             />
           )}
@@ -157,9 +159,10 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
         <View style={styles.headerActions}>
           <TouchableOpacity
             onPress={toggleTheme}
-            style={styles.themeToggleBtn}
+            style={[styles.headerButton, styles.themeToggleBtn, { backgroundColor: colors.surface }]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Toggle theme"
+            accessibilityRole="button"
           >
             <Text style={styles.themeToggleText}>{isDark ? '☀️' : '🌙'}</Text>
           </TouchableOpacity>
@@ -168,6 +171,7 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
             style={styles.logoutBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Sign out"
+            accessibilityRole="button"
           >
             <Text style={[styles.logoutText, { color: colors.textMuted }]}>Sign Out</Text>
           </TouchableOpacity>
@@ -177,6 +181,71 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
       <View style={styles.searchContainer}>
         <MobileSearchBar onSearch={handleSearch} />
       </View>
+
+      {onSelectSpace && (
+        <View style={styles.spacesContainer}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+            Folders
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.spacesList}
+          >
+            <TouchableOpacity
+              onPress={() => onSelectSpace(null)}
+              style={[
+                styles.spaceChip,
+                {
+                  backgroundColor: !activeSpaceId ? colors.accent : colors.surface,
+                  borderColor: !activeSpaceId ? colors.accent : colors.border,
+                },
+              ]}
+              accessibilityLabel="All Notes"
+              accessibilityRole="button"
+              accessibilityState={{ selected: !activeSpaceId }}
+            >
+              <Text
+                style={[
+                  styles.spaceChipText,
+                  { color: !activeSpaceId ? colors.accentText : colors.textSecondary },
+                ]}
+              >
+                All Notes
+              </Text>
+            </TouchableOpacity>
+            {spaces.map((space) => {
+              const isActive = activeSpaceId === space.id;
+              return (
+                <TouchableOpacity
+                  key={space.id}
+                  onPress={() => onSelectSpace(space.id)}
+                  style={[
+                    styles.spaceChip,
+                    {
+                      backgroundColor: isActive ? colors.accent : colors.surface,
+                      borderColor: isActive ? colors.accent : colors.border,
+                    },
+                  ]}
+                  accessibilityLabel={`Open ${space.name}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isActive }}
+                >
+                  <Text
+                    style={[
+                      styles.spaceChipText,
+                      { color: isActive ? colors.accentText : colors.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    📁 {space.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
 
       {loading || searching ? (
         <View style={styles.center}>
@@ -240,10 +309,11 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
                 style={[
                   styles.moveSpaceOption,
                   !movingNote.spaceId && {
-                    backgroundColor: isDark ? '#292524' : '#e7e5e4',
+                    backgroundColor: colors.inputBg,
                   },
                 ]}
                 onPress={() => handleSelectTargetSpace(null)}
+                accessibilityRole="button"
               >
                 <Text style={styles.optionIcon}>📑</Text>
                 <Text
@@ -265,10 +335,11 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
                   style={[
                     styles.moveSpaceOption,
                     movingNote.spaceId === s.id && {
-                      backgroundColor: isDark ? '#292524' : '#e7e5e4',
+                      backgroundColor: colors.inputBg,
                     },
                   ]}
                   onPress={() => handleSelectTargetSpace(s.id)}
+                  accessibilityRole="button"
                 >
                   <Text style={styles.optionIcon}>📁</Text>
                   <Text
@@ -288,6 +359,7 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
               <TouchableOpacity
                 onPress={() => setMovingNote(null)}
                 style={[styles.cancelBtn, { borderColor: colors.border }]}
+                accessibilityRole="button"
               >
                 <Text style={[styles.cancelBtnText, { color: colors.textMuted }]}>Cancel</Text>
               </TouchableOpacity>
@@ -297,12 +369,13 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
       )}
 
       <TouchableOpacity
-        style={[styles.fab, { backgroundColor: colors.buttonBg }]}
+        style={[styles.fab, { backgroundColor: colors.accent }]}
         activeOpacity={0.8}
         onPress={handleCreateNote}
         accessibilityLabel="Create note"
+        accessibilityRole="button"
       >
-        <Text style={[styles.fabText, { color: colors.buttonText }]}>+</Text>
+        <Text style={[styles.fabText, { color: colors.accentText }]}>+</Text>
       </TouchableOpacity>
     </View>
   );
@@ -311,29 +384,38 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingTop: 50,
+    paddingTop: 44,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 12,
+    paddingHorizontal: 12,
+    marginBottom: 8,
   },
   headerTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    flex: 1,
+    minWidth: 0,
+    gap: 6,
+  },
+  headerButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuToggleBtn: {
-    padding: 6,
+    flexShrink: 0,
   },
   menuToggleText: {
     fontSize: 20,
     fontWeight: 'bold',
   },
   backBtn: {
-    padding: 6,
+    flexShrink: 0,
   },
   backBtnText: {
     fontSize: 20,
@@ -342,27 +424,58 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    flexShrink: 0,
+    gap: 4,
   },
   themeToggleBtn: {
-    padding: 6,
+    flexShrink: 0,
   },
   themeToggleText: {
-    fontSize: 16,
+    fontSize: 18,
   },
   title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    maxWidth: 200,
+    flexShrink: 1,
+    fontSize: 20,
+    fontWeight: '700',
+    maxWidth: 180,
   },
   logoutBtn: {
-    padding: 6,
+    minHeight: 44,
+    paddingHorizontal: 8,
+    justifyContent: 'center',
   },
   logoutText: {
     fontSize: 13,
+    fontWeight: '600',
   },
   searchContainer: {
     paddingHorizontal: 16,
+  },
+  spacesContainer: {
+    marginBottom: 10,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    marginBottom: 8,
+    paddingHorizontal: 16,
+  },
+  spacesList: {
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  spaceChip: {
+    minHeight: 44,
+    maxWidth: 220,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spaceChipText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   moveModalOverlay: {
     flex: 1,
@@ -385,16 +498,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   moveModalTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: 'bold',
     marginBottom: 8,
   },
   moveSpaceOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    minHeight: 48,
+    paddingVertical: 12,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 12,
     gap: 8,
   },
   optionIcon: {
@@ -405,8 +519,10 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     marginTop: 8,
-    paddingVertical: 10,
+    minHeight: 48,
+    paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'center',
     borderTopWidth: 1,
   },
   cancelBtnText: {
@@ -415,7 +531,8 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingBottom: 80,
+    paddingBottom: 104,
+    flexGrow: 1,
   },
   center: {
     flex: 1,
@@ -427,17 +544,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
-    color: '#a8a29e',
-    fontSize: 14,
+    fontSize: 15,
+    textAlign: 'center',
+    paddingHorizontal: 24,
   },
   fab: {
     position: 'absolute',
     right: 20,
     bottom: 24,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#1c1917',
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -447,8 +564,8 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   fabText: {
-    fontSize: 28,
-    color: '#ffffff',
-    lineHeight: 32,
+    fontSize: 32,
+    fontWeight: '500',
+    lineHeight: 36,
   },
 });

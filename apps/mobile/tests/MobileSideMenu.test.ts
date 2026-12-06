@@ -21,6 +21,8 @@ vi.mock('../src/context/ThemeContext', () => ({
       textSecondary: '#44403c',
       textMuted: '#78716c',
       border: '#e7e5e4',
+      accent: '#176f8a',
+      accentText: '#ffffff',
     },
   }),
 }));
@@ -30,6 +32,7 @@ vi.mock('react-native', () => {
   const React = require('react');
   return {
     View: (props: any) => React.createElement('View', props, props.children),
+    ScrollView: (props: any) => React.createElement('ScrollView', props, props.children),
     Text: (props: any) => React.createElement('Text', props, props.children),
     Image: (props: any) => React.createElement('Image', props),
     TouchableOpacity: (props: any) => React.createElement('TouchableOpacity', props, props.children),

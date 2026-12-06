@@ -161,7 +161,7 @@ describe('MobileNoteCard Checklist Preview', () => {
       const style = Array.isArray(el.props?.style)
         ? Object.assign({}, ...el.props.style.filter(Boolean))
         : el.props?.style;
-      return style?.width === 14 && style?.height === 14;
+      return style?.width === 18 && style?.height === 18;
     });
 
     expect(previewCheckboxes.length).toBe(2);

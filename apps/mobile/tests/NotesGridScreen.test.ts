@@ -61,6 +61,8 @@ vi.mock('../src/context/ThemeContext', () => ({
       buttonBg: '#1c1917',
       buttonText: '#ffffff',
       inputBg: '#f5f5f4',
+      accent: '#176f8a',
+      accentText: '#ffffff',
     },
     getNoteCardColor: () => '#ffffff',
   }),
@@ -190,5 +192,58 @@ describe('NotesGridScreen (Mobile)', () => {
 
     backBtn.props.onPress();
     expect(onSelectSpace).toHaveBeenCalledWith(null);
+
+    const activeSpaceChip = findElements(
+      element,
+      (el) => el.props?.accessibilityLabel === 'Open Personal Space'
+    )[0];
+    expect(activeSpaceChip).toBeDefined();
+    activeSpaceChip.props.onPress();
+    expect(onSelectSpace).toHaveBeenCalledWith('space-1');
+  });
+
+  it('creates a note and selects it for editing', async () => {
+    const onSelectNote = vi.fn();
+    const element = renderNotesGridScreen({
+      onSelectNote,
+      onLogout: vi.fn(),
+      spaces: mockSpaces,
+    });
+
+    const createButton = findElements(
+      element,
+      (el) => el.props?.accessibilityLabel === 'Create note'
+    )[0];
+
+    await createButton.props.onPress();
+
+    expect(MobileApiClient.createNote).toHaveBeenCalledWith('New Note', undefined, null);
+    expect(onSelectNote).toHaveBeenCalledWith({ id: 'new-1', title: 'New Note' });
+  });
+
+  it('searches notes and shows the empty-results message', async () => {
+    const props = {
+      onSelectNote: vi.fn(),
+      onLogout: vi.fn(),
+      spaces: mockSpaces,
+    };
+    const element = renderNotesGridScreen(props);
+    effectCallbacks[0]?.();
+    await Promise.resolve();
+
+    const searchBar = findElements(
+      element,
+      (el) => el.type?.name === 'MobileSearchBar'
+    )[0];
+    await searchBar.props.onSearch('missing note');
+
+    const rerendered = renderNotesGridScreen(props);
+    const list = findElements(rerendered, (el) => el.type === 'FlatList')[0];
+
+    expect(MobileApiClient.searchNotes).toHaveBeenCalledWith('missing note');
+    expect(list.props.data).toEqual([]);
+    expect(findElements(list.props.ListEmptyComponent, (el) =>
+      el.type === 'Text' && el.props?.children === 'No matching notes found'
+    )[0]).toBeDefined();
   });
 });

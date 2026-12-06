@@ -3,6 +3,8 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
 
+const DEFAULT_NOTE_COLORS = ['#d4e4ed', '#e2f6d3', '#f6e2dd', '#fff8b8', '#d3bfdb'];
+
 interface MobileNoteCardProps {
   note: NoteDto;
   onPress: (note: NoteDto) => void;
@@ -21,29 +23,38 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
   onMovePress,
 }) => {
   const { isDark, colors, getNoteCardColor } = useTheme();
-  const cardBg = getNoteCardColor(note.color, isDark);
+  const colorIndex = Array.from(note.id).reduce((total, character) => total + character.charCodeAt(0), 0);
+  const cardBg = getNoteCardColor(
+    note.color || DEFAULT_NOTE_COLORS[colorIndex % DEFAULT_NOTE_COLORS.length],
+    isDark
+  );
   const currentSpace = spaces.find((s) => s.id === note.spaceId);
+  const title = note.title || 'Untitled Note';
 
   return (
     <TouchableOpacity
       activeOpacity={0.7}
       onPress={() => onPress(note)}
+      accessibilityRole="button"
+      accessibilityLabel={`Open note: ${title}`}
       style={[
         styles.card,
         {
           backgroundColor: cardBg,
-          borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'
+          borderColor: colors.border,
         }
       ]}
     >
       <View style={styles.header}>
         <View style={styles.titleWrapper}>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
-            {note.title || 'Untitled Note'}
+            {title}
           </Text>
           {currentSpace && (
-            <View style={styles.spaceBadge}>
-              <Text style={styles.spaceBadgeText}>📁 {currentSpace.name}</Text>
+            <View style={[styles.spaceBadge, { backgroundColor: colors.surface }]}>
+              <Text style={[styles.spaceBadgeText, { color: colors.textSecondary }]} numberOfLines={1}>
+                📁 {currentSpace.name}
+              </Text>
             </View>
           )}
         </View>
@@ -178,6 +189,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                 onPress={() => onMovePress(note)}
                 style={styles.actionBtn}
                 accessibilityLabel="Move note to space"
+                accessibilityRole="button"
               >
                 <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>
                   📂
@@ -189,6 +201,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                 onPress={() => onUnarchive(note)}
                 style={styles.actionBtn}
                 accessibilityLabel="Unarchive note"
+                accessibilityRole="button"
               >
                 <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>
                   📦 Unarchive
@@ -200,6 +213,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                 onPress={() => onDelete(note)}
                 style={styles.actionBtn}
                 accessibilityLabel="Delete note"
+                accessibilityRole="button"
               >
                 <Text style={[styles.actionBtnText, { color: '#ef4444' }]}>
                   🗑️
@@ -215,97 +229,102 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: 14,
     borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.08)',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.07,
+    shadowRadius: 7,
     elevation: 1,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1c1917',
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '700',
     flex: 1,
+    minWidth: 0,
   },
   titleWrapper: {
     flex: 1,
+    minWidth: 0,
   },
   spaceBadge: {
-    marginTop: 3,
+    marginTop: 8,
     alignSelf: 'flex-start',
+    maxWidth: '100%',
+    borderRadius: 12,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
   },
   spaceBadgeText: {
-    fontSize: 11,
-    color: '#b45309',
-    fontWeight: '500',
+    fontSize: 12,
+    fontWeight: '600',
   },
   pinIcon: {
-    fontSize: 12,
-    marginLeft: 6,
+    fontSize: 16,
+    marginLeft: 10,
   },
   blocksContainer: {
-    marginVertical: 4,
+    marginVertical: 6,
   },
   checklistContainer: {
-    marginVertical: 2,
+    marginVertical: 4,
   },
   checklistItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 1.5,
+    marginVertical: 3,
   },
   previewCheckbox: {
-    width: 14,
-    height: 14,
+    width: 18,
+    height: 18,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: '#78716c',
     backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 6,
+    marginRight: 8,
   },
   previewCheckmark: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: 'bold',
-    lineHeight: 11,
+    lineHeight: 13,
   },
   itemText: {
-    fontSize: 12,
+    fontSize: 14,
+    lineHeight: 20,
     flex: 1,
   },
   itemTextChecked: {
     textDecorationLine: 'line-through',
   },
   textPreview: {
-    fontSize: 12,
-    lineHeight: 16,
-    marginVertical: 2,
+    fontSize: 14,
+    lineHeight: 20,
+    marginVertical: 4,
   },
   togglePreviewRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginVertical: 2,
+    marginVertical: 4,
   },
   togglePreviewArrow: {
-    fontSize: 10,
+    fontSize: 12,
   },
   togglePreviewTitle: {
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 14,
+    fontWeight: '600',
     flex: 1,
+    minWidth: 0,
   },
   columnsPreviewRow: {
     flexDirection: 'row',
@@ -323,35 +342,39 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
   },
   colPreviewText: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 18,
   },
   colEmptyText: {
-    fontSize: 11,
+    fontSize: 12,
     fontStyle: 'italic',
   },
   timestamp: {
-    fontSize: 11,
-    color: '#78716c',
+    fontSize: 12,
   },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 4,
+    marginTop: 10,
+    minHeight: 44,
   },
   cardActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
   },
   actionBtn: {
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-    borderRadius: 6,
+    minWidth: 44,
+    minHeight: 44,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   actionBtnText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
   },
 });

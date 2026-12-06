@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, Dimensions, Image } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, Dimensions, Image, ScrollView } from 'react-native';
 import { SpaceDto } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
 import { MobileSpaceSelector } from './MobileSpaceSelector';
@@ -47,7 +47,7 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
   onUpdateSpace,
   onDeleteSpace,
 }) => {
-  const { isDark, colors } = useTheme();
+  const { colors } = useTheme();
 
   if (!isOpen) return null;
 
@@ -91,13 +91,18 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
               onPress={onClose}
               style={styles.closeBtn}
               accessibilityLabel="Close menu"
+              accessibilityRole="button"
             >
               <Text style={[styles.closeBtnText, { color: colors.textMuted }]}>✕</Text>
             </TouchableOpacity>
           </View>
 
           {/* Navigation Items */}
-          <View style={styles.navContainer}>
+          <ScrollView
+            style={styles.navContainer}
+            contentContainerStyle={styles.navContent}
+            showsVerticalScrollIndicator={false}
+          >
             {NAV_ITEMS.map((item) => {
               const isActive = currentScreen === item.id;
               return (
@@ -105,9 +110,7 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
                   key={item.id}
                   style={[
                     styles.navItem,
-                    isActive && {
-                      backgroundColor: isDark ? '#292524' : '#e7e5e4',
-                    },
+                    isActive && { backgroundColor: colors.accent },
                   ]}
                   activeOpacity={0.7}
                   onPress={() => {
@@ -115,13 +118,15 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
                     onClose();
                   }}
                   accessibilityLabel={item.label}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isActive }}
                 >
                   <Text style={styles.navIcon}>{item.icon}</Text>
                   <Text
                     style={[
                       styles.navText,
                       {
-                        color: isActive ? colors.text : colors.textSecondary,
+                        color: isActive ? colors.accentText : colors.textSecondary,
                         fontWeight: isActive ? '700' : '500',
                       },
                     ]}
@@ -149,13 +154,13 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
                 />
               </View>
             )}
-          </View>
+          </ScrollView>
 
           {/* Footer */}
           <View style={[styles.footer, { borderTopColor: colors.border }]}>
             <View style={styles.footerUserRow}>
               <MobileAvatar avatarUrl={avatarUrl} username={username} size={28} />
-              <Text style={[styles.footerText, { color: colors.textMuted }]}>
+              <Text style={[styles.footerText, { color: colors.textMuted }]} numberOfLines={1}>
                 {username || 'NoteBook Mobile'}
               </Text>
             </View>
@@ -176,11 +181,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
   drawer: {
-    width: Math.min(Dimensions.get('window').width * 0.75, 280),
+    width: Math.min(Dimensions.get('window').width * 0.86, 360),
     height: '100%',
     borderRightWidth: 1,
-    paddingTop: 50,
-    paddingBottom: 24,
+    paddingTop: 44,
+    paddingBottom: 16,
     justifyContent: 'space-between',
     zIndex: 10,
     elevation: 16,
@@ -202,7 +207,10 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   closeBtn: {
-    padding: 6,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   closeBtnText: {
     fontSize: 18,
@@ -210,9 +218,12 @@ const styles = StyleSheet.create({
   },
   navContainer: {
     flex: 1,
+  },
+  navContent: {
+    flexGrow: 1,
     paddingVertical: 16,
     paddingHorizontal: 12,
-    gap: 6,
+    gap: 8,
   },
   spacesSection: {
     borderTopWidth: 1,
@@ -222,8 +233,9 @@ const styles = StyleSheet.create({
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    minHeight: 52,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     borderRadius: 12,
     gap: 12,
   },
@@ -234,8 +246,10 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   footer: {
+    minHeight: 68,
     paddingHorizontal: 20,
     paddingTop: 16,
+    paddingBottom: 8,
     borderTopWidth: 1,
   },
   footerUserRow: {
@@ -246,5 +260,6 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 13,
     fontWeight: '600',
+    flex: 1,
   },
 });
