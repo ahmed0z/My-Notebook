@@ -5,6 +5,33 @@ import { saveToken, saveServerUrl, saveUsername, getServerUrl } from '../storage
 import { useTheme } from '../context/ThemeContext';
 import logoImg from '../../assets/logo.png';
 
+const LOGIN_THEME_COLORS = {
+  light: {
+    background: '#fafaf9',
+    surface: '#ffffff',
+    border: '#e7e5e4',
+    text: '#1c1917',
+    textSecondary: '#44403c',
+    textMuted: '#78716c',
+    inputBg: '#f5f5f4',
+    buttonBg: '#1c1917',
+    buttonText: '#ffffff',
+    primary: undefined,
+  },
+  dark: {
+    background: '#0c0a09',
+    surface: '#1c1917',
+    border: '#292524',
+    text: '#f5f5f4',
+    textSecondary: '#d6d3d1',
+    textMuted: '#a8a29e',
+    inputBg: '#292524',
+    buttonBg: '#f5f5f4',
+    buttonText: '#1c1917',
+    primary: undefined,
+  },
+};
+
 interface LoginScreenProps {
   onLoginSuccess: () => void;
 }
@@ -103,7 +130,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const { colors } = useTheme();
+  const { isDark } = useTheme();
+  const colors = isDark ? LOGIN_THEME_COLORS.dark : LOGIN_THEME_COLORS.light;
 
   return (
     <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}>

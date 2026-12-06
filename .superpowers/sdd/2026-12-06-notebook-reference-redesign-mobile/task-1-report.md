@@ -105,3 +105,97 @@ See https://reactjs.org/link/invalid-hook-call for tips about how to debug and f
 ```
 
 No unrelated warnings or dirty files were changed.
+
+## Round 1 Fix
+
+- Darkened authenticated light-theme `textSecondary` and `textMuted` to `#596d76`, which has 4.707:1 contrast against the `#e5f1f5` workspace background. Added assertions that both roles meet 4.5:1.
+- Preserved the login screen's original light/dark palette locally in `LoginScreen`, selected by `isDark`; it no longer consumes the redesigned shared color tokens. Theme selection, persistence, and authenticated `useTheme().colors` roles are unchanged.
+- Added rendered-screen regression tests for the original login surface, text, input, and button colors in both themes.
+
+### Focused theme test
+
+Command:
+
+```text
+npm run test --workspace @notebook/mobile -- tests/ThemeContext.test.ts
+```
+
+Exact output:
+
+```text
+> @notebook/mobile@0.1.3-beta test
+> vitest run "tests/ThemeContext.test.ts"
+
+
+ RUN  v1.6.1 /workspace/My-NoteBook/apps/mobile
+
+ ✓ tests/ThemeContext.test.ts  (8 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  15:57:43
+   Duration  601ms (transform 139ms, setup 0ms, collect 194ms, tests 5ms, environment 0ms, prepare 114ms)
+```
+
+### Focused login appearance test
+
+Command:
+
+```text
+npm run test --workspace @notebook/mobile -- tests/LoginScreen.test.ts
+```
+
+Exact output:
+
+```text
+> @notebook/mobile@0.1.3-beta test
+> vitest run "tests/LoginScreen.test.ts"
+
+
+ RUN  v1.6.1 /workspace/My-NoteBook/apps/mobile
+
+ ✓ tests/LoginScreen.test.ts  (2 tests) 58ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  15:57:43
+   Duration  600ms (transform 124ms, setup 0ms, collect 135ms, tests 58ms, environment 0ms, prepare 169ms)
+```
+
+### Full mobile suite
+
+Command:
+
+```text
+npm run test --workspace @notebook/mobile
+```
+
+Passing test-file output and summary:
+
+```text
+ ✓ tests/MobileFormatting.test.ts  (22 tests) 89ms
+ ✓ tests/MobileUndoRedo.test.ts  (11 tests) 186ms
+ ✓ tests/MobileToggleAndColumns.test.ts  (11 tests) 29ms
+ ✓ tests/SettingsScreen.test.ts  (14 tests) 20ms
+ ✓ tests/MobileImageBlock.test.ts  (13 tests) 55ms
+ ✓ tests/MobileBacklinks.test.ts  (8 tests) 23ms
+ ✓ tests/MobileSpaceSelector.test.ts  (8 tests) 13ms
+ ✓ tests/ArchiveScreen.test.ts  (4 tests) 19ms
+ ✓ tests/ThemeContext.test.ts  (8 tests) 6ms
+ ✓ tests/MobileChecklist.test.ts  (3 tests) 10ms
+ ✓ tests/MobileSearchBar.test.ts  (4 tests) 14ms
+ ✓ tests/NotesGridScreen.test.ts  (2 tests) 14ms
+ ✓ tests/MobileAvatar.test.ts  (5 tests) 9ms
+ ✓ tests/LoginScreen.test.ts  (2 tests) 6ms
+ ✓ tests/MobileSideMenu.test.ts  (6 tests) 9ms
+ ✓ tests/MobileBlockEditor.test.ts  (4 tests) 4ms
+ ✓ tests/SettingsContext.test.ts  (6 tests) 4ms
+ ✓ tests/authStorage.test.ts  (5 tests) 3ms
+
+ Test Files  18 passed (18)
+      Tests  136 passed (136)
+   Start at  15:57:47
+   Duration  5.34s (transform 741ms, setup 2ms, collect 1.36s, tests 513ms, environment 3ms, prepare 1.28s)
+```
+
+The full suite emitted the same 94 existing invalid-hook warnings documented above; no warning cleanup was attempted.

@@ -60,8 +60,8 @@ describe('ThemeContext (Mobile)', () => {
       expect(lightThemeColors.surface).toBe('#ffffff');
       expect(lightThemeColors.card).toBe('#ffffff');
       expect(lightThemeColors.text).toBe('#17252d');
-      expect(lightThemeColors.textSecondary).toBe('#60737c');
-      expect(lightThemeColors.textMuted).toBe('#60737c');
+      expect(lightThemeColors.textSecondary).toBe('#596d76');
+      expect(lightThemeColors.textMuted).toBe('#596d76');
       expect(lightThemeColors.border).toBe('#d3e2e8');
       expect(lightThemeColors.inputBg).toBe('#e5f1f5');
       expect(lightThemeColors.accent).toBe('#176f8a');
@@ -88,6 +88,8 @@ describe('ThemeContext (Mobile)', () => {
     it('keeps light workspace text readable on its card surface', () => {
       expect(getContrastRatio(lightThemeColors.text, lightThemeColors.card)).toBeGreaterThanOrEqual(4.5);
       expect(getContrastRatio(lightThemeColors.textSecondary, lightThemeColors.card)).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(lightThemeColors.textSecondary, lightThemeColors.background)).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(lightThemeColors.textMuted, lightThemeColors.background)).toBeGreaterThanOrEqual(4.5);
       expect(getContrastRatio(lightThemeColors.accentText, lightThemeColors.accent)).toBeGreaterThanOrEqual(4.5);
       expect(getContrastRatio(lightThemeColors.buttonText, lightThemeColors.buttonBg)).toBeGreaterThanOrEqual(4.5);
     });
