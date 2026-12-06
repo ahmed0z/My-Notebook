@@ -2,7 +2,13 @@ import React from 'react';
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { ThemeProvider, useTheme, getNoteCardColor } from '../src/context/ThemeContext';
+import {
+  ThemeProvider,
+  useTheme,
+  getNoteCardColor,
+  getNoteCardGradient,
+  PASTEL_GRADIENTS,
+} from '../src/context/ThemeContext';
 
 const TestConsumer: React.FC = () => {
   const { theme, isDark, toggleTheme, setTheme } = useTheme();
@@ -137,6 +143,43 @@ describe('ThemeContext (Web)', () => {
       expect(getNoteCardColor('#ffffff', true)).toBe('#1c1917');
       expect(getNoteCardColor('', true)).toBe('#1c1917');
       expect(getNoteCardColor(null, true)).toBe('#1c1917');
+    });
+  });
+
+  describe('PASTEL_GRADIENTS & getNoteCardGradient helper', () => {
+    it('defines 160deg pastel gradients for lilac, peach, mint, and butter', () => {
+      expect(PASTEL_GRADIENTS.lilac).toBe('linear-gradient(160deg, #EFEAFF, #DCD2FF)');
+      expect(PASTEL_GRADIENTS.peach).toBe('linear-gradient(160deg, #FFEBE3, #FFD3C2)');
+      expect(PASTEL_GRADIENTS.mint).toBe('linear-gradient(160deg, #E2FAF1, #BFEFE0)');
+      expect(PASTEL_GRADIENTS.butter).toBe('linear-gradient(160deg, #FFF6D9, #FFE7A0)');
+    });
+
+    it('maps pastel keys and legacy Keep hexes to light gradients when isDark is false', () => {
+      expect(getNoteCardGradient('lilac', false)).toBe(PASTEL_GRADIENTS.lilac);
+      expect(getNoteCardGradient('peach', false)).toBe(PASTEL_GRADIENTS.peach);
+      expect(getNoteCardGradient('mint', false)).toBe(PASTEL_GRADIENTS.mint);
+      expect(getNoteCardGradient('butter', false)).toBe(PASTEL_GRADIENTS.butter);
+
+      // Legacy Keep hexes
+      expect(getNoteCardGradient('#d3bfdb', false)).toBe(PASTEL_GRADIENTS.lilac);
+      expect(getNoteCardGradient('#faafa8', false)).toBe(PASTEL_GRADIENTS.peach);
+      expect(getNoteCardGradient('#e2f6d3', false)).toBe(PASTEL_GRADIENTS.mint);
+      expect(getNoteCardGradient('#fff8b8', false)).toBe(PASTEL_GRADIENTS.butter);
+
+      // Default / white
+      expect(getNoteCardGradient('#ffffff', false)).toBe('#ffffff');
+      expect(getNoteCardGradient('', false)).toBe('#ffffff');
+      expect(getNoteCardGradient(null, false)).toBe('#ffffff');
+    });
+
+    it('returns dark-mode surface fallbacks when isDark is true', () => {
+      expect(getNoteCardGradient('lilac', true)).toBe('#341f48');
+      expect(getNoteCardGradient('peach', true)).toBe('#492321');
+      expect(getNoteCardGradient('mint', true)).toBe('#233f16');
+      expect(getNoteCardGradient('butter', true)).toBe('#423d0e');
+      expect(getNoteCardGradient('#faafa8', true)).toBe('#492321');
+      expect(getNoteCardGradient('#ffffff', true)).toBe('#1c1917');
+      expect(getNoteCardGradient(null, true)).toBe('#1c1917');
     });
   });
 });

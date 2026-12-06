@@ -19,6 +19,67 @@ export const DARK_NOTE_COLORS: Record<string, string> = {
   '#efeff1': '#262626', // dark chalk
 };
 
+export const PASTEL_GRADIENTS = {
+  lilac: 'linear-gradient(160deg, #EFEAFF, #DCD2FF)',
+  peach: 'linear-gradient(160deg, #FFEBE3, #FFD3C2)',
+  mint: 'linear-gradient(160deg, #E2FAF1, #BFEFE0)',
+  butter: 'linear-gradient(160deg, #FFF6D9, #FFE7A0)',
+} as const;
+
+const LEGACY_TO_PASTEL_KEY: Record<string, keyof typeof PASTEL_GRADIENTS> = {
+  lilac: 'lilac',
+  '#efeaff': 'lilac',
+  '#dcd2ff': 'lilac',
+  '#d3bfdb': 'lilac',
+  '#d4e4ed': 'lilac',
+  '#aeccdc': 'lilac',
+  peach: 'peach',
+  '#ffebe3': 'peach',
+  '#ffd3c2': 'peach',
+  '#faafa8': 'peach',
+  '#f39f76': 'peach',
+  '#f6e2dd': 'peach',
+  mint: 'mint',
+  '#e2faf1': 'mint',
+  '#bfefe0': 'mint',
+  '#e2f6d3': 'mint',
+  '#b4ddd3': 'mint',
+  butter: 'butter',
+  '#fff6d9': 'butter',
+  '#ffe7a0': 'butter',
+  '#fff8b8': 'butter',
+  '#e9e3d4': 'butter',
+};
+
+const PASTEL_TO_DARK_SURFACE: Record<keyof typeof PASTEL_GRADIENTS, string> = {
+  lilac: '#341f48',
+  peach: '#492321',
+  mint: '#233f16',
+  butter: '#423d0e',
+};
+
+export function getNoteCardGradient(color?: string | null, isDark?: boolean): string {
+  if (!color) {
+    return isDark ? '#1c1917' : '#ffffff';
+  }
+
+  const normalized = color.toLowerCase().trim();
+  if (!normalized || normalized === '#ffffff' || normalized === '#fff' || normalized === 'white') {
+    return isDark ? '#1c1917' : '#ffffff';
+  }
+
+  const pastelKey = LEGACY_TO_PASTEL_KEY[normalized];
+  if (pastelKey) {
+    return isDark ? PASTEL_TO_DARK_SURFACE[pastelKey] : PASTEL_GRADIENTS[pastelKey];
+  }
+
+  if (isDark) {
+    return DARK_NOTE_COLORS[normalized] || color;
+  }
+
+  return color;
+}
+
 export function getNoteCardColor(color?: string | null, isDark?: boolean): string {
   if (!isDark) {
     return color || '#ffffff';
@@ -42,6 +103,7 @@ export interface ThemeContextValue {
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
   getNoteCardColor: (color?: string | null, isDark?: boolean) => string;
+  getNoteCardGradient: (color?: string | null, isDark?: boolean) => string;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -128,6 +190,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setTheme,
     toggleTheme,
     getNoteCardColor: (c?: string | null, dark?: boolean) => getNoteCardColor(c, dark !== undefined ? dark : isDark),
+    getNoteCardGradient: (c?: string | null, dark?: boolean) => getNoteCardGradient(c, dark !== undefined ? dark : isDark),
   }), [theme, isDark]);
 
   return (
@@ -148,6 +211,7 @@ export const useTheme = (): ThemeContextValue => {
         setTheme: () => {},
         toggleTheme: () => {},
         getNoteCardColor: (c?: string | null, dark?: boolean) => getNoteCardColor(c, dark !== undefined ? dark : systemDark),
+        getNoteCardGradient: (c?: string | null, dark?: boolean) => getNoteCardGradient(c, dark !== undefined ? dark : systemDark),
       };
     }
     return ctx;
