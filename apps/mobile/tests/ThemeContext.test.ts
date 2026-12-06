@@ -44,12 +44,15 @@ describe('ThemeContext (Mobile)', () => {
 
   describe('Theme Color Tokens', () => {
     it('provides all expected theme tokens for light theme', () => {
-      expect(lightThemeColors.background).toBe('#fafaf9');
-      expect(lightThemeColors.surface).toBe('#ffffff');
-      expect(lightThemeColors.card).toBe('#ffffff');
-      expect(lightThemeColors.text).toBe('#1c1917');
-      expect(lightThemeColors.textSecondary).toBeDefined();
-      expect(lightThemeColors.border).toBeDefined();
+      expect(lightThemeColors.background).toBe('#F7F6FB');
+      expect(lightThemeColors.surface).toBe('#FFFFFF');
+      expect(lightThemeColors.card).toBe('#FFFFFF');
+      expect(lightThemeColors.text).toBe('#1B1740');
+      expect(lightThemeColors.textSecondary).toBe('#3A3566');
+      expect(lightThemeColors.textMuted).toBe('#5B5780');
+      expect(lightThemeColors.border).toBe('#EEEAFB');
+      expect(lightThemeColors.accent).toBe('#5B3FF0');
+      expect(lightThemeColors.buttonBg).toBe('#5B3FF0');
       expect(lightThemeColors.inputBg).toBeDefined();
     });
 
@@ -65,11 +68,15 @@ describe('ThemeContext (Mobile)', () => {
   });
 
   describe('getNoteCardColor', () => {
-    it('returns default white or original color when isDark is false', () => {
-      expect(getNoteCardColor(undefined, false)).toBe('#ffffff');
-      expect(getNoteCardColor(null, false)).toBe('#ffffff');
-      expect(getNoteCardColor('', false)).toBe('#ffffff');
-      expect(getNoteCardColor('#faafa8', false)).toBe('#faafa8');
+    it('maps pastel keys and legacy Keep colors in light mode', () => {
+      expect(getNoteCardColor(undefined, false)).toBe('#FFFFFF');
+      expect(getNoteCardColor(null, false)).toBe('#FFFFFF');
+      expect(getNoteCardColor('', false)).toBe('#FFFFFF');
+      expect(getNoteCardColor('lilac', false)).toBe('#EFEAFF');
+      expect(getNoteCardColor('peach', false)).toBe('#FFEBE3');
+      expect(getNoteCardColor('mint', false)).toBe('#E2FAF1');
+      expect(getNoteCardColor('butter', false)).toBe('#FFF6D9');
+      expect(getNoteCardColor('#faafa8', false)).toBe('#FFEBE3');
     });
 
     it('returns dark pastel color mapping when isDark is true', () => {

@@ -32,7 +32,8 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
         styles.card,
         {
           backgroundColor: cardBg,
-          borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'
+          borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
+          borderWidth: isDark ? 1 : 0,
         }
       ]}
     >
@@ -42,8 +43,19 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
             {note.title || 'Untitled Note'}
           </Text>
           {currentSpace && (
-            <View style={styles.spaceBadge}>
-              <Text style={styles.spaceBadgeText}>📁 {currentSpace.name}</Text>
+            <View
+              style={[
+                styles.spaceBadge,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : 'rgba(255, 255, 255, 0.7)',
+                },
+              ]}
+            >
+              <Text style={[styles.spaceBadgeText, { color: colors.text }]}>
+                {currentSpace.name}
+              </Text>
             </View>
           )}
         </View>
@@ -89,7 +101,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
               }
               if (b.type === 'text' && parsed.text) {
                 return (
-                  <Text key={b.id} style={[styles.textPreview, { color: colors.textMuted }]} numberOfLines={2}>
+                  <Text key={b.id} style={[styles.textPreview, { color: colors.textSecondary }]} numberOfLines={3}>
                     {parsed.text}
                   </Text>
                 );
@@ -215,16 +227,15 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.08)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
+    borderRadius: 24,
+    padding: 20,
+    marginBottom: 12,
+    borderWidth: 0,
+    shadowColor: '#3C28A0',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
   },
   header: {
     flexDirection: 'row',
@@ -233,22 +244,26 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1c1917',
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#1B1740',
     flex: 1,
   },
   titleWrapper: {
     flex: 1,
   },
   spaceBadge: {
-    marginTop: 3,
+    marginTop: 8,
     alignSelf: 'flex-start',
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.7)',
   },
   spaceBadgeText: {
-    fontSize: 11,
-    color: '#b45309',
-    fontWeight: '500',
+    fontSize: 12,
+    color: '#1B1740',
+    fontWeight: '700',
   },
   pinIcon: {
     fontSize: 12,
@@ -289,8 +304,8 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
   },
   textPreview: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 14,
+    lineHeight: 21,
     marginVertical: 2,
   },
   togglePreviewRow: {

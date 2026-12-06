@@ -459,10 +459,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fallbackCircle: {
-    backgroundColor: '#e7e5e4',
+    backgroundColor: '#ECE8FF',
   },
   fallbackText: {
-    color: '#44403c',
+    color: '#5B3FF0',
     fontWeight: '700',
   },
 });

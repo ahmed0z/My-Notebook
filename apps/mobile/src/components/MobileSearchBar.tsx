@@ -64,7 +64,14 @@ export const MobileSearchBar: React.FC<MobileSearchBarProps> = ({
   return (
     <View style={styles.container}>
       <TextInput
-        style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text }]}
+        style={[
+          styles.input,
+          {
+            backgroundColor: colors.surface,
+            color: colors.text,
+            borderColor: colors.border,
+          },
+        ]}
         placeholder={placeholder}
         value={query}
         onChangeText={setQuery}
@@ -94,13 +101,21 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   input: {
-    backgroundColor: '#f5f5f4',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingRight: 38,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#1c1917',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 99,
+    minHeight: 44,
+    paddingHorizontal: 18,
+    paddingRight: 40,
+    paddingVertical: 11,
+    fontSize: 15,
+    color: '#1B1740',
+    borderWidth: 1,
+    borderColor: '#EEEAFB',
+    shadowColor: '#3C28A0',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 2,
   },
   clearBtn: {
     position: 'absolute',

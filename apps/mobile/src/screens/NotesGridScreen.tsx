@@ -4,6 +4,7 @@ import { NoteDto, SpaceDto } from '@notebook/shared';
 import { MobileApiClient } from '../api/mobileClient';
 import { MobileNoteCard } from '../components/MobileNoteCard';
 import { MobileSearchBar } from '../components/MobileSearchBar';
+import { MobileAvatar } from '../components/MobileAvatar';
 import { clearToken, clearUsername, saveAvatarUrl, saveEmail } from '../storage/authStorage';
 import { useTheme } from '../context/ThemeContext';
 import logoImg from '../../assets/logo.png';
@@ -17,6 +18,13 @@ interface NotesGridScreenProps {
   activeSpaceId?: string | null;
   onSelectSpace?: (spaceId: string | null) => void;
   onMoveNote?: (note: NoteDto, spaceId: string | null) => Promise<void>;
+}
+
+export function getGreeting(date: Date = new Date()): string {
+  const hour = date.getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
 }
 
 export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
@@ -143,16 +151,26 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
               <Text style={[styles.backBtnText, { color: colors.text }]}>←</Text>
             </TouchableOpacity>
           )}
-          {!activeSpace && (
-            <Image
-              source={logoImg}
-              style={{ width: 32, height: 32, borderRadius: 6, marginRight: 8 }}
-              accessibilityLabel="NoteBook logo"
-            />
-          )}
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-            {activeSpace ? `📁 ${activeSpace.name}` : 'NoteBook'}
-          </Text>
+          <View style={styles.greetingGroup}>
+            <View style={styles.brandRow}>
+              {!activeSpace && (
+                <Image
+                  source={logoImg}
+                  style={{ width: 20, height: 20, borderRadius: 5, marginRight: 6 }}
+                  accessibilityLabel="NoteBook logo"
+                />
+              )}
+              <Text style={[styles.greetingText, { color: colors.textMuted }]}>
+                {activeSpace ? 'NoteBook' : `${getGreeting()} · `}
+              </Text>
+              {!activeSpace && (
+                <Text style={[styles.greetingText, { color: colors.textMuted }]}>NoteBook</Text>
+              )}
+            </View>
+            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+              {activeSpace ? `📁 ${activeSpace.name}` : 'Your notes'}
+            </Text>
+          </View>
         </View>
         <View style={styles.headerActions}>
           <TouchableOpacity
@@ -164,19 +182,83 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
             <Text style={styles.themeToggleText}>{isDark ? '☀️' : '🌙'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={handleLogoutPress}
-            style={styles.logoutBtn}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="Sign out"
+            onPress={() => (onNavigate ? onNavigate('settings') : handleLogoutPress())}
+            accessibilityLabel="User profile"
           >
-            <Text style={[styles.logoutText, { color: colors.textMuted }]}>Sign Out</Text>
+            <MobileAvatar size={44} username="NoteBook" />
           </TouchableOpacity>
         </View>
       </View>
 
       <View style={styles.searchContainer}>
-        <MobileSearchBar onSearch={handleSearch} />
+        <MobileSearchBar onSearch={handleSearch} placeholder="Search notes" />
       </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipsContainer}
+        style={styles.chipsScroll}
+      >
+        <TouchableOpacity
+          onPress={() => onSelectSpace?.(null)}
+          style={[
+            styles.filterChip,
+            {
+              backgroundColor: !activeSpaceId
+                ? (isDark ? colors.accent : '#1B1740')
+                : colors.surface,
+              borderColor: colors.border,
+            },
+          ]}
+          accessibilityLabel="All notes"
+        >
+          <Text
+            style={[
+              styles.filterChipText,
+              {
+                color: !activeSpaceId
+                  ? (isDark ? colors.accentText : '#FFFFFF')
+                  : colors.text,
+              },
+            ]}
+          >
+            All
+          </Text>
+        </TouchableOpacity>
+        {spaces.map((space) => {
+          const isActive = activeSpaceId === space.id;
+          return (
+            <TouchableOpacity
+              key={space.id}
+              onPress={() => onSelectSpace?.(space.id)}
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: isActive
+                    ? (isDark ? colors.accent : '#1B1740')
+                    : colors.surface,
+                  borderColor: colors.border,
+                },
+              ]}
+              accessibilityLabel={`Filter by ${space.name}`}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  {
+                    color: isActive
+                      ? (isDark ? colors.accentText : '#FFFFFF')
+                      : colors.text,
+                  },
+                ]}
+              >
+                {space.name}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
 
       {loading || searching ? (
         <View style={styles.center}>
@@ -185,16 +267,20 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
       ) : (
         <FlatList
           data={displayNotes}
+          numColumns={2}
+          columnWrapperStyle={styles.gridRow}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <MobileNoteCard
-              note={item}
-              spaces={spaces}
-              onPress={onSelectNote}
-              onMovePress={(note) => setMovingNote(note)}
-            />
+            <View style={styles.gridItem}>
+              <MobileNoteCard
+                note={item}
+                spaces={spaces}
+                onPress={onSelectNote}
+                onMovePress={(note) => setMovingNote(note)}
+              />
+            </View>
           )}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: 112 }]}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
           }
@@ -296,14 +382,43 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
         </Modal>
       )}
 
-      <TouchableOpacity
-        style={[styles.fab, { backgroundColor: colors.buttonBg }]}
-        activeOpacity={0.8}
-        onPress={handleCreateNote}
-        accessibilityLabel="Create note"
+      <View
+        style={[
+          styles.floatingNav,
+          {
+            backgroundColor: isDark ? 'rgba(28, 25, 23, 0.92)' : 'rgba(255, 255, 255, 0.9)',
+            borderColor: colors.border,
+          },
+        ]}
       >
-        <Text style={[styles.fabText, { color: colors.buttonText }]}>+</Text>
-      </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => onNavigate?.('notes')}
+          style={[
+            styles.navIconBtn,
+            { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#ECE8FF' },
+          ]}
+          accessibilityLabel="Notes"
+        >
+          <Text style={[styles.navIconText, { color: colors.accent }]}>📝</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.fab, { backgroundColor: '#5B3FF0' }]}
+          activeOpacity={0.85}
+          onPress={handleCreateNote}
+          accessibilityLabel="Create note"
+        >
+          <Text style={styles.fabText}>+</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => (onNavigate ? onNavigate('archive') : handleLogoutPress())}
+          style={styles.navIconBtn}
+          accessibilityLabel="Archive"
+        >
+          <Text style={[styles.navIconText, { color: colors.textMuted }]}>★</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
@@ -350,10 +465,52 @@ const styles = StyleSheet.create({
   themeToggleText: {
     fontSize: 16,
   },
+  greetingGroup: {
+    flex: 1,
+    minWidth: 0,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  greetingText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
   title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    maxWidth: 200,
+    fontSize: 30,
+    fontWeight: '800',
+    maxWidth: 240,
+  },
+  chipsScroll: {
+    flexGrow: 0,
+    marginBottom: 14,
+  },
+  chipsContainer: {
+    paddingHorizontal: 20,
+    gap: 8,
+    alignItems: 'center',
+  },
+  filterChip: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 99,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filterChipText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  gridRow: {
+    gap: 12,
+  },
+  gridItem: {
+    flex: 1,
+    minWidth: 0,
   },
   logoutBtn: {
     padding: 6,
@@ -414,8 +571,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 80,
+    paddingHorizontal: 20,
+    paddingBottom: 112,
   },
   center: {
     flex: 1,
@@ -430,25 +587,51 @@ const styles = StyleSheet.create({
     color: '#a8a29e',
     fontSize: 14,
   },
-  fab: {
+  floatingNav: {
     position: 'absolute',
+    left: 20,
     right: 20,
     bottom: 24,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingHorizontal: 16,
+    shadowColor: '#3C28A0',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.18,
+    shadowRadius: 32,
+    elevation: 8,
+  },
+  navIconBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navIconText: {
+    fontSize: 20,
+  },
+  fab: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#1c1917',
+    marginTop: -30,
+    backgroundColor: '#5B3FF0',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 5,
-    elevation: 4,
+    shadowColor: '#5B3FF0',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 6,
   },
   fabText: {
     fontSize: 28,
-    color: '#ffffff',
+    color: '#FFFFFF',
     lineHeight: 32,
   },
 });
