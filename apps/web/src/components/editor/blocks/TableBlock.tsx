@@ -1489,7 +1489,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
   const totalRows = 1 + rows.length;
   const headerCellFill = 'bg-stone-100/70 dark:bg-white/[0.04]';
   const selectedCellFill = 'bg-[#2383E2]/10 dark:bg-[#2383E2]/20';
-  const gridBorderClass = 'border border-stone-200/90 dark:border-stone-700/70';
+  const gridBorderClass = 'border-t border-[#EEEAFB] dark:border-stone-800';
 
   return (
     <div
@@ -1500,7 +1500,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
       className="relative w-full my-0.5 group/table select-none"
     >
       {/* Horizontal scroll container */}
-      <div className="w-full overflow-x-auto custom-scrollbar rounded-[20px] border border-[#EEEAFB] dark:border-stone-800">
+      <div className="w-full overflow-x-auto custom-scrollbar">
         <div
           onMouseLeave={() => {
             setHoveredRow(null);
@@ -1515,7 +1515,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
             <div ref={tableBoxRef} className={`relative ${fitToWidth ? 'flex-1' : ''}`}>
               <table
                 ref={tableElRef}
-                className="border-collapse table-fixed text-sm"
+                className="border-separate border-spacing-0 rounded-[20px] border border-[#EEEAFB] dark:border-stone-800 overflow-hidden table-fixed text-sm"
                 style={
                   fitToWidth
                     ? { width: '100%', minWidth: `${totalColWidth}px` }

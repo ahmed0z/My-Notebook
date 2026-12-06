@@ -1208,7 +1208,7 @@ describe('TableBlock (Notion Simple Table)', () => {
         const btn = screen.getByRole('button', { name: label });
         expect(btn.className).toContain('opacity-0');
         expect(btn.className).toContain('hover:opacity-100');
-        expect(btn.className).toContain('border-stone-200/90');
+        expect(btn.className).toContain('border-[#EEEAFB]');
         expect(btn.className).not.toContain('group-hover/table');
       }
 
@@ -1730,10 +1730,10 @@ describe('TableBlock (Notion Simple Table)', () => {
       };
 
       const { container } = render(<TableBlock content={content} onChange={vi.fn()} />);
-      const wrapper = container.querySelector('.overflow-x-auto');
-      expect(wrapper).toBeInTheDocument();
-      expect(wrapper).toHaveClass('rounded-[20px]');
-      expect(wrapper).toHaveClass('border-[#EEEAFB]');
+      const table = container.querySelector('table');
+      expect(table).toBeInTheDocument();
+      expect(table).toHaveClass('rounded-[20px]');
+      expect(table).toHaveClass('border-[#EEEAFB]');
     });
   });
 });
