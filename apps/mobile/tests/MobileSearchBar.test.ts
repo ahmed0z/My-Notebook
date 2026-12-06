@@ -103,6 +103,16 @@ function renderSearchBar(props: any) {
   return MobileSearchBar(props);
 }
 
+function getElementStyle(element: any) {
+  const flatten = (style: any): Record<string, unknown> => {
+    if (Array.isArray(style)) {
+      return style.reduce((result, item) => Object.assign(result, flatten(item)), {});
+    }
+    return style && typeof style === 'object' ? style : {};
+  };
+  return flatten(element.props?.style);
+}
+
 describe('MobileSearchBar and MobileApiClient.searchNotes', () => {
   beforeEach(() => {
     resetReactMock();
@@ -186,6 +196,53 @@ describe('MobileSearchBar and MobileApiClient.searchNotes', () => {
 
       clearBtns[0].props.onPress();
       expect(onSearch).toHaveBeenLastCalledWith('');
+    });
+
+    it('shows visible focus on the search input and clear button', () => {
+      const props = { onSearch: vi.fn(), value: 'search phrase' };
+      const initial = renderSearchBar(props);
+      const input = findElements(initial, (el) => el.type === 'TextInput')[0];
+
+      expect(input.props.onFocus).toEqual(expect.any(Function));
+      input.props.onFocus();
+
+      const focusedInput = findElements(
+        renderSearchBar(props),
+        (el) => el.type === 'TextInput'
+      )[0];
+      expect(getElementStyle(focusedInput)).toMatchObject({
+        borderWidth: 3,
+        borderColor: '#176f8a',
+      });
+
+      focusedInput.props.onBlur();
+      const blurredElement = renderSearchBar(props);
+      const blurredInput = findElements(
+        blurredElement,
+        (el) => el.type === 'TextInput'
+      )[0];
+      expect(getElementStyle(blurredInput).borderWidth).toBe(1);
+
+      const clearButton = findElements(blurredElement, (el) =>
+        el.props?.accessibilityLabel === 'Clear search'
+      )[0];
+      expect(clearButton.props.onFocus).toEqual(expect.any(Function));
+      clearButton.props.onFocus();
+
+      const focusedClearButton = findElements(
+        renderSearchBar(props),
+        (el) => el.props?.accessibilityLabel === 'Clear search'
+      )[0];
+      expect(getElementStyle(focusedClearButton)).toMatchObject({
+        borderWidth: 3,
+        borderColor: '#176f8a',
+      });
+      focusedClearButton.props.onBlur();
+      const blurredClearButton = findElements(
+        renderSearchBar(props),
+        (el) => el.props?.accessibilityLabel === 'Clear search'
+      )[0];
+      expect(getElementStyle(blurredClearButton).borderWidth).toBe(1);
     });
   });
 });

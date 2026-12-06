@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, Dimensions, Image, ScrollView } from 'react-native';
 import { SpaceDto } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
@@ -48,6 +48,17 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
   onDeleteSpace,
 }) => {
   const { colors } = useTheme();
+  const [focusedControl, setFocusedControl] = useState<string | null>(null);
+  const focusProps = (controlId: string, selected?: boolean) => ({
+    onFocus: () => setFocusedControl(controlId),
+    onBlur: () => setFocusedControl((current) => current === controlId ? null : current),
+    ...(selected === undefined ? {} : { accessibilityState: { selected } }),
+  });
+  const focusStyle = (controlId: string, selected = false) =>
+    focusedControl === controlId && [
+      styles.focusedControl,
+      { borderColor: selected ? colors.accentText : colors.accent },
+    ];
 
   if (!isOpen) return null;
 
@@ -61,10 +72,11 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
       <View style={styles.overlay}>
         {/* Backdrop */}
         <TouchableOpacity
-          style={styles.backdrop}
+          style={[styles.backdrop, focusStyle('backdrop')]}
           activeOpacity={1}
           onPress={onClose}
           accessibilityLabel="Close menu backdrop"
+          {...focusProps('backdrop')}
         />
 
         {/* Drawer content */}
@@ -89,9 +101,10 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
             </View>
             <TouchableOpacity
               onPress={onClose}
-              style={styles.closeBtn}
+              style={[styles.closeBtn, focusStyle('close')]}
               accessibilityLabel="Close menu"
               accessibilityRole="button"
+              {...focusProps('close')}
             >
               <Text style={[styles.closeBtnText, { color: colors.textMuted }]}>✕</Text>
             </TouchableOpacity>
@@ -111,6 +124,7 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
                   style={[
                     styles.navItem,
                     isActive && { backgroundColor: colors.accent },
+                    focusStyle(`nav:${item.id}`, isActive),
                   ]}
                   activeOpacity={0.7}
                   onPress={() => {
@@ -119,7 +133,7 @@ export const MobileSideMenu: React.FC<MobileSideMenuProps> = ({
                   }}
                   accessibilityLabel={item.label}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: isActive }}
+                  {...focusProps(`nav:${item.id}`, isActive)}
                 >
                   <Text style={styles.navIcon}>{item.icon}</Text>
                   <Text
@@ -211,6 +225,14 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  focusedControl: {
+    borderWidth: 3,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.18,
+    shadowRadius: 3,
   },
   closeBtnText: {
     fontSize: 18,

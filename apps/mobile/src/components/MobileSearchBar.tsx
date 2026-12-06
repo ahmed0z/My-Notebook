@@ -16,6 +16,8 @@ export const MobileSearchBar: React.FC<MobileSearchBarProps> = ({
   debounceMs = 300
 }) => {
   const [query, setQuery] = useState(value);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [isClearFocused, setIsClearFocused] = useState(false);
   const isFirstRender = useRef(true);
   const prevValueRef = useRef(value);
   const onSearchRef = useRef(onSearch);
@@ -71,6 +73,7 @@ export const MobileSearchBar: React.FC<MobileSearchBarProps> = ({
             borderColor: colors.border,
             color: colors.text,
           },
+          isSearchFocused && [styles.inputFocusedControl, { borderColor: colors.accent }],
         ]}
         placeholder={placeholder}
         value={query}
@@ -81,14 +84,22 @@ export const MobileSearchBar: React.FC<MobileSearchBarProps> = ({
         returnKeyType="search"
         accessibilityLabel={placeholder}
         accessibilityRole="search"
+        onFocus={() => setIsSearchFocused(true)}
+        onBlur={() => setIsSearchFocused(false)}
       />
       {query.length > 0 && (
         <TouchableOpacity
           onPress={handleClear}
-          style={[styles.clearBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          style={[
+            styles.clearBtn,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+            isClearFocused && [styles.focusedControl, { borderColor: colors.accent }],
+          ]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel="Clear search"
           accessibilityRole="button"
+          onFocus={() => setIsClearFocused(true)}
+          onBlur={() => setIsClearFocused(false)}
         >
           <Text style={[styles.clearText, { color: colors.textMuted }]}>✕</Text>
         </TouchableOpacity>
@@ -98,6 +109,17 @@ export const MobileSearchBar: React.FC<MobileSearchBarProps> = ({
 };
 
 const styles = StyleSheet.create({
+  inputFocusedControl: {
+    borderWidth: 3,
+  },
+  focusedControl: {
+    borderWidth: 3,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.18,
+    shadowRadius: 3,
+  },
   container: {
     position: 'relative',
     justifyContent: 'center',

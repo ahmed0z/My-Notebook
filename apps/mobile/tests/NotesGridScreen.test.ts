@@ -278,7 +278,6 @@ describe('NotesGridScreen (Mobile)', () => {
       (el) => el.props?.accessibilityLabel === 'Open menu'
     )[0];
 
-    expect(focusedButton.props.accessibilityState.focused).toBe(true);
     expect(getElementStyle(focusedButton)).toMatchObject({
       borderWidth: 3,
       borderColor: '#176f8a',
@@ -289,7 +288,6 @@ describe('NotesGridScreen (Mobile)', () => {
       renderNotesGridScreen(props),
       (el) => el.props?.accessibilityLabel === 'Open menu'
     )[0];
-    expect(blurredButton.props.accessibilityState.focused).toBe(false);
     expect(getElementStyle(blurredButton).borderWidth).toBeUndefined();
   });
 
@@ -313,11 +311,155 @@ describe('NotesGridScreen (Mobile)', () => {
       renderNotesGridScreen(props),
       (el) => el.props?.accessibilityLabel === 'Open Personal Space'
     )[0];
-
-    expect(focusedChip.props.accessibilityState.focused).toBe(true);
+    expect(focusedChip.props.accessibilityState.selected).toBe(false);
     expect(getElementStyle(focusedChip)).toMatchObject({
       borderWidth: 3,
       borderColor: '#176f8a',
     });
+    focusedChip.props.onBlur();
+    const blurredChip = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Open Personal Space'
+    )[0];
+    expect(getElementStyle(blurredChip).borderWidth).toBe(1);
+  });
+
+  it('shows and clears visible focus on the create-note button', () => {
+    const props = {
+      onSelectNote: vi.fn(),
+      onLogout: vi.fn(),
+      spaces: mockSpaces,
+    };
+    const initial = renderNotesGridScreen(props);
+    const createButton = findElements(
+      initial,
+      (el) => el.props?.accessibilityLabel === 'Create note'
+    )[0];
+
+    expect(createButton.props.onFocus).toEqual(expect.any(Function));
+    createButton.props.onFocus();
+
+    const focusedButton = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Create note'
+    )[0];
+    expect(getElementStyle(focusedButton)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#176f8a',
+    });
+
+    focusedButton.props.onBlur();
+    const blurredButton = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Create note'
+    )[0];
+    expect(getElementStyle(blurredButton).borderWidth).toBeUndefined();
+  });
+
+  it('shows and clears visible focus on move-space and cancel buttons', async () => {
+    const props = {
+      onSelectNote: vi.fn(),
+      onLogout: vi.fn(),
+      spaces: mockSpaces,
+    };
+    const note: any = { id: 'note-to-move', title: 'Move me', spaceId: null };
+    renderNotesGridScreen(props);
+    effectCallbacks[0]?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const list = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.type === 'FlatList'
+    )[0];
+    const renderedNote = list.props.renderItem({ item: note });
+    const moveButton = findElements(
+      renderedNote,
+      (el) => el.props?.accessibilityLabel === 'Move note to space'
+    )[0];
+    expect(moveButton).toBeDefined();
+    moveButton.props.onPress();
+
+    const modal = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.type === 'Modal'
+    )[0];
+    const backdrop = findElements(
+      modal,
+      (el) => el.props?.accessibilityLabel === 'Close move note dialog'
+    )[0];
+    expect(backdrop.props.onFocus).toEqual(expect.any(Function));
+    backdrop.props.onFocus();
+    const focusedBackdrop = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Close move note dialog'
+    )[0];
+    expect(getElementStyle(focusedBackdrop)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#176f8a',
+    });
+    focusedBackdrop.props.onBlur();
+
+    const generalTarget = findElements(
+      modal,
+      (el) => el.props?.accessibilityLabel === 'Move to No Space (General)'
+    )[0];
+    expect(generalTarget.props.accessibilityState.selected).toBe(true);
+    generalTarget.props.onFocus();
+    const focusedGeneralTarget = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Move to No Space (General)'
+    )[0];
+    expect(focusedGeneralTarget.props.accessibilityState.selected).toBe(true);
+    expect(getElementStyle(focusedGeneralTarget)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#ffffff',
+    });
+    focusedGeneralTarget.props.onBlur();
+
+    const targetButton = findElements(
+      modal,
+      (el) => el.props?.accessibilityLabel === 'Move to Personal Space'
+    )[0];
+    expect(targetButton.props.onFocus).toEqual(expect.any(Function));
+    targetButton.props.onFocus();
+
+    const focusedTarget = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Move to Personal Space'
+    )[0];
+    expect(focusedTarget.props.accessibilityState.selected).toBe(false);
+    expect(getElementStyle(focusedTarget)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#176f8a',
+    });
+
+    focusedTarget.props.onBlur();
+    const blurredTarget = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Move to Personal Space'
+    )[0];
+    expect(getElementStyle(blurredTarget).borderWidth).toBeUndefined();
+
+    const cancelButton = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Cancel move'
+    )[0];
+    expect(cancelButton.props.onFocus).toEqual(expect.any(Function));
+    cancelButton.props.onFocus();
+
+    const focusedCancel = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Cancel move'
+    )[0];
+    expect(getElementStyle(focusedCancel)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#176f8a',
+    });
+    focusedCancel.props.onBlur();
+    const blurredCancel = findElements(
+      renderNotesGridScreen(props),
+      (el) => el.props?.accessibilityLabel === 'Cancel move'
+    )[0];
+    expect(getElementStyle(blurredCancel).borderWidth).toBeUndefined();
   });
 });

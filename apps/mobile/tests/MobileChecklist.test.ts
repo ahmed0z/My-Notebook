@@ -1,15 +1,29 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { MobileChecklistBlock } from '../src/components/editor/MobileChecklistBlock';
 import { MobileNoteCard } from '../src/components/MobileNoteCard';
 import { ChecklistBlockContent, NoteDto } from '@notebook/shared';
 
+let stateStore: any[] = [];
+let stateIndex = 0;
+
 // Simulated React Hooks state for Node Vitest environment
 vi.mock('react', async () => {
   const actual: any = await vi.importActual('react');
+  const mockUseState = (init: any) => {
+    const idx = stateIndex++;
+    if (stateStore[idx] === undefined) {
+      stateStore[idx] = typeof init === 'function' ? init() : init;
+    }
+    const set = (val: any) => {
+      stateStore[idx] = typeof val === 'function' ? val(stateStore[idx]) : val;
+    };
+    return [stateStore[idx], set];
+  };
   return {
     ...actual,
-    default: actual.default,
+    default: { ...actual.default, useState: mockUseState },
+    useState: mockUseState,
   };
 });
 
@@ -24,6 +38,7 @@ vi.mock('../src/context/ThemeContext', () => ({
       cardBg: '#ffffff',
       buttonBg: '#1c1917',
       buttonText: '#ffffff',
+      accent: '#176f8a',
     },
     getNoteCardColor: () => '#ffffff',
   }),
@@ -62,6 +77,26 @@ function findElements(element: any, predicate: (el: any) => boolean): any[] {
   }
   return results;
 }
+
+function getElementStyle(element: any) {
+  const flatten = (style: any): Record<string, unknown> => {
+    if (Array.isArray(style)) {
+      return style.reduce((result, item) => Object.assign(result, flatten(item)), {});
+    }
+    return style && typeof style === 'object' ? style : {};
+  };
+  return flatten(element.props?.style);
+}
+
+function renderNoteCard(props: any) {
+  stateIndex = 0;
+  return MobileNoteCard(props);
+}
+
+beforeEach(() => {
+  stateStore = [];
+  stateIndex = 0;
+});
 
 describe('MobileChecklistBlock', () => {
   it('renders checkboxes with curved corners (borderRadius: 6), borderWidth: 1.5, and transparent background', () => {
@@ -150,7 +185,7 @@ describe('MobileNoteCard Checklist Preview', () => {
       ],
     };
 
-    const element = MobileNoteCard({ note, onPress: vi.fn() });
+    const element = renderNoteCard({ note, onPress: vi.fn() });
 
     // Find preview checkmark
     const checkmarks = findElements(element, (el) => el.props?.children === '✓');
@@ -171,5 +206,67 @@ describe('MobileNoteCard Checklist Preview', () => {
 
     expect(cbStyle.borderRadius).toBe(4);
     expect(cbStyle.backgroundColor).toBe('transparent');
+  });
+
+  it('shows and clears visible focus on the card and its actions', () => {
+    const props = {
+      note: {
+        id: 'focus-note',
+        title: 'Focusable note',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [],
+      } as NoteDto,
+      onPress: vi.fn(),
+      onMovePress: vi.fn(),
+      onUnarchive: vi.fn(),
+      onDelete: vi.fn(),
+    };
+    const initial = renderNoteCard(props);
+    const card = findElements(
+      initial,
+      (el) => el.props?.accessibilityLabel === 'Open note: Focusable note'
+    )[0];
+
+    expect(card.props.onFocus).toEqual(expect.any(Function));
+    card.props.onFocus();
+    const focusedCard = findElements(
+      renderNoteCard(props),
+      (el) => el.props?.accessibilityLabel === 'Open note: Focusable note'
+    )[0];
+    expect(getElementStyle(focusedCard)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#176f8a',
+    });
+
+    focusedCard.props.onBlur();
+    for (const label of ['Move note to space', 'Unarchive note', 'Delete note']) {
+      const action = findElements(
+        renderNoteCard(props),
+        (el) => el.props?.accessibilityLabel === label
+      )[0];
+      expect(action.props.onFocus).toEqual(expect.any(Function));
+      action.props.onFocus();
+
+      const focusedAction = findElements(
+        renderNoteCard(props),
+        (el) => el.props?.accessibilityLabel === label
+      )[0];
+      expect(getElementStyle(focusedAction)).toMatchObject({
+        borderWidth: 3,
+        borderColor: '#176f8a',
+      });
+
+      focusedAction.props.onBlur();
+      const blurredAction = findElements(
+        renderNoteCard(props),
+        (el) => el.props?.accessibilityLabel === label
+      )[0];
+      expect(getElementStyle(blurredAction).borderWidth).toBeUndefined();
+    }
   });
 });

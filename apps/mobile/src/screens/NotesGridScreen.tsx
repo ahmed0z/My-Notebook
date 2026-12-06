@@ -116,10 +116,7 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
   const focusProps = (controlId: string, selected?: boolean) => ({
     onFocus: () => setFocusedControl(controlId),
     onBlur: () => setFocusedControl((current) => current === controlId ? null : current),
-    accessibilityState: {
-      ...(selected === undefined ? {} : { selected }),
-      focused: focusedControl === controlId,
-    },
+    ...(selected === undefined ? {} : { accessibilityState: { selected } }),
   });
   const focusStyle = (controlId: string, selected = false) =>
     focusedControl === controlId && [
@@ -326,9 +323,12 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
         >
           <View style={styles.moveModalOverlay}>
             <TouchableOpacity
-              style={StyleSheet.absoluteFillObject}
+              style={[StyleSheet.absoluteFillObject, focusStyle('move:backdrop')]}
               activeOpacity={1}
               onPress={() => setMovingNote(null)}
+              accessibilityLabel="Close move note dialog"
+              accessibilityRole="button"
+              {...focusProps('move:backdrop')}
             />
             <View
               style={[
@@ -346,9 +346,12 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
                   !movingNote.spaceId && {
                     backgroundColor: colors.inputBg,
                   },
+                  focusStyle('move:none', !movingNote.spaceId),
                 ]}
                 onPress={() => handleSelectTargetSpace(null)}
                 accessibilityRole="button"
+                accessibilityLabel="Move to No Space (General)"
+                {...focusProps('move:none', !movingNote.spaceId)}
               >
                 <Text style={styles.optionIcon}>📑</Text>
                 <Text
@@ -372,9 +375,12 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
                     movingNote.spaceId === s.id && {
                       backgroundColor: colors.inputBg,
                     },
+                    focusStyle(`move:${s.id}`, movingNote.spaceId === s.id),
                   ]}
                   onPress={() => handleSelectTargetSpace(s.id)}
                   accessibilityRole="button"
+                  accessibilityLabel={`Move to ${s.name}`}
+                  {...focusProps(`move:${s.id}`, movingNote.spaceId === s.id)}
                 >
                   <Text style={styles.optionIcon}>📁</Text>
                   <Text
@@ -393,8 +399,14 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
 
               <TouchableOpacity
                 onPress={() => setMovingNote(null)}
-                style={[styles.cancelBtn, { borderColor: colors.border }]}
+                style={[
+                  styles.cancelBtn,
+                  { borderColor: colors.border },
+                  focusStyle('move:cancel'),
+                ]}
                 accessibilityRole="button"
+                accessibilityLabel="Cancel move"
+                {...focusProps('move:cancel')}
               >
                 <Text style={[styles.cancelBtnText, { color: colors.textMuted }]}>Cancel</Text>
               </TouchableOpacity>
@@ -404,11 +416,12 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
       )}
 
       <TouchableOpacity
-        style={[styles.fab, { backgroundColor: colors.accent }]}
+        style={[styles.fab, { backgroundColor: colors.accent }, focusStyle('create')]}
         activeOpacity={0.8}
         onPress={handleCreateNote}
         accessibilityLabel="Create note"
         accessibilityRole="button"
+        {...focusProps('create')}
       >
         <Text style={[styles.fabText, { color: colors.accentText }]}>+</Text>
       </TouchableOpacity>

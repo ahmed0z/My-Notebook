@@ -1,6 +1,29 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { MobileSideMenu } from '../src/components/MobileSideMenu';
+
+let stateStore: any[] = [];
+let stateIndex = 0;
+
+vi.mock('react', async () => {
+  const actual: any = await vi.importActual('react');
+  const mockUseState = (init: any) => {
+    const idx = stateIndex++;
+    if (stateStore[idx] === undefined) {
+      stateStore[idx] = typeof init === 'function' ? init() : init;
+    }
+    const set = (val: any) => {
+      stateStore[idx] = typeof val === 'function' ? val(stateStore[idx]) : val;
+    };
+    return [stateStore[idx], set];
+  };
+
+  return {
+    ...actual,
+    default: { ...actual.default, useState: mockUseState },
+    useState: mockUseState,
+  };
+});
 
 // Mock expo-secure-store (transitive dependency via MobileAvatar -> authStorage)
 vi.mock('expo-secure-store', () => ({
@@ -67,9 +90,29 @@ function findElements(element: any, predicate: (el: any) => boolean): any[] {
   return results;
 }
 
+function renderSideMenu(props: any) {
+  stateIndex = 0;
+  return MobileSideMenu(props);
+}
+
+function getElementStyle(element: any) {
+  const flatten = (style: any): Record<string, unknown> => {
+    if (Array.isArray(style)) {
+      return style.reduce((result, item) => Object.assign(result, flatten(item)), {});
+    }
+    return style && typeof style === 'object' ? style : {};
+  };
+  return flatten(element.props?.style);
+}
+
 describe('MobileSideMenu', () => {
+  beforeEach(() => {
+    stateStore = [];
+    stateIndex = 0;
+  });
+
   it('returns null when isOpen is false', () => {
-    const result = MobileSideMenu({
+    const result = renderSideMenu({
       isOpen: false,
       onClose: vi.fn(),
       onNavigate: vi.fn(),
@@ -79,7 +122,7 @@ describe('MobileSideMenu', () => {
   });
 
   it('renders Modal with NoteBook brand and nav items when isOpen is true', () => {
-    const element = MobileSideMenu({
+    const element = renderSideMenu({
       isOpen: true,
       onClose: vi.fn(),
       onNavigate: vi.fn(),
@@ -98,7 +141,7 @@ describe('MobileSideMenu', () => {
 
   it('triggers onClose when close button is pressed', () => {
     const onClose = vi.fn();
-    const element = MobileSideMenu({
+    const element = renderSideMenu({
       isOpen: true,
       onClose,
       onNavigate: vi.fn(),
@@ -116,7 +159,7 @@ describe('MobileSideMenu', () => {
 
   it('triggers onClose when backdrop is pressed', () => {
     const onClose = vi.fn();
-    const element = MobileSideMenu({
+    const element = renderSideMenu({
       isOpen: true,
       onClose,
       onNavigate: vi.fn(),
@@ -135,7 +178,7 @@ describe('MobileSideMenu', () => {
   it('triggers onNavigate and onClose when Archive nav item is pressed', () => {
     const onClose = vi.fn();
     const onNavigate = vi.fn();
-    const element = MobileSideMenu({
+    const element = renderSideMenu({
       isOpen: true,
       onClose,
       onNavigate,
@@ -156,7 +199,7 @@ describe('MobileSideMenu', () => {
   it('triggers onNavigate and onClose when Settings nav item is pressed', () => {
     const onClose = vi.fn();
     const onNavigate = vi.fn();
-    const element = MobileSideMenu({
+    const element = renderSideMenu({
       isOpen: true,
       onClose,
       onNavigate,
@@ -172,5 +215,75 @@ describe('MobileSideMenu', () => {
 
     expect(onNavigate).toHaveBeenCalledWith('settings');
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows visible focus on the close and navigation controls', () => {
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      onNavigate: vi.fn(),
+      currentScreen: 'notes' as const,
+    };
+    const initial = renderSideMenu(props);
+    const closeButton = findElements(
+      initial,
+      (el) => el.props?.accessibilityLabel === 'Close menu'
+    )[0];
+
+    expect(closeButton.props.onFocus).toEqual(expect.any(Function));
+    closeButton.props.onFocus();
+
+    const focusedClose = findElements(
+      renderSideMenu(props),
+      (el) => el.props?.accessibilityLabel === 'Close menu'
+    )[0];
+    expect(getElementStyle(focusedClose)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#176f8a',
+    });
+    focusedClose.props.onBlur();
+    const blurredClose = findElements(
+      renderSideMenu(props),
+      (el) => el.props?.accessibilityLabel === 'Close menu'
+    )[0];
+    expect(getElementStyle(blurredClose).borderWidth).toBeUndefined();
+
+    const notesButton = findElements(
+      renderSideMenu(props),
+      (el) => el.props?.accessibilityLabel === 'Notes'
+    )[0];
+    expect(notesButton.props.onFocus).toEqual(expect.any(Function));
+    notesButton.props.onFocus();
+
+    const focusedNotes = findElements(
+      renderSideMenu(props),
+      (el) => el.props?.accessibilityLabel === 'Notes'
+    )[0];
+    expect(focusedNotes.props.accessibilityState.selected).toBe(true);
+    expect(getElementStyle(focusedNotes)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#ffffff',
+    });
+    focusedNotes.props.onBlur();
+    const blurredNotes = findElements(
+      renderSideMenu(props),
+      (el) => el.props?.accessibilityLabel === 'Notes'
+    )[0];
+    expect(blurredNotes.props.accessibilityState.selected).toBe(true);
+    expect(getElementStyle(blurredNotes).borderWidth).toBeUndefined();
+
+    const backdrop = findElements(
+      renderSideMenu(props),
+      (el) => el.props?.accessibilityLabel === 'Close menu backdrop'
+    )[0];
+    backdrop.props.onFocus();
+    const focusedBackdrop = findElements(
+      renderSideMenu(props),
+      (el) => el.props?.accessibilityLabel === 'Close menu backdrop'
+    )[0];
+    expect(getElementStyle(focusedBackdrop)).toMatchObject({
+      borderWidth: 3,
+      borderColor: '#176f8a',
+    });
   });
 });

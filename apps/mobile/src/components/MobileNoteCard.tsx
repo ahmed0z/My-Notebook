@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
@@ -23,6 +23,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
   onMovePress,
 }) => {
   const { isDark, colors, getNoteCardColor } = useTheme();
+  const [focusedControl, setFocusedControl] = useState<string | null>(null);
   const colorIndex = Array.from(note.id).reduce((total, character) => total + character.charCodeAt(0), 0);
   const cardBg = getNoteCardColor(
     note.color || DEFAULT_NOTE_COLORS[colorIndex % DEFAULT_NOTE_COLORS.length],
@@ -30,6 +31,15 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
   );
   const currentSpace = spaces.find((s) => s.id === note.spaceId);
   const title = note.title || 'Untitled Note';
+  const focusProps = (controlId: string) => ({
+    onFocus: () => setFocusedControl(controlId),
+    onBlur: () => setFocusedControl((current) => current === controlId ? null : current),
+  });
+  const focusStyle = (controlId: string) =>
+    focusedControl === controlId && [
+      styles.focusedControl,
+      { borderColor: colors.accent },
+    ];
 
   return (
     <TouchableOpacity
@@ -42,8 +52,10 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
         {
           backgroundColor: cardBg,
           borderColor: colors.border,
-        }
+        },
+        focusStyle('card'),
       ]}
+      {...focusProps('card')}
     >
       <View style={styles.header}>
         <View style={styles.titleWrapper}>
@@ -187,9 +199,10 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
             {onMovePress && (
               <TouchableOpacity
                 onPress={() => onMovePress(note)}
-                style={styles.actionBtn}
+                style={[styles.actionBtn, focusStyle('action:move')]}
                 accessibilityLabel="Move note to space"
                 accessibilityRole="button"
+                {...focusProps('action:move')}
               >
                 <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>
                   📂
@@ -199,9 +212,10 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
             {onUnarchive && (
               <TouchableOpacity
                 onPress={() => onUnarchive(note)}
-                style={styles.actionBtn}
+                style={[styles.actionBtn, focusStyle('action:unarchive')]}
                 accessibilityLabel="Unarchive note"
                 accessibilityRole="button"
+                {...focusProps('action:unarchive')}
               >
                 <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>
                   📦 Unarchive
@@ -211,9 +225,10 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
             {onDelete && (
               <TouchableOpacity
                 onPress={() => onDelete(note)}
-                style={styles.actionBtn}
+                style={[styles.actionBtn, focusStyle('action:delete')]}
                 accessibilityLabel="Delete note"
                 accessibilityRole="button"
+                {...focusProps('action:delete')}
               >
                 <Text style={[styles.actionBtnText, { color: '#ef4444' }]}>
                   🗑️
@@ -228,6 +243,14 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
 };
 
 const styles = StyleSheet.create({
+  focusedControl: {
+    borderWidth: 3,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.18,
+    shadowRadius: 3,
+  },
   card: {
     borderRadius: 20,
     padding: 18,

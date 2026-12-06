@@ -140,3 +140,100 @@ No mobile renderer was available to verify the focus outline on an actual device
 - `.superpowers/sdd/2026-12-06-notebook-reference-redesign-mobile/task-2-report.md`
 
 Focus is tracked per control, blur clears only the control that lost focus, selected chip state is retained, and touch press feedback and callback wiring are unchanged.
+
+## Fix round 2 — focus coverage for all task controls
+
+### Review finding and implementation
+
+The re-review identified missing focus treatments on the create-note button and move-space/cancel controls. Extended the same semantic-color, three-pixel visible focus outline to:
+
+- Notes header actions, folder chips, Create note, move-dialog dismissal, move-space options, and Cancel.
+- Note cards and their Move, Unarchive, and Delete actions.
+- Search input and Clear search.
+- Side-menu backdrop, close, and navigation controls.
+
+Each control tracks focus/blur locally and preserves its callback and touch feedback. Existing selected states remain exposed for folder and navigation items. React Native 0.74's `AccessibilityState` type does not support a `focused` property; focus is conveyed by native `onFocus`/`onBlur` events and the visible style instead. This removes the unsupported property while retaining selected-state accessibility.
+
+Focused tests were run red before adding the treatments: the new screen, menu, search, and note-card checks observed missing `onFocus` handlers. They now verify focus styles and blur restoration; screen tests also check selected state for move-space and folder controls.
+
+### Final test commands and exact output
+
+Focused test:
+
+```sh
+npm run test --workspace @notebook/mobile -- tests/NotesGridScreen.test.ts
+```
+
+Captured output:
+
+```text
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  16:14:46
+   Duration  1.08s (transform 319ms, setup 0ms, collect 403ms, tests 124ms, environment 0ms, prepare 188ms)
+```
+
+Full mobile suite:
+
+```sh
+npm run test --workspace @notebook/mobile
+```
+
+Captured output:
+
+```text
+ ✓ tests/MobileChecklist.test.ts  (4 tests) 16ms
+ ✓ tests/MobileSideMenu.test.ts  (7 tests) 33ms
+ ✓ tests/MobileSearchBar.test.ts  (5 tests) 15ms
+ ✓ tests/ArchiveScreen.test.ts  (4 tests) 32ms
+ ✓ tests/ThemeContext.test.ts  (8 tests) 8ms
+ ✓ tests/MobileAvatar.test.ts  (5 tests) 9ms
+ ✓ tests/LoginScreen.test.ts  (2 tests) 7ms
+ ✓ tests/MobileBlockEditor.test.ts  (4 tests) 4ms
+ ✓ tests/SettingsContext.test.ts  (6 tests) 5ms
+ ✓ tests/authStorage.test.ts  (5 tests) 4ms
+
+ Test Files  18 passed (18)
+      Tests  145 passed (145)
+   Start at  16:14:45
+   Duration  7.22s (transform 1.29s, setup 2ms, collect 2.13s, tests 652ms, environment 4ms, prepare 1.63s)
+```
+
+The existing invalid-hook warnings remain in test stderr. `git diff --check` completed with no output (exit 0).
+
+Typecheck command and remaining output:
+
+```sh
+npx tsc --noEmit -p apps/mobile/tsconfig.json
+```
+
+```text
+apps/mobile/src/components/MobileSideMenu.tsx(7,21): error TS2307: Cannot find module '../../assets/logo.png' or its corresponding type declarations.
+apps/mobile/src/screens/LoginScreen.tsx(6,21): error TS2307: Cannot find module '../../assets/logo.png' or its corresponding type declarations.
+apps/mobile/src/screens/NotesGridScreen.tsx(9,21): error TS2307: Cannot find module '../../assets/logo.png' or its corresponding type declarations.
+apps/mobile/tests/MobileSearchBar.test.ts(130,7): error TS2741: Property 'preconnect' is missing in type 'Mock<any, any>' but required in type 'typeof fetch'.
+apps/mobile/tests/MobileSpaceSelector.test.ts(226,5): error TS2741: Property 'preconnect' is missing in type 'Mock<any, any>' but required in type 'typeof fetch'.
+apps/mobile/tests/MobileSpaceSelector.test.ts(243,5): error TS2741: Property 'preconnect' is missing in type 'Mock<any, any>' but required in type 'typeof fetch'.
+apps/mobile/tests/MobileSpaceSelector.test.ts(263,5): error TS2741: Property 'preconnect' is missing in type 'Mock<any, any>' but required in type 'typeof fetch'.
+apps/mobile/tests/MobileSpaceSelector.test.ts(282,5): error TS2741: Property 'preconnect' is missing in type 'Mock<any, any>' but required in type 'typeof fetch'.
+```
+
+No focus-related type errors remain; the listed asset declarations and fetch-mock typings are existing project issues.
+
+### Device and layout limitation
+
+The controller confirmed there is no `adb`, `emulator`, `xcrun`, `expo`, Android SDK, `/dev/kvm`, or existing `react-native-web` renderer. No device render or screenshots were attempted. Automated tests verify control focus events and computed styles, not device layout, scrolling, reachability, or light/dark rendering.
+
+⚠️ Cannot verify from diff: Portrait and landscape layouts on a small phone and larger device, in light and dark themes, were not inspected because no device or simulator tools were available. The controller should verify these layouts, including scrolling, control reachability, and long-text behavior.
+
+### Files updated this round
+
+- `apps/mobile/src/screens/NotesGridScreen.tsx`
+- `apps/mobile/src/components/MobileNoteCard.tsx`
+- `apps/mobile/src/components/MobileSearchBar.tsx`
+- `apps/mobile/src/components/MobileSideMenu.tsx`
+- `apps/mobile/tests/NotesGridScreen.test.ts`
+- `apps/mobile/tests/MobileChecklist.test.ts`
+- `apps/mobile/tests/MobileSearchBar.test.ts`
+- `apps/mobile/tests/MobileSideMenu.test.ts`
+- `.superpowers/sdd/2026-12-06-notebook-reference-redesign-mobile/task-2-report.md`
