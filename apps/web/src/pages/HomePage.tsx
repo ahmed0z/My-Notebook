@@ -5,7 +5,13 @@ import { useAuth } from '../context/AuthContext';
 import { NoteGrid } from '../components/NoteGrid';
 import { QuickCaptureBar } from '../components/QuickCaptureBar';
 import { Header } from '../components/Header';
+import { KEEP_COLORS } from '../components/ColorPicker';
+import { useTheme } from '../context/ThemeContext';
 import { Folder, Loader2 } from 'lucide-react';
+
+const FOLDER_CARD_COLORS = ['Storm', 'Coral', 'Sand'].map(
+  (name) => KEEP_COLORS.find((color) => color.name === name)?.hex ?? KEEP_COLORS[0].hex
+);
 
 export interface HomePageProps {
   onSelectNote: (note: NoteDto) => void;
@@ -37,6 +43,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onMoveNote
 }) => {
   const { logout, username } = useAuth();
+  const { isDark, getNoteCardColor } = useTheme();
   const [internalNotes, setInternalNotes] = useState<NoteDto[]>([]);
   const [internalLoading, setInternalLoading] = useState(true);
   const [searchResults, setSearchResults] = useState<NoteDto[] | null>(null);
@@ -233,22 +240,24 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </h2>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                  {spaces.map((space) => {
+                  {spaces.map((space, index) => {
                     const noteCount = notes.filter((note) => note.spaceId === space.id).length;
+                    const folderColor = FOLDER_CARD_COLORS[index % FOLDER_CARD_COLORS.length];
                     return (
                       <button
                         key={space.id}
                         type="button"
                         aria-label={`Open folder ${space.name}`}
                         onClick={() => onSelectSpace?.(space.id)}
+                        style={{ backgroundColor: getNoteCardColor(folderColor, isDark) }}
                         className="group flex min-h-24 min-w-0 items-center gap-3 rounded-2xl border border-notebook-border bg-notebook-surface p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-notebook-focus hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-notebook-focus motion-reduce:transform-none motion-reduce:transition-none"
                       >
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-notebook-canvas text-notebook-focus">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-black/5 text-notebook-ink dark:bg-white/10">
                           <Folder className="h-5 w-5" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-semibold text-notebook-ink">{space.name}</span>
-                          <span className="mt-1 block text-xs text-notebook-muted">
+                          <span className="mt-1 block text-xs text-stone-700 dark:text-stone-200">
                             {noteCount} {noteCount === 1 ? 'note' : 'notes'}
                           </span>
                         </span>

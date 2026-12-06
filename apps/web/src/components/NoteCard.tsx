@@ -1,8 +1,21 @@
 import React, { useState } from 'react';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { Pin, Palette, Archive, Trash2, Folder, FolderInput, ChevronRight } from 'lucide-react';
-import { ColorPicker } from './ColorPicker';
+import { ColorPicker, KEEP_COLORS } from './ColorPicker';
 import { useTheme } from '../context/ThemeContext';
+
+const NOTE_COLOR_ALIASES: Record<string, string> = {
+  yellow: 'Sand',
+  coral: 'Coral',
+  blue: 'Sage',
+};
+
+const getDisplayedNoteColor = (color?: string | null) => {
+  const paletteName = color ? NOTE_COLOR_ALIASES[color.trim().toLowerCase()] : undefined;
+  return paletteName
+    ? KEEP_COLORS.find((paletteColor) => paletteColor.name === paletteName)?.hex ?? color
+    : color;
+};
 
 interface NoteCardProps {
   note: NoteDto;
@@ -29,7 +42,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
   const [showSpacePicker, setShowSpacePicker] = useState(false);
   const { isDark, getNoteCardColor } = useTheme();
 
-  const cardBg = getNoteCardColor(note.color, isDark);
+  const cardBg = getNoteCardColor(getDisplayedNoteColor(note.color), isDark);
   const currentSpace = spaces.find(s => s.id === note.spaceId);
 
   return (
