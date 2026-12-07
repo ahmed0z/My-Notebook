@@ -3,7 +3,7 @@ import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BlockEditorModal } from '../src/components/editor/BlockEditorModal';
 import { SettingsProvider } from '../src/context/SettingsContext';
-import { NoteDto } from '@notebook/shared';
+import { NoteDto, SpaceDto } from '@notebook/shared';
 import { ApiClient } from '../src/api/client';
 import { setEditableSelectionOffsets } from '../src/components/editor/formatting/formattingContext';
 import { NoteCard } from '../src/components/NoteCard';
@@ -59,10 +59,10 @@ describe('BlockEditorModal', () => {
   });
 
   it.each([
-    { color: 'yellow', theme: 'light', light: '#fff8b8', dark: '#423d0e', expected: '#fff8b8' },
-    { color: 'yellow', theme: 'dark', light: '#fff8b8', dark: '#423d0e', expected: '#423d0e' },
-    { color: '#fff475', theme: 'light', light: '#fff475', dark: '#1c1917', expected: '#fff475' },
-    { color: '#fff475', theme: 'dark', light: '#fff475', dark: '#1c1917', expected: '#1c1917' }
+    { color: 'yellow', theme: 'light', light: '#fff8b8', dark: '#453b20', expected: '#fff8b8' },
+    { color: 'yellow', theme: 'dark', light: '#fff8b8', dark: '#453b20', expected: '#453b20' },
+    { color: '#fff475', theme: 'light', light: '#fff475', dark: '#141b2d', expected: '#fff475' },
+    { color: '#fff475', theme: 'dark', light: '#fff475', dark: '#141b2d', expected: '#141b2d' }
   ])('matches the note card display surface for $color in $theme mode', ({ color, theme, light, dark, expected }) => {
     localStorage.setItem('notebook_theme', theme);
     const note: NoteDto = {
@@ -4195,5 +4195,171 @@ describe('BlockEditorModal', () => {
       (ApiClient.updateNote as any).mockImplementation(origUpdateNote);
       vi.useRealTimers();
     }
+  });
+
+  it.each(['/todo', '/task'])(
+    'creates an empty focused checklist item without copying %s when selecting To-do list',
+    async (slashQuery) => {
+      const note: NoteDto = {
+        id: 'n-slash-todo',
+        title: 'Slash Todo',
+        color: '#ffffff',
+        position: 0,
+        isPinned: false,
+        isArchived: false,
+        createdAt: '',
+        updatedAt: '',
+        blocks: [
+          {
+            id: 'b-slash-todo',
+            noteId: 'n-slash-todo',
+            type: 'text',
+            content: { text: '', level: 'paragraph' },
+            position: 0,
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      };
+      (ApiClient.getNote as any).mockResolvedValueOnce(note);
+
+      render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+      const editable = (await screen.findByPlaceholderText(
+        'Type something or type "/" for commands...',
+      )) as HTMLElement;
+      editable.textContent = slashQuery;
+      setEditableSelectionOffsets(editable, slashQuery.length, slashQuery.length);
+      fireEvent.input(editable);
+
+      fireEvent.click(await screen.findByText('To-do list'));
+
+      const checkbox = await screen.findByRole('checkbox');
+      expect(checkbox).toHaveAttribute('aria-checked', 'false');
+      const todoInputs = screen.getAllByPlaceholderText('To-do item...');
+      expect(todoInputs).toHaveLength(1);
+      expect(todoInputs[0].getAttribute('data-value')).toBe('');
+      expect(document.activeElement).toBe(todoInputs[0]);
+    },
+  );
+
+  it('preserves unrelated prior text when selecting To-do list after a newline slash command', async () => {
+    const note: NoteDto = {
+      id: 'n-slash-preserve',
+      title: 'Preserve Prior Text',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-slash-preserve',
+          noteId: 'n-slash-preserve',
+          type: 'text',
+          content: { text: '', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    const editable = (await screen.findByPlaceholderText(
+      'Type something or type "/" for commands...',
+    )) as HTMLElement;
+    const rawText = 'Keep this note\n/todo';
+    editable.textContent = rawText;
+    setEditableSelectionOffsets(editable, rawText.length, rawText.length);
+    fireEvent.input(editable);
+
+    fireEvent.click(await screen.findByText('To-do list'));
+
+    const checkbox = await screen.findByRole('checkbox');
+    expect(checkbox).toHaveAttribute('aria-checked', 'false');
+    expect(editable.getAttribute('data-value')).toBe('Keep this note');
+    const todoInputs = screen.getAllByPlaceholderText('To-do item...');
+    expect(todoInputs).toHaveLength(1);
+    expect(todoInputs[0].getAttribute('data-value')).toBe('');
+    expect(document.activeElement).toBe(todoInputs[0]);
+  });
+
+  it('renders hero stat pills (Tasks X/Y, N linked, W words) and desktop side2 rail with Linked from and Mentions', async () => {
+    const spaces: SpaceDto[] = [
+      { id: 'space-work', name: 'Work', parentSpaceId: null, position: 0, createdAt: '' },
+    ];
+    const targetNote: NoteDto = {
+      id: 'n-target-mention',
+      title: 'Survey methods',
+      color: '#ffffff',
+      position: 1,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [],
+    };
+    const noteWithMetrics: NoteDto = {
+      id: 'n-metrics',
+      title: 'Thesis outline',
+      color: '#fff8b8',
+      spaceId: 'space-work',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: new Date().toISOString(),
+      blocks: [
+        {
+          id: 'b-text-1',
+          noteId: 'n-metrics',
+          type: 'text',
+          content: { text: 'See [[Survey methods]] and [[Meeting notes]] for context.', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'b-check-1',
+          noteId: 'n-metrics',
+          type: 'checklist',
+          content: {
+            items: [
+              { id: 'c1', text: 'Confirm licence', checked: true },
+              { id: 'c2', text: 'Draft section', checked: false },
+            ],
+          },
+          position: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(noteWithMetrics);
+
+    render(
+      <BlockEditorModal
+        note={noteWithMetrics}
+        spaces={spaces}
+        notes={[noteWithMetrics, targetNote]}
+        onClose={() => {}}
+        onNoteUpdated={() => {}}
+      />
+    );
+
+    const tasksStat = await screen.findByTestId('hero-stat-tasks');
+    expect(tasksStat).toHaveTextContent('Tasks 1/2');
+    expect(screen.getByTestId('hero-stat-linked')).toHaveTextContent('2 linked');
+    expect(screen.getByTestId('hero-stat-words')).toHaveTextContent('12 words');
+    expect(screen.getByRole('button', { name: /All notes/i })).toBeInTheDocument();
+
+    const rail = screen.getByLabelText('Note links and mentions');
+    expect(rail).toHaveTextContent('Linked from');
+    expect(rail).toHaveTextContent('Mentions');
+    expect(rail).toHaveTextContent('Survey methods');
+    expect(rail).toHaveTextContent('[[Survey methods]]');
+    expect(rail).toHaveTextContent('[[Meeting notes]]');
   });
 });

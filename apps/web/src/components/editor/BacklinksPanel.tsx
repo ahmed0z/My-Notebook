@@ -47,6 +47,7 @@ export interface BacklinksPanelProps {
   className?: string;
   defaultExpanded?: boolean;
   rightContent?: React.ReactNode;
+  variant?: 'collapsible' | 'rail';
 }
 
 export const BacklinksPanel: React.FC<BacklinksPanelProps> = ({
@@ -54,7 +55,8 @@ export const BacklinksPanel: React.FC<BacklinksPanelProps> = ({
   onOpenNote,
   className = '',
   defaultExpanded = false,
-  rightContent
+  rightContent,
+  variant = 'collapsible'
 }) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [backlinks, setBacklinks] = useState<NoteDto[]>([]);
@@ -95,27 +97,69 @@ export const BacklinksPanel: React.FC<BacklinksPanelProps> = ({
     };
   }, [noteId]);
 
+  if (variant === 'rail') {
+    return (
+      <div className={`bl glass rounded-[18px] border border-notebook-line bg-notebook-panel p-3.5 ${className}`}>
+        <h4 className="mb-2 text-xs font-semibold text-notebook-muted">
+          Linked from
+        </h4>
+        {loading ? (
+          <div className="flex items-center gap-2 py-2 text-xs text-notebook-muted">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span>Loading backlinks...</span>
+          </div>
+        ) : backlinks.length === 0 ? (
+          <div className="py-1.5 text-xs text-notebook-muted italic">
+            No backlinks yet.
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {backlinks.map((note) => {
+              const snippet = extractBacklinkSnippet(note.blocks);
+              return (
+                <button
+                  key={note.id}
+                  type="button"
+                  data-testid={`rail-backlink-item-${note.id}`}
+                  onClick={() => onOpenNote(note.id)}
+                  className="block w-full text-left px-2.5 py-2 rounded-[9px] text-sm text-notebook-ink hover:bg-notebook-soft transition cursor-pointer"
+                >
+                  <span className="block font-medium truncate">
+                    {note.title || 'Untitled Note'}
+                  </span>
+                  <small className="block text-xs text-notebook-muted truncate">
+                    {snippet || 'Mentions this note'}
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className={`mt-2 pt-2 border-t border-stone-200/60 dark:border-stone-800 ${className}`}>
+    <div className={`glass mt-2 rounded-[18px] border border-notebook-line bg-notebook-panel p-3 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           data-testid="backlinks-toggle"
           onClick={() => setIsExpanded((prev) => !prev)}
           aria-expanded={isExpanded}
-          className="flex items-center gap-2 cursor-pointer py-1 px-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition text-stone-600 dark:text-stone-300 text-xs font-medium select-none"
+          className="flex items-center gap-2 cursor-pointer py-1 px-2 rounded-lg hover:bg-notebook-soft transition text-notebook-ink text-xs font-medium select-none"
         >
-          <Link2 className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
-          <span className="font-semibold uppercase tracking-wider text-[11px] text-stone-500 dark:text-stone-400">
+          <Link2 className="w-3.5 h-3.5 text-notebook-muted" />
+          <span className="font-semibold uppercase tracking-wider text-[11px] text-notebook-muted">
             Backlinks
           </span>
-          <span className="text-[10px] bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-300 px-1.5 py-0.5 rounded-full font-semibold">
+          <span className="text-[10px] bg-notebook-soft text-notebook-ink px-1.5 py-0.5 rounded-full font-semibold">
             {backlinks.length}
           </span>
           {isExpanded ? (
-            <ChevronDown className="w-3.5 h-3.5 text-stone-400" />
+            <ChevronDown className="w-3.5 h-3.5 text-notebook-muted" />
           ) : (
-            <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
+            <ChevronRight className="w-3.5 h-3.5 text-notebook-muted" />
           )}
         </button>
 
@@ -123,14 +167,14 @@ export const BacklinksPanel: React.FC<BacklinksPanelProps> = ({
       </div>
 
       {isExpanded && (
-        <div className={`mt-2 ${backlinks.length > 0 ? 'pb-4' : ''}`}>
+        <div className={`mt-2 ${backlinks.length > 0 ? 'pb-2' : ''}`}>
           {loading ? (
-            <div className="flex items-center gap-2 py-3 text-xs text-stone-400 dark:text-stone-500">
+            <div className="flex items-center gap-2 py-3 text-xs text-notebook-muted">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               <span>Loading backlinks...</span>
             </div>
           ) : backlinks.length === 0 ? (
-            <div className="py-3 text-xs text-stone-400 dark:text-stone-500 italic">
+            <div className="py-3 text-xs text-notebook-muted italic">
               No backlinks yet. Notes that mention this note will appear here.
             </div>
           ) : (
@@ -143,16 +187,16 @@ export const BacklinksPanel: React.FC<BacklinksPanelProps> = ({
                     type="button"
                     data-testid={`backlink-item-${note.id}`}
                     onClick={() => onOpenNote(note.id)}
-                    className="w-full text-left p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-white/70 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700/70 hover:border-stone-300 dark:hover:border-stone-600 transition group cursor-pointer"
+                    className="w-full text-left p-3 rounded-xl border border-notebook-line dark:border-stone-700 bg-notebook-soft/40 dark:bg-stone-800 hover:bg-notebook-soft dark:hover:bg-stone-700/70 transition group cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-stone-800 dark:text-stone-200 group-hover:text-stone-900 dark:group-hover:text-white transition-colors">
+                      <span className="text-sm font-semibold text-notebook-ink transition-colors">
                         {note.title || 'Untitled Note'}
                       </span>
-                      <ArrowRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-stone-600 dark:group-hover:text-stone-300 transition-transform group-hover:translate-x-0.5" />
+                      <ArrowRight className="w-3.5 h-3.5 text-notebook-muted group-hover:text-notebook-ink transition-transform group-hover:translate-x-0.5" />
                     </div>
                     {snippet && (
-                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 line-clamp-2">
+                      <p className="text-xs text-notebook-muted mt-1 line-clamp-2">
                         {snippet}
                       </p>
                     )}

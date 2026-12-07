@@ -31,6 +31,7 @@ import {
 import { useWebNoteHistory } from './history/useWebNoteHistory';
 import { classifyBlockEditHistory } from './history/classifyBlockEditHistory';
 import { ColorPicker } from '../ColorPicker';
+import { getSpaceDotColor } from '../SpaceSelector';
 import { SlashCommandOption } from './SlashCommandMenu';
 import { useTheme } from '../../context/ThemeContext';
 import { getNoteCardBackgrounds } from '../../utils/noteColor';
@@ -59,7 +60,8 @@ import {
   GripVertical,
   Folder,
   PanelLeft,
-  ALargeSmall
+  ALargeSmall,
+  ChevronLeft
 } from 'lucide-react';
 
 interface BlockEditorModalProps {
@@ -76,6 +78,116 @@ interface BlockEditorModalProps {
 }
 
 export { classifyBlockEditHistory } from './history/classifyBlockEditHistory';
+
+/** Parses a block's raw content (object or JSON string) safely. */
+function parseRawBlockContent(raw: unknown): any {
+  if (typeof raw === 'string') {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  return raw && typeof raw === 'object' ? raw : {};
+}
+
+/** Counts checklist items recursively across top-level and nested blocks. */
+function countChecklistItems(type: BlockType | NestedBlockType, rawContent: unknown): { done: number; total: number } {
+  const parsed = parseRawBlockContent(rawContent);
+  if (type === 'checklist') {
+    const items = Array.isArray(parsed?.items) ? parsed.items : [];
+    const done = items.filter((i: any) => Boolean(i?.checked)).length;
+    return { done, total: items.length };
+  }
+  if (type === 'toggle' && Array.isArray(parsed?.children)) {
+    return parsed.children.reduce(
+      (acc: { done: number; total: number }, child: NestedBlock) => {
+        const sub = countChecklistItems(child.type, child.content);
+        return { done: acc.done + sub.done, total: acc.total + sub.total };
+      },
+      { done: 0, total: 0 }
+    );
+  }
+  if (type === 'columns') {
+    const nested = [
+      ...(Array.isArray(parsed?.left) ? parsed.left : []),
+      ...(Array.isArray(parsed?.right) ? parsed.right : []),
+    ];
+    return nested.reduce(
+      (acc: { done: number; total: number }, child: NestedBlock) => {
+        const sub = countChecklistItems(child.type, child.content);
+        return { done: acc.done + sub.done, total: acc.total + sub.total };
+      },
+      { done: 0, total: 0 }
+    );
+  }
+  return { done: 0, total: 0 };
+}
+
+/** Extracts unique outgoing `[[Note Title]]` mentions from a note's blocks. */
+export function extractOutgoingMentions(blocks: BlockDto[]): string[] {
+  const seen = new Set<string>();
+  const mentions: string[] = [];
+  const pattern = /\[\[([^\]]+)\]\]/g;
+
+  for (const block of blocks) {
+    const rawContent = (block as any).contentJson ?? block.content;
+    const text = extractBlockText(block.type, rawContent);
+    if (!text) continue;
+    let match: RegExpExecArray | null;
+    pattern.lastIndex = 0;
+    while ((match = pattern.exec(text)) !== null) {
+      const target = match[1].trim();
+      if (target && !seen.has(target)) {
+        seen.add(target);
+        mentions.push(target);
+      }
+    }
+  }
+  return mentions;
+}
+
+/** Computes live task, link, and word metrics from a note's blocks. */
+export function computeNoteMetrics(blocks: BlockDto[]): {
+  doneTasks: number;
+  totalTasks: number;
+  linkCount: number;
+  wordCount: number;
+} {
+  let doneTasks = 0;
+  let totalTasks = 0;
+  const textParts: string[] = [];
+
+  for (const block of blocks) {
+    const rawContent = (block as any).contentJson ?? block.content;
+    const counts = countChecklistItems(block.type, rawContent);
+    doneTasks += counts.done;
+    totalTasks += counts.total;
+    const text = extractBlockText(block.type, rawContent);
+    if (text) textParts.push(text);
+  }
+
+  const combined = textParts.join(' ').trim();
+  const wordCount = combined ? combined.split(/\s+/).filter(Boolean).length : 0;
+  const linkCount = extractOutgoingMentions(blocks).length;
+
+  return { doneTasks, totalTasks, linkCount, wordCount };
+}
+
+/** Formats an ISO timestamp into a concise relative "Edited ..." label. */
+function formatEditedAgo(updatedAt?: string): string {
+  if (!updatedAt) return 'Edited';
+  const ts = Date.parse(updatedAt);
+  if (Number.isNaN(ts)) return 'Edited';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Edited just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `Edited ${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `Edited ${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  return `Edited ${diffDays}d ago`;
+}
 
 /** Builds normalized text block content while preserving non-empty inline style runs. */
 function buildTextBlockContent(
@@ -131,7 +243,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const [spacesList, setSpacesList] = useState<SpaceDto[]>(spaces || []);
   const [showSpacePicker, setShowSpacePicker] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [showColorPicker, setShowColorPicker] = useState(false);
+  const [colorPickerAnchor, setColorPickerAnchor] = useState<'header' | 'hero' | null>(null);
+  const [autoFocusChecklistBlockId, setAutoFocusChecklistBlockId] = useState<string | null>(null);
   const { defaultView } = useSettings();
   const [isFullscreen, setIsFullscreen] = useState(() => {
     if (defaultView === 'fullscreen') return true;
@@ -968,6 +1081,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     }
 
     remappedBlockIdsRef.current.set(tempId, created.id);
+    setAutoFocusChecklistBlockId((prev) => (prev === tempId ? created.id : prev));
     history.remapBlockId(tempId, created.id);
     history.markConfirmedStep({
       type: 'add',
@@ -1082,7 +1196,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const handleConvertBlock = async (
     blockId: string,
     targetType: BlockType,
-    targetLevel?: 'paragraph' | 'h1' | 'h2' | 'h3'
+    targetLevel?: 'paragraph' | 'h1' | 'h2' | 'h3',
+    overrideContent?: any,
+    autoFocusChecklist?: boolean,
   ) => {
     const opNoteId = currentNoteIdRef.current;
     const opSessionVersion = noteSessionVersionRef.current;
@@ -1115,12 +1231,15 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
 
     clearBlockSaveTimer(blockId);
 
-    const newContentObj: any = convertBlockContent(
-      currentBlock.type,
-      parsedContent,
-      targetType as NestedBlockType,
-      targetLevel
-    );
+    const newContentObj: any =
+      overrideContent !== undefined
+        ? overrideContent
+        : convertBlockContent(
+            currentBlock.type,
+            parsedContent,
+            targetType as NestedBlockType,
+            targetLevel
+          );
 
     const contentJson = JSON.stringify(newContentObj);
     const tempId = `temp-${Date.now()}`;
@@ -1135,6 +1254,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     const nextBlocks = [...blocksRef.current];
     nextBlocks[blockIndex] = convertedBlock;
     blocksRef.current = nextBlocks;
+    if (autoFocusChecklist) {
+      setAutoFocusChecklistBlockId(tempId);
+    }
     setBlocks(nextBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: nextBlocks });
     history.recordSnapshot(toNoteSnapshot(noteRef.current.title, nextBlocks), 'discrete');
@@ -2389,7 +2511,11 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   };
 
   // Slash command handler
-  const handleSlashCommand = (blockId: string, option: SlashCommandOption) => {
+  const handleSlashCommand = (
+    blockId: string,
+    option: SlashCommandOption,
+    remainingText?: string,
+  ) => {
     if (option.type === 'text') {
       handleBlockChange(
         blockId,
@@ -2398,8 +2524,77 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       );
       return;
     }
+    if (option.type === 'checklist') {
+      const emptyChecklistContent = {
+        items: [{ id: Math.random().toString(36).substring(2, 9), text: '', checked: false }],
+      };
+      const cleaned = remainingText?.trim() ?? '';
+      if (cleaned.length > 0) {
+        const blockIndex = blocksRef.current.findIndex((b) => b.id === blockId);
+        const insertIndex = blockIndex === -1 ? blocksRef.current.length : blockIndex + 1;
+        const opNoteId = currentNoteIdRef.current;
+        const opSessionVersion = noteSessionVersionRef.current;
+        const contentJson = JSON.stringify(emptyChecklistContent);
+        const tempId = `temp-${Date.now()}`;
+        const optimisticChecklist: any = {
+          id: tempId,
+          noteId: opNoteId,
+          type: 'checklist',
+          position: insertIndex,
+          content: emptyChecklistContent,
+          contentJson,
+          createdAt: '',
+          updatedAt: '',
+        };
+        const nextBlocks = [...blocksRef.current];
+        nextBlocks.splice(insertIndex, 0, optimisticChecklist);
+        blocksRef.current = nextBlocks;
+        setAutoFocusChecklistBlockId(tempId);
+        setBlocks(nextBlocks);
+        const nextNote = { ...noteRef.current, blocks: nextBlocks };
+        noteRef.current = nextNote;
+        onNoteUpdated(nextNote);
+        history.recordSnapshot(toNoteSnapshot(noteRef.current.title, nextBlocks), 'discrete');
+
+        void runSerializedStructuralOp(async () => {
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+          try {
+            setIsSaving(true);
+            const created = await ApiClient.addBlock(opNoteId, 'checklist', contentJson, insertIndex);
+            if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+            const { stillPresent } = await finalizeOptimisticCreatedBlock({
+              opNoteId,
+              opSessionVersion,
+              tempId,
+              created,
+              type: 'checklist',
+              fallbackContent: emptyChecklistContent,
+              fallbackContentJson: contentJson,
+              targetIndex: insertIndex,
+            });
+            if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+            if (stillPresent) {
+              const orderIds = blocksRef.current.map((b) => b.id);
+              await ApiClient.reorderBlocks(opNoteId, orderIds);
+              if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+              history.markConfirmedStep({ type: 'reorder', finalOrderIds: orderIds });
+            }
+            setLastSaved(new Date());
+          } catch (err) {
+            console.error('Failed to insert slash checklist block', err);
+          } finally {
+            if (currentNoteIdRef.current === opNoteId) {
+              setIsSaving(false);
+            }
+          }
+        });
+        return;
+      }
+
+      void handleConvertBlock(blockId, 'checklist', undefined, emptyChecklistContent, true);
+      return;
+    }
     if (
-      option.type === 'checklist' ||
       option.type === 'table' ||
       option.type === 'image'
     ) {
@@ -2477,12 +2672,24 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const noteCardBackgrounds = getNoteCardBackgrounds(note.color);
   const modalBg = isDark ? noteCardBackgrounds.dark : noteCardBackgrounds.light;
   const noteSpace = spacesList.find(s => s.id === note.spaceId);
+  const noteMetrics = computeNoteMetrics(blocks);
+  const outgoingMentions = extractOutgoingMentions(blocks);
+  const isColoredNote = Boolean(
+    note.color &&
+    note.color.toLowerCase() !== '#ffffff' &&
+    note.color.toLowerCase() !== '#fff'
+  );
+  const paperBg = isDark
+    ? isColoredNote
+      ? `color-mix(in srgb, ${modalBg} 18%, var(--solid))`
+      : 'var(--solid)'
+    : modalBg;
 
   const dialogContent = (
     <>
       {/* Modal / Page Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-notebook-border p-4 transition-colors sm:px-8">
-        <div className="flex items-center flex-1 min-w-0 mr-2">
+      <div className="flex shrink-0 items-center justify-between border-b border-notebook-line px-4 py-3 transition-colors sm:px-8">
+        <div className="flex items-center flex-1 min-w-0 mr-2 gap-1.5">
           {/* Button to toggle master sidebar */}
           {onToggleMasterSidebar && (
             <button
@@ -2490,17 +2697,27 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
               onClick={onToggleMasterSidebar}
               title={isMasterSidebarOpen ? "Collapse sidebar (Ctrl+\\)" : "Expand sidebar (Ctrl+\\)"}
               aria-label={isMasterSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-              className={`mr-2 shrink-0 rounded-xl p-2 transition hover:bg-notebook-canvas/60 ${
-                isMasterSidebarOpen ? 'text-notebook-focus' : 'text-notebook-muted'
+              className={`shrink-0 rounded-xl p-2 transition hover:bg-notebook-soft ${
+                isMasterSidebarOpen ? 'text-notebook-accent' : 'text-notebook-muted'
               }`}
             >
               <PanelLeft className="w-4 h-4" />
             </button>
           )}
 
+          {/* Back to All notes button */}
+          <button
+            type="button"
+            onClick={onClose}
+            className="back inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-sm font-medium text-notebook-accent hover:bg-notebook-soft transition cursor-pointer shrink-0"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>All notes</span>
+          </button>
+
           {/* Notion-style Breadcrumb in embedded mode */}
           {isEmbedded && (
-            <div className="mr-2 flex shrink-0 items-center gap-1.5 text-xs text-notebook-muted">
+            <div className="hidden sm:flex shrink-0 items-center gap-1.5 text-xs text-notebook-muted">
               <button
                 type="button"
                 onClick={onClose}
@@ -2509,23 +2726,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                 Notes
               </button>
               <span>/</span>
-              {noteSpace && (
-                <>
-                  <span className="truncate max-w-[100px]">{noteSpace.name}</span>
-                  <span>/</span>
-                </>
-              )}
             </div>
           )}
-
-          <input
-            type="text"
-            value={note.title}
-            placeholder="Title"
-            aria-label="Note title"
-            onChange={(e) => handleTitleChange(e.target.value)}
-            className="w-full border-none bg-transparent text-xl font-bold text-notebook-ink placeholder:text-notebook-muted focus:outline-none sm:text-2xl"
-          />
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 ml-2">
@@ -2537,9 +2739,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             title="Text formatting"
             aria-label="Text formatting"
             aria-expanded={isFormattingBarOpen}
-            className={`rounded-xl p-2 transition hover:bg-notebook-canvas/60 ${
+            className={`rounded-xl p-2 transition hover:bg-notebook-soft ${
               isFormattingBarOpen
-                ? 'bg-notebook-canvas/60 text-notebook-ink'
+                ? 'bg-notebook-soft text-notebook-ink'
                 : 'text-notebook-muted'
             }`}
           >
@@ -2551,7 +2753,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             onClick={handlePinToggle}
             title={note.isPinned ? 'Unpin' : 'Pin note'}
             aria-label={note.isPinned ? 'Unpin' : 'Pin note'}
-            className={`rounded-xl p-2 transition hover:bg-notebook-canvas/60 ${note.isPinned ? 'text-notebook-ink' : 'text-notebook-muted'}`}
+            className={`rounded-xl p-2 transition hover:bg-notebook-soft ${note.isPinned ? 'text-notebook-ink' : 'text-notebook-muted'}`}
           >
             <Pin className={`w-4 h-4 ${note.isPinned ? 'fill-notebook-ink' : ''}`} />
           </button>
@@ -2560,22 +2762,22 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           <div className="relative">
             <button
               type="button"
-              onClick={() => setShowColorPicker(!showColorPicker)}
+              onClick={() => setColorPickerAnchor((prev) => (prev === 'header' ? null : 'header'))}
               title="Color palette"
               aria-label="Change color"
-              className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-canvas/60 hover:text-notebook-ink"
+              className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
             >
               <Palette className="w-4 h-4" />
             </button>
-            {showColorPicker && (
+            {colorPickerAnchor === 'header' && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowColorPicker(false)} />
+                <div className="fixed inset-0 z-40" onClick={() => setColorPickerAnchor(null)} />
                 <div className="absolute top-12 right-0 z-50">
                   <ColorPicker
                     currentColor={note.color}
                     onSelectColor={(hex) => {
                       handleColorChange(hex);
-                      setShowColorPicker(false);
+                      setColorPickerAnchor(null);
                     }}
                   />
                 </div>
@@ -2600,7 +2802,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             onClick={handleToggleFullscreen}
             title={isFullscreen ? 'Exit full screen' : 'Full screen'}
             aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
-            className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-canvas/60 hover:text-notebook-ink"
+            className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
@@ -2611,7 +2813,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             onClick={onClose}
             title="Close"
             aria-label="Close"
-            className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-canvas/60 hover:text-notebook-ink"
+            className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
           >
             <X className="w-5 h-5" />
           </button>
@@ -2645,11 +2847,131 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             className={`flex-1 flex flex-col w-full pt-6 pb-20 transition-all duration-300 ease-in-out ${
               isFullWidth
                 ? 'w-full max-w-full px-8 sm:px-12 md:px-16'
-                : 'max-w-4xl mx-auto px-6 sm:px-8'
+                : 'max-w-4xl mx-auto px-4 sm:px-8'
             }`}
           >
-            {loading ? (
-              <div className="py-12 text-center text-xs text-notebook-muted">Loading blocks...</div>
+            <div
+              className={`edwrap grid gap-7 ${
+                isFullWidth
+                  ? 'grid-cols-1'
+                  : 'grid-cols-1 lg:grid-cols-[minmax(0,720px)_260px] justify-center'
+              }`}
+            >
+              <div className="min-w-0">
+                <article
+                  className="paper relative rounded-[22px] border border-notebook-line p-5 sm:p-9 shadow-[var(--shadow)] transition-colors duration-300"
+                  style={{ background: paperBg }}
+                >
+                  {/* Hero header inside .paper */}
+                  <div
+                    className={`hero tint -mx-1 mb-4 rounded-[18px] px-[18px] pt-[14px] pb-1 ${
+                      isColoredNote
+                        ? 'bg-white/55 dark:bg-transparent shadow-[inset_0_0_0_1px_rgba(0,0,0,0.05)] dark:shadow-none'
+                        : ''
+                    }`}
+                  >
+                    <input
+                      type="text"
+                      value={note.title}
+                      placeholder="Title"
+                      aria-label="Note title"
+                      onChange={(e) => handleTitleChange(e.target.value)}
+                      className="ttl mb-1.5 w-full border-none bg-transparent text-[clamp(22px,3vw,26px)] font-bold leading-tight tracking-[-0.025em] text-notebook-ink placeholder:text-notebook-muted focus:outline-none"
+                    />
+                    <div className="meta mb-3 flex flex-wrap items-center gap-2 text-[13px] text-notebook-muted">
+                      <span className="chip inline-flex items-center gap-1.5 rounded-full bg-notebook-soft px-2.5 py-0.5 text-[12.5px] text-notebook-ink">
+                        <i
+                          className="inline-block h-2 w-2 rounded-[3px]"
+                          style={{
+                            backgroundColor: noteSpace
+                              ? getSpaceDotColor(noteSpace.id)
+                              : 'var(--muted)',
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span>{noteSpace ? noteSpace.name : 'No space'}</span>
+                      </span>
+
+                      <span className="relative inline-block">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setColorPickerAnchor((prev) => (prev === 'hero' ? null : 'hero'))
+                          }
+                          aria-label="Note color"
+                          className="chip inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-notebook-soft px-2.5 py-0.5 text-[12.5px] text-notebook-ink transition hover:opacity-85"
+                        >
+                          <i
+                            className="inline-block h-2 w-2 rounded-full"
+                            style={{
+                              background:
+                                'conic-gradient(#ff7a8a,#ffd166,#6ee7b7,#7dd3fc,#c4b5fd,#ff7a8a)',
+                            }}
+                            aria-hidden="true"
+                          />
+                          <span>Color</span>
+                        </button>
+                        {colorPickerAnchor === 'hero' && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-40"
+                              onClick={() => setColorPickerAnchor(null)}
+                            />
+                            <div className="absolute left-0 top-9 z-50">
+                              <ColorPicker
+                                currentColor={note.color}
+                                onSelectColor={(hex) => {
+                                  handleColorChange(hex);
+                                  setColorPickerAnchor(null);
+                                }}
+                              />
+                            </div>
+                          </>
+                        )}
+                      </span>
+
+                      <span
+                        data-testid="hero-stat-tasks"
+                        className="stat inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium text-[var(--n-ink)]"
+                        style={{ backgroundColor: 'var(--n-lemon, #fff8b8)' }}
+                      >
+                        Tasks <b>{noteMetrics.doneTasks}/{noteMetrics.totalTasks}</b>
+                        <span className="pb inline-block h-1 w-[34px] overflow-hidden rounded-full bg-black/15">
+                          <i
+                            className="block h-full rounded-full bg-[var(--n-ink)] transition-all duration-300"
+                            style={{
+                              width: `${
+                                noteMetrics.totalTasks
+                                  ? Math.round((noteMetrics.doneTasks / noteMetrics.totalTasks) * 100)
+                                  : 0
+                              }%`,
+                            }}
+                          />
+                        </span>
+                      </span>
+
+                      <span
+                        data-testid="hero-stat-linked"
+                        className="stat inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium text-[var(--n-ink)]"
+                        style={{ backgroundColor: 'var(--n-lilac, #e9d5ff)' }}
+                      >
+                        <b>{noteMetrics.linkCount}</b> linked
+                      </span>
+
+                      <span
+                        data-testid="hero-stat-words"
+                        className="stat inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium text-[var(--n-ink)]"
+                        style={{ backgroundColor: 'var(--n-sky, #bae6fd)' }}
+                      >
+                        <b>{noteMetrics.wordCount}</b> words
+                      </span>
+
+                      <span>{formatEditedAgo(note.updatedAt)}</span>
+                    </div>
+                  </div>
+
+                  {loading ? (
+                    <div className="py-12 text-center text-xs text-notebook-muted">Loading blocks...</div>
             ) : (
               <div
                 className="space-y-1.5"
@@ -2800,7 +3122,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                                 historyMode ? { historyMode } : undefined,
                               )
                             }
-                            onSlashCommand={(opt) => handleSlashCommand(block.id, opt)}
+                            onSlashCommand={(opt, remainingText) =>
+                              handleSlashCommand(block.id, opt, remainingText)
+                            }
                             notes={allNotes}
                             onOpenNote={handleOpenNote}
                           />
@@ -2808,6 +3132,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                         {block.type === 'checklist' && (
                           <ChecklistBlock
                             content={parsedContent}
+                            autoFocusFirstItem={autoFocusChecklistBlockId === block.id}
                             onChange={(updated, historyMode) =>
                               handleBlockChange(
                                 block.id,
@@ -3010,12 +3335,70 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                 </p>
               )}
             </div>
+                </article>
 
-            {/* Backlinks panel */}
-            <BacklinksPanel
-              noteId={note.id}
-              onOpenNote={handleOpenNote}
-            />
+                {/* Backlinks panel on < lg viewports */}
+                <div className="mt-4 lg:hidden">
+                  <BacklinksPanel
+                    noteId={note.id}
+                    onOpenNote={handleOpenNote}
+                  />
+                </div>
+              </div>
+
+              {/* Desktop right rail (.side2) */}
+              {!isFullWidth && (
+                <aside
+                  className="side2 hidden lg:flex flex-col gap-3"
+                  aria-label="Note links and mentions"
+                >
+                  <BacklinksPanel
+                    noteId={note.id}
+                    onOpenNote={handleOpenNote}
+                    variant="rail"
+                  />
+                  <div className="bl glass rounded-[18px] border border-notebook-line bg-notebook-panel p-3.5">
+                    <h4 className="mb-2 text-xs font-semibold text-notebook-muted">
+                      Mentions
+                    </h4>
+                    {outgoingMentions.length === 0 ? (
+                      <p className="text-xs text-notebook-muted italic">
+                        No outgoing mentions.
+                      </p>
+                    ) : (
+                      <div className="space-y-1">
+                        {outgoingMentions.map((title) => {
+                          const targetNote = allNotes.find(
+                            (n) => (n.title || '').trim().toLowerCase() === title.toLowerCase()
+                          );
+                          return (
+                            <button
+                              key={title}
+                              type="button"
+                              onClick={() => {
+                                if (targetNote) {
+                                  handleOpenNote(targetNote.id);
+                                }
+                              }}
+                              className={`block w-full text-left px-2.5 py-2 rounded-[9px] text-sm text-notebook-ink transition ${
+                                targetNote
+                                  ? 'hover:bg-notebook-soft cursor-pointer'
+                                  : 'opacity-80 cursor-default'
+                              }`}
+                            >
+                              <span className="block font-medium truncate">{title}</span>
+                              <small className="block text-xs text-notebook-muted truncate">
+                                {`[[${title}]]`}
+                              </small>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </aside>
+              )}
+            </div>
             </div>
           </div>
 

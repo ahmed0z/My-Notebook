@@ -177,13 +177,13 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
         data-testid="in-note-sidebar"
         aria-label="Note folders and pages"
         role="navigation"
-        className="fixed sm:static top-0 bottom-0 left-0 z-40 sm:z-auto w-60 md:w-64 h-full bg-stone-50 dark:bg-stone-900 border-r border-stone-200/70 dark:border-stone-800/80 flex flex-col shrink-0 select-none overflow-hidden shadow-2xl sm:shadow-none transition-transform animate-in slide-in-from-left duration-200"
+        className="glass fixed sm:static top-0 bottom-0 left-0 z-40 sm:z-auto w-60 md:w-64 h-full bg-notebook-panel border-y-0 border-l-0 border-r border-notebook-line rounded-none sm:rounded-[18px] sm:border flex flex-col shrink-0 select-none overflow-hidden shadow-2xl sm:shadow-none transition-transform animate-in slide-in-from-left duration-200"
       >
       {/* Header */}
-      <div className="flex items-center justify-between px-3.5 py-3 border-b border-stone-200/50 dark:border-stone-800/50">
+      <div className="flex items-center justify-between px-3.5 py-3 border-b border-notebook-line">
         <div className="flex items-center gap-1.5">
-          <Layers className="w-3.5 h-3.5 text-stone-500" />
-          <span className="text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wider">
+          <Layers className="w-3.5 h-3.5 text-notebook-muted" />
+          <span className="text-xs font-semibold text-notebook-ink uppercase tracking-wider">
             Workspace
           </span>
         </div>
@@ -193,7 +193,7 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
             title="Create note"
             aria-label="Create note"
             onClick={() => onCreateNote(null)}
-            className="p-1 rounded-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+            className="p-1 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
