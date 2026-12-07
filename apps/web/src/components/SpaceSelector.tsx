@@ -8,6 +8,7 @@ import {
   Trash2,
   Layers,
   FileText,
+  FilePlus2,
   Check,
   X
 } from 'lucide-react';
@@ -33,6 +34,7 @@ export interface SpaceSelectorProps {
   notes?: NoteDto[];
   selectedNoteId?: string | null;
   onSelectNote?: (note: NoteDto) => void;
+  onCreateNote?: (spaceId?: string | null) => void;
 }
 
 interface SpaceNode {
@@ -66,7 +68,8 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
   onDeleteSpace,
   notes = [],
   selectedNoteId = null,
-  onSelectNote
+  onSelectNote,
+  onCreateNote
 }) => {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const [creatingUnderParentId, setCreatingUnderParentId] = useState<string | null | undefined>(undefined);
@@ -254,7 +257,28 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
           </div>
 
           {!isEditing && (
-            <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
+            <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
+              {onCreateNote && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (isCollapsed) {
+                      setCollapsedIds(prev => {
+                        const next = new Set(prev);
+                        next.delete(space.id);
+                        return next;
+                      });
+                    }
+                    onCreateNote(space.id);
+                  }}
+                  title={`New note in ${space.name}`}
+                  aria-label={`New note in ${space.name}`}
+                  className="p-1 rounded text-stone-400 hover:text-[var(--accent)] hover:bg-stone-300/40 dark:hover:bg-stone-700/50"
+                >
+                  <FilePlus2 className="w-3 h-3" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={(e) => handleStartCreate(space.id, e)}

@@ -311,6 +311,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
                   notes={activeNotes}
                   selectedNoteId={selectedNoteId}
                   onSelectNote={handleNoteClick}
+                  onCreateNote={onCreateNote}
                 />
                 {unassignedNotes.length > 0 && (
                   <div className="pt-2">
