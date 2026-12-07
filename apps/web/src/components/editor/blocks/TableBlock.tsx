@@ -1515,7 +1515,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
           <div className="flex items-stretch">
             <div
               ref={tableBoxRef}
-              className={`relative rounded-[18px] border border-notebook-line bg-notebook-solid ${fitToWidth ? 'flex-1' : ''}`}
+              className={`relative rounded-[10px] border border-notebook-line bg-notebook-solid ${fitToWidth ? 'flex-1' : ''}`}
             >
               <table
                 ref={tableElRef}
@@ -1560,15 +1560,15 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                           onMouseDown={(e) => handleCellMouseDown(e, -1, ci)}
                           onMouseEnter={() => handleCellMouseEnter(-1, ci)}
                           className={`table-header-cell p-0 align-top text-left relative ${cellBorderClass} ${
-                            ci === 0 ? 'rounded-tl-[17px]' : ''
+                            ci === 0 ? 'rounded-tl-[9px]' : ''
                           } ${
-                            ci === columns.length - 1 ? 'border-r-0 rounded-tr-[17px]' : ''
+                            ci === columns.length - 1 ? 'border-r-0 rounded-tr-[9px]' : ''
                           } ${
                             rows.length === 0 ? 'border-b-0' : ''
                           } ${
-                            rows.length === 0 && ci === 0 ? 'rounded-bl-[17px]' : ''
+                            rows.length === 0 && ci === 0 ? 'rounded-bl-[9px]' : ''
                           } ${
-                            rows.length === 0 && ci === columns.length - 1 ? 'rounded-br-[17px]' : ''
+                            rows.length === 0 && ci === columns.length - 1 ? 'rounded-br-[9px]' : ''
                           } transition-colors ${
                             !boxShadow ? 'focus-within:shadow-[inset_0_0_0_2px_var(--accent)]' : ''
                           } ${
@@ -1668,9 +1668,9 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                               } ${
                                 ri === rows.length - 1 ? 'border-b-0' : ''
                               } ${
-                                ri === rows.length - 1 && ci === 0 ? 'rounded-bl-[17px]' : ''
+                                ri === rows.length - 1 && ci === 0 ? 'rounded-bl-[9px]' : ''
                               } ${
-                                ri === rows.length - 1 && ci === columns.length - 1 ? 'rounded-br-[17px]' : ''
+                                ri === rows.length - 1 && ci === columns.length - 1 ? 'rounded-br-[9px]' : ''
                               } transition-colors ${
                                 !boxShadow ? 'focus-within:shadow-[inset_0_0_0_2px_var(--accent)]' : ''
                               } ${
