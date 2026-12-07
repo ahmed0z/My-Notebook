@@ -98,12 +98,12 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                             className={`ck flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] text-[10px] font-bold transition-colors ${
                               it.checked
                                 ? 'on border-[var(--yellow)] bg-[var(--yellow)] text-[#1c1c1e]'
-                                : 'border-stone-500 dark:border-stone-400 bg-transparent text-transparent'
+                                : 'border-stone-600 dark:border-stone-400 bg-transparent text-transparent'
                             }`}
                           >
                             {it.checked ? '✓' : ''}
                           </span>
-                          <span className={`line-clamp-1 ${it.checked ? 'line-through text-stone-700 dark:text-stone-300' : ''}`}>{it.text}</span>
+                          <span className={`line-clamp-1 ${it.checked ? 'line-through text-stone-800 dark:text-stone-200' : ''}`}>{it.text}</span>
                         </div>
                       ))}
                     </div>
@@ -113,7 +113,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                   const cols = Array.isArray(parsed.columns) ? parsed.columns.slice(0, 2) : [];
                   const rows = Array.isArray(parsed.rows) ? parsed.rows.slice(0, 2) : [];
                   if (cols.length === 0) {
-                    return <p key={b.id} className="text-xs italic text-stone-500 dark:text-stone-400">Empty table</p>;
+                    return <p key={b.id} className="text-xs italic text-stone-800 dark:text-stone-300">Empty table</p>;
                   }
                   const getColLabel = (col: any, idx: number) =>
                     typeof col === 'string' ? (col || `Col ${idx + 1}`) : (col?.name || `Col ${idx + 1}`);
@@ -185,7 +185,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                   const leftFirst = Array.isArray(parsed.left) ? parsed.left[0] : null;
                   const rightFirst = Array.isArray(parsed.right) ? parsed.right[0] : null;
                   const renderColPreview = (nb: any) => {
-                    if (!nb) return <span className="text-stone-400 dark:text-stone-500 italic">Empty</span>;
+                    if (!nb) return <span className="text-stone-800 dark:text-stone-400 italic">Empty</span>;
                     const c = nb.content || {};
                     if (nb.type === 'text') return <span className="line-clamp-2">{c.text || '...'}</span>;
                     if (nb.type === 'checklist') return <span className="line-clamp-1">{c.items?.[0]?.text || 'Checklist'}</span>;
@@ -195,7 +195,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                     return null;
                   };
                   return (
-                    <div key={b.id} className="grid grid-cols-2 gap-1.5 text-xs text-stone-600 dark:text-stone-300">
+                    <div key={b.id} className="grid grid-cols-2 gap-1.5 text-xs text-stone-800 dark:text-stone-200">
                       <div className="min-w-0 pr-1 border-r border-stone-200/70 dark:border-stone-700/70">
                         {renderColPreview(leftFirst)}
                       </div>
@@ -212,7 +212,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
             })}
           </div>
         ) : (
-          <p className="text-xs italic text-stone-600 dark:text-stone-300">Empty note</p>
+          <p className="text-xs italic text-stone-800 dark:text-stone-200">Empty note</p>
         )}
       </div>
 

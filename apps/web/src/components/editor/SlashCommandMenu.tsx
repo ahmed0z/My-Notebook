@@ -136,6 +136,7 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
       if (filtered.length === 0) {
         if (e.key === 'Escape') {
           e.preventDefault();
+          e.stopPropagation();
           onClose();
         }
         return;
