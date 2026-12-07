@@ -7,6 +7,7 @@ export interface SearchBarProps {
   debounceMs?: number;
   className?: string;
   onSearch: (query: string) => void;
+  onOpenCommandPalette?: () => void;
 }
 
 export const SearchBar: React.FC<SearchBarProps> = ({
@@ -14,7 +15,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   placeholder = 'Search notes...',
   debounceMs = 300,
   className = '',
-  onSearch
+  onSearch,
+  onOpenCommandPalette
 }) => {
   const [query, setQuery] = useState(value);
   const isFirstRender = useRef(true);
@@ -64,7 +66,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
   return (
     <div className={`relative flex items-center w-full ${className}`}>
-      <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <Search className="w-4 h-4 text-notebook-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       <input
         type="text"
         role="textbox"
@@ -72,16 +74,25 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         value={query}
         placeholder={placeholder}
         onChange={(e) => setQuery(e.target.value)}
-        className="w-full pl-9 pr-8 py-1.5 rounded-xl bg-stone-100/80 dark:bg-stone-800 border border-transparent dark:border-stone-700 text-sm text-stone-800 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-stone-400/20 transition"
+        className="w-full pl-9 pr-16 py-2 rounded-[14px] glass bg-notebook-panel border border-notebook-line text-sm text-notebook-ink placeholder:text-notebook-muted focus:outline-none focus:border-notebook-accent focus:ring-2 focus:ring-notebook-accent/20 transition"
       />
-      {query && (
+      {query ? (
         <button
           type="button"
           onClick={handleClear}
           aria-label="Clear search"
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 transition"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-notebook-muted hover:text-notebook-ink transition"
         >
           <X className="w-3.5 h-3.5" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          aria-label="Open command palette"
+          className="hidden sm:inline-flex items-center absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-[6px] bg-notebook-soft text-[11px] font-medium text-notebook-muted hover:text-notebook-ink transition"
+        >
+          <kbd className="font-sans">Ctrl K</kbd>
         </button>
       )}
     </div>

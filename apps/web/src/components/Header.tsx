@@ -14,6 +14,7 @@ export interface HeaderProps {
   onToggleSideMenu?: () => void;
   activeSpace?: SpaceDto | null;
   onBackToAllNotes?: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -24,14 +25,15 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSideMenu,
   activeSpace,
   onBackToAllNotes,
+  onOpenCommandPalette,
 }) => {
   const { isDark, toggleTheme } = useTheme();
   const { avatarUrl: contextAvatarUrl } = useAuth();
   const activeAvatar = avatarUrl !== undefined ? avatarUrl : contextAvatarUrl;
 
   return (
-    <header className="sticky top-0 z-10 bg-notebook-surface border-b border-notebook-border px-4 py-3 sm:px-6 lg:px-8 transition-colors">
-      <div className="w-full flex items-center justify-between gap-3 sm:gap-4">
+    <header className="sticky top-0 z-10 px-4 py-3 sm:px-6 lg:px-8 transition-colors">
+      <div className="w-full flex items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2 min-w-0">
           {onToggleSideMenu && (
             <button
@@ -39,7 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onToggleSideMenu}
               title="Open menu"
               aria-label="Open menu"
-              className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-canvas transition shrink-0"
+              className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -51,7 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onBackToAllNotes}
               title="Back to All Notes"
               aria-label="Back to All Notes"
-              className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-canvas transition shrink-0 mr-1"
+              className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -59,12 +61,12 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div className="flex items-center gap-2 min-w-0">
             {activeSpace ? (
-              <>
-                <Folder className="w-5 h-5 text-amber-500 shrink-0" />
-                <h1 className="text-xl font-bold tracking-tight text-notebook-ink truncate max-w-[200px] sm:max-w-xs">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-[14px] glass min-w-0">
+                <Folder className="w-4 h-4 text-amber-500 shrink-0" />
+                <h1 className="text-sm font-semibold tracking-tight text-notebook-ink truncate max-w-[160px] sm:max-w-xs">
                   {activeSpace.name}
                 </h1>
-              </>
+              </div>
             ) : (
               <div className="flex items-center gap-2">
                 <img src="/logo.png" alt="NoteBook" className="w-9 h-9 rounded-lg shrink-0 object-contain" />
@@ -76,17 +78,17 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        <div className="min-w-0 flex-1 max-w-md mx-2 sm:mx-4">
-          <SearchBar onSearch={onSearch} />
+        <div className="min-w-0 flex-1 max-w-[560px] mx-1 sm:mx-3">
+          <SearchBar onSearch={onSearch} onOpenCommandPalette={onOpenCommandPalette} />
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={toggleTheme}
             title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-canvas transition"
+            className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0"
           >
             {isDark ? (
               <Sun className="w-4 h-4 text-amber-400" />
@@ -96,7 +98,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {username && (
-            <div className="flex items-center gap-1.5 py-1 px-2 rounded-xl bg-notebook-canvas border border-notebook-border">
+            <div className="flex items-center gap-1.5 py-1.5 px-2.5 rounded-[14px] glass">
               <Avatar avatarUrl={activeAvatar} username={username} size="sm" />
               <span className="text-xs font-medium text-notebook-ink hidden sm:inline">
                 {username}
@@ -109,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onLogout}
             title="Sign out"
             aria-label="Sign out"
-            className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-canvas transition"
+            className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0"
           >
             <LogOut className="w-4 h-4" />
           </button>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './context/AuthContext';
-import { ThemeProvider } from './context/ThemeContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { SettingsProvider } from './context/SettingsContext';
 import { SetupPage } from './pages/SetupPage';
 import { LoginPage } from './pages/LoginPage';
@@ -9,6 +9,7 @@ import { ArchivePage } from './pages/ArchivePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SideMenu } from './components/SideMenu';
 import { MobileTabBar } from './components/MobileTabBar';
+import { CommandPalette } from './components/CommandPalette';
 import { BlockEditorModal } from './components/editor/BlockEditorModal';
 import { ApiClient } from './api/client';
 import { NoteDto, SpaceDto } from '@notebook/shared';
@@ -16,12 +17,14 @@ import { Loader2 } from 'lucide-react';
 
 export const AppContent: React.FC = () => {
   const { token, isConfigured, isLoading, serverWaking } = useAuth();
+  const { toggleTheme } = useTheme();
   const [notes, setNotes] = useState<NoteDto[]>([]);
   const [spaces, setSpaces] = useState<SpaceDto[]>([]);
   const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
   const [notesLoading, setNotesLoading] = useState(true);
   const [selectedNote, setSelectedNote] = useState<NoteDto | null>(null);
   const [activePage, setActivePage] = useState<'home' | 'archive' | 'settings'>('home');
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [sideMenuOpen, setSideMenuOpen] = useState(() => {
     try {
       const saved = localStorage.getItem('notebook_master_sidebar_open');
@@ -48,6 +51,9 @@ export const AppContent: React.FC = () => {
       if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
         e.preventDefault();
         toggleSideMenu();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen(prev => !prev);
       }
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
@@ -273,6 +279,23 @@ export const AppContent: React.FC = () => {
           setSelectedNote(null);
         }}
         onNewNote={() => handleCreateNoteInSpace(activeSpaceId)}
+      />
+
+      <CommandPalette
+        isOpen={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        notes={notes}
+        spaces={spaces}
+        onSelectNote={(note) => {
+          setSelectedNote(note);
+          setActivePage('home');
+        }}
+        onCreateNote={() => handleCreateNoteInSpace(activeSpaceId)}
+        onToggleTheme={toggleTheme}
+        onNavigate={(page) => {
+          setActivePage(page);
+          setSelectedNote(null);
+        }}
       />
     </div>
   );

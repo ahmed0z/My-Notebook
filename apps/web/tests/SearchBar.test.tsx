@@ -124,12 +124,12 @@ describe('SearchBar (Web)', () => {
     expect(handleSearch2).not.toHaveBeenCalled();
   });
 
-  it('includes required dark mode Tailwind classes', () => {
+  it('includes required glass token Tailwind classes', () => {
     render(<SearchBar onSearch={() => {}} />);
     const input = screen.getByRole('textbox', { name: /search/i });
 
-    expect(input.className).toContain('dark:bg-stone-800');
-    expect(input.className).toContain('dark:border-stone-700');
-    expect(input.className).toContain('dark:text-stone-100');
+    expect(input.className).toContain('bg-notebook-panel');
+    expect(input.className).toContain('border-notebook-line');
+    expect(input.className).toContain('text-notebook-ink');
   });
 });
