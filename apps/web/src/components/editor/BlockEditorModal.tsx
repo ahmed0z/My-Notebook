@@ -3408,10 +3408,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   return (
     <div
       data-testid={isMaxOrEmbedded ? undefined : 'modal-editor-backdrop'}
-      className={`absolute inset-0 z-30 flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+      className={`absolute inset-0 z-30 transition-[background-color,backdrop-filter] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
         isMaxOrEmbedded
-          ? 'p-0 md:p-3 bg-transparent pointer-events-none'
-          : 'p-2 sm:p-4 md:p-6 bg-black/40 backdrop-blur-sm'
+          ? 'bg-black/0 pointer-events-none'
+          : 'bg-black/40 backdrop-blur-sm'
       }`}
       onClick={isMaxOrEmbedded ? undefined : onClose}
     >
@@ -3419,10 +3419,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties}
-        className={`animate-note-enter pointer-events-auto flex flex-col overflow-hidden note-glass-body transition-[width,height,max-width,border-radius,inset,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+        className={`animate-note-enter absolute inset-0 z-30 m-auto pointer-events-auto flex flex-col overflow-hidden note-glass-body transition-[width,height,max-width,border-radius,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
           isMaxOrEmbedded
-            ? 'absolute inset-0 z-30 w-full h-full max-w-none rounded-none md:inset-3 md:w-auto md:h-auto md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)]'
-            : 'relative h-[90vh] w-full max-w-4xl rounded-2xl border border-notebook-line shadow-2xl'
+            ? 'w-full h-full max-w-none rounded-none md:w-[calc(100%-1.5rem)] md:h-[calc(100%-1.5rem)] md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)]'
+            : 'h-[90vh] w-[calc(100%-1.5rem)] max-w-4xl rounded-2xl border border-notebook-line shadow-2xl'
         } ${isLightDarkBg ? 'dark' : ''}`}
       >
         {dialogContent}

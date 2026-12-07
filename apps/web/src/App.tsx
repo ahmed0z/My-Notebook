@@ -239,6 +239,7 @@ export const AppContent: React.FC = () => {
               onNoteDeleted={handleDeleteNote}
               onBack={() => setActivePage('home')}
               onToggleSideMenu={toggleSideMenu}
+              onOpenCommandPalette={() => setCommandPaletteOpen(true)}
             />
           )}
 
