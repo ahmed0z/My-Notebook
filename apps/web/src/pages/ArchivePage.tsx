@@ -3,7 +3,7 @@ import { NoteDto } from '@notebook/shared';
 import { ApiClient } from '../api/client';
 import { NoteGrid } from '../components/NoteGrid';
 import { Header } from '../components/Header';
-import { Archive, ArrowLeft, Loader2 } from 'lucide-react';
+import { Archive, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export interface ArchivePageProps {
@@ -140,28 +140,15 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
         username={username}
         onLogout={logout}
         onToggleSideMenu={onToggleSideMenu}
+        onBackToAllNotes={onBack}
+        backLabel="Back to notes"
+        sectionLabel="Archive"
+        sectionIcon={<Archive className="w-4 h-4 text-[var(--accent)] shrink-0" aria-hidden="true" />}
         onOpenCommandPalette={onOpenCommandPalette}
       />
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[1160px] px-4 pb-12 pt-3 sm:px-6 lg:px-8">
-        <div className="mb-6 flex items-center gap-3">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              title="Back to notes"
-              aria-label="Back to notes"
-              className="w-[38px] h-[38px] rounded-[12px] glass flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-          )}
-          <Archive className="w-6 h-6 text-[var(--accent)] shrink-0" aria-hidden="true" />
-          <h1 className="text-[clamp(26px,3.6vw,34px)] font-bold leading-tight tracking-tight text-[var(--ink)]">
-            Archive
-          </h1>
-        </div>
 
         {loading ? (
           <div className="flex flex-col items-center justify-center gap-2 py-20 text-[var(--muted)]">

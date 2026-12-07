@@ -14,6 +14,9 @@ export interface HeaderProps {
   onToggleSideMenu?: () => void;
   activeSpace?: SpaceDto | null;
   onBackToAllNotes?: () => void;
+  backLabel?: string;
+  sectionLabel?: string;
+  sectionIcon?: React.ReactNode;
   onOpenCommandPalette?: () => void;
 }
 
@@ -25,6 +28,9 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSideMenu,
   activeSpace,
   onBackToAllNotes,
+  backLabel = 'Back to All Notes',
+  sectionLabel,
+  sectionIcon,
   onOpenCommandPalette,
 }) => {
   const { isDark, toggleTheme } = useTheme();
@@ -47,12 +53,12 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {activeSpace && onBackToAllNotes && (
+          {(activeSpace || sectionLabel) && onBackToAllNotes && (
             <button
               type="button"
               onClick={onBackToAllNotes}
-              title="Back to All Notes"
-              aria-label="Back to All Notes"
+              title={backLabel}
+              aria-label={backLabel}
               className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -65,6 +71,13 @@ export const Header: React.FC<HeaderProps> = ({
                 <Folder className="w-4 h-4 text-amber-500 shrink-0" />
                 <h1 className="text-sm font-semibold tracking-tight text-notebook-ink truncate max-w-[160px] sm:max-w-xs">
                   {activeSpace.name}
+                </h1>
+              </div>
+            ) : sectionLabel ? (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-[14px] glass min-w-0">
+                {sectionIcon}
+                <h1 className="text-sm font-semibold tracking-tight text-notebook-ink truncate max-w-[160px] sm:max-w-xs">
+                  {sectionLabel}
                 </h1>
               </div>
             ) : (

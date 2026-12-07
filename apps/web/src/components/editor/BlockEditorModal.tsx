@@ -3406,15 +3406,14 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const isMaxOrEmbedded = isFullscreen || isEmbedded;
 
   return (
-    <div
-      data-testid={isMaxOrEmbedded ? undefined : 'modal-editor-backdrop'}
-      className={`absolute inset-0 z-30 transition-[background-color,backdrop-filter] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-        isMaxOrEmbedded
-          ? 'bg-black/0 pointer-events-none'
-          : 'bg-black/40 backdrop-blur-sm'
-      }`}
-      onClick={isMaxOrEmbedded ? undefined : onClose}
-    >
+    <div className="absolute inset-0 z-30 pointer-events-none">
+      <div
+        data-testid={isMaxOrEmbedded ? undefined : 'modal-editor-backdrop'}
+        className={`absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          isMaxOrEmbedded ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+        }`}
+        onClick={isMaxOrEmbedded ? undefined : onClose}
+      />
       <div
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
