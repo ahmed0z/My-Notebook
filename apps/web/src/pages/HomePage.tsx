@@ -235,15 +235,6 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[1160px] px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8">
-        <div className="mb-6">
-          <h1 className="text-[clamp(30px,4.2vw,40px)] font-bold leading-tight tracking-tight text-notebook-ink">
-            Good {timeOfDay}, {username || 'there'}
-          </h1>
-          <p className="mt-1.5 text-base text-notebook-muted">
-            You have {pinnedCount} pinned notes and {openTasksCount} open tasks.
-          </p>
-        </div>
-
         <QuickCaptureBar onCreate={handleCreate} />
 
         {loading || searchLoading ? (
@@ -276,14 +267,14 @@ export const HomePage: React.FC<HomePageProps> = ({
         ) : (
           <>
             {!activeSpaceId && spaces.length > 0 && (
-              <section aria-labelledby="recent-folders-heading" className="mb-10">
-                <div className="mb-4 flex items-center gap-2">
-                  <Folder className="h-5 w-5 text-notebook-focus" aria-hidden="true" />
-                  <h2 id="recent-folders-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
-                    Recent folders
+              <section aria-labelledby="recent-folders-heading" className="mb-6">
+                <div className="mb-2.5 flex items-center gap-1.5">
+                  <Folder className="h-3.5 w-3.5 text-notebook-focus" aria-hidden="true" />
+                  <h2 id="recent-folders-heading" className="text-xs font-semibold uppercase tracking-wider text-notebook-muted">
+                    Folders
                   </h2>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                <div className="flex flex-wrap items-center gap-2">
                   {spaces.map((space, index) => {
                     const noteCount = notes.filter((note) => note.spaceId === space.id).length;
                     const folderColor = FOLDER_CARD_COLORS[index % FOLDER_CARD_COLORS.length];
@@ -297,21 +288,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                           '--notebook-card-light-bg': getNoteCardColor(folderColor, false),
                           '--notebook-card-dark-bg': getNoteCardColor(folderColor, true),
                         } as React.CSSProperties}
-                        className="glass group flex min-h-20 min-w-0 items-center gap-3 rounded-2xl border border-notebook-line bg-[var(--notebook-card-light-bg)] p-3 text-left shadow-[var(--shadow)] transition hover:-translate-y-0.5 hover:border-notebook-accent hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-notebook-focus motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)]"
+                        className="glass group inline-flex max-w-[220px] min-w-0 items-center gap-2 rounded-full border border-notebook-line bg-[var(--notebook-card-light-bg)] px-3 py-1.5 text-xs text-left shadow-sm transition hover:-translate-y-0.5 hover:border-notebook-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-notebook-focus motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)]"
                       >
-                        <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black/5 text-notebook-ink dark:bg-white/10">
-                          <Folder className="h-5 w-5" aria-hidden="true" />
-                          <span
-                            className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white/80 dark:ring-black/40"
-                            style={{ backgroundColor: getSpaceDotColor(space.id) }}
-                            aria-hidden="true"
-                          />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold text-notebook-ink">{space.name}</span>
-                          <span className="mt-1 block text-xs text-stone-700 dark:text-stone-200">
-                            {noteCount} {noteCount === 1 ? 'note' : 'notes'}
-                          </span>
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-[3px]"
+                          style={{ backgroundColor: getSpaceDotColor(space.id) }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate font-semibold text-notebook-ink">{space.name}</span>
+                        <span className="shrink-0 text-[11px] text-stone-700 dark:text-stone-200">
+                          {noteCount} {noteCount === 1 ? 'note' : 'notes'}
                         </span>
                       </button>
                     );

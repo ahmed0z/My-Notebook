@@ -2859,18 +2859,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
               }`}
             >
               <div className="min-w-0">
-                <article
-                  className="paper relative rounded-[22px] border border-notebook-line p-5 sm:p-9 shadow-[var(--shadow)] transition-colors duration-300"
-                  style={{ background: paperBg }}
-                >
+                <article className="paper relative transition-colors duration-300">
                   {/* Hero header inside .paper */}
-                  <div
-                    className={`hero tint -mx-1 mb-4 rounded-[18px] px-[18px] pt-[14px] pb-1 ${
-                      isColoredNote
-                        ? 'bg-white/55 dark:bg-transparent shadow-[inset_0_0_0_1px_rgba(0,0,0,0.05)] dark:shadow-none'
-                        : ''
-                    }`}
-                  >
+                  <div className="hero mb-4 pt-1 pb-1">
                     <input
                       type="text"
                       value={note.title}
@@ -3428,7 +3419,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{ backgroundColor: modalBg }}
-        className="absolute inset-0 z-30 w-full h-full rounded-none border-0 shadow-none flex flex-col overflow-hidden transition-all duration-200"
+        className="absolute inset-0 z-30 w-full h-full rounded-none border-0 shadow-none flex flex-col overflow-hidden backdrop-blur-[26px] saturate-[1.6] transition-all duration-200"
       >
         {dialogContent}
       </div>
@@ -3445,7 +3436,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{ backgroundColor: modalBg }}
-        className="relative flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-notebook-border shadow-2xl transition-all duration-200"
+        className="relative flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-notebook-line backdrop-blur-[26px] saturate-[1.6] shadow-2xl transition-all duration-200"
       >
         {dialogContent}
       </div>

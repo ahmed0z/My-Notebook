@@ -238,7 +238,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
             : 'fixed top-0 bottom-0 left-0 p-3 w-[284px] -translate-x-full'
         }`}
       >
-        <div className="glass h-full w-full md:w-[260px] rounded-[22px] p-4 shadow-[var(--shadow)] flex flex-col gap-[18px] text-[var(--ink)] overflow-hidden">
+        <div className="glass isolate h-full w-full md:w-[260px] rounded-[22px] p-4 shadow-[var(--shadow)] dark:bg-[rgba(14,15,19,0.6)] flex flex-col gap-[18px] text-[var(--ink)]">
           {/* Brand Header */}
           <div className="brand flex items-center justify-between px-1">
             <div className="flex items-center gap-2.5">

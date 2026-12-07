@@ -1490,6 +1490,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
   const headerCellFill = 'bg-notebook-soft';
   const selectedCellFill = 'bg-[#2383E2]/10 dark:bg-[#2383E2]/20';
   const gridBorderClass = 'border border-stone-200/90 dark:border-notebook-line';
+  const cellBorderClass = 'border-b border-r border-stone-200/90 dark:border-notebook-line';
 
   return (
     <div
@@ -1518,7 +1519,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
             >
               <table
                 ref={tableElRef}
-                className="border-collapse table-fixed text-sm"
+                className="border-separate border-spacing-0 table-fixed text-sm"
                 style={
                   fitToWidth
                     ? { width: '100%', minWidth: `${totalColWidth}px` }
@@ -1558,7 +1559,17 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                           }}
                           onMouseDown={(e) => handleCellMouseDown(e, -1, ci)}
                           onMouseEnter={() => handleCellMouseEnter(-1, ci)}
-                          className={`table-header-cell p-0 align-top text-left relative ${gridBorderClass} transition-colors ${
+                          className={`table-header-cell p-0 align-top text-left relative ${cellBorderClass} ${
+                            ci === 0 ? 'rounded-tl-[17px]' : ''
+                          } ${
+                            ci === columns.length - 1 ? 'border-r-0 rounded-tr-[17px]' : ''
+                          } ${
+                            rows.length === 0 ? 'border-b-0' : ''
+                          } ${
+                            rows.length === 0 && ci === 0 ? 'rounded-bl-[17px]' : ''
+                          } ${
+                            rows.length === 0 && ci === columns.length - 1 ? 'rounded-br-[17px]' : ''
+                          } transition-colors ${
                             !boxShadow ? 'focus-within:shadow-[inset_0_0_0_2px_var(--accent)]' : ''
                           } ${
                             isSelected
@@ -1652,7 +1663,15 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                               }}
                               onMouseDown={(e) => handleCellMouseDown(e, ri, ci)}
                               onMouseEnter={() => handleCellMouseEnter(ri, ci)}
-                              className={`table-data-cell p-0 align-top relative ${gridBorderClass} transition-colors ${
+                              className={`table-data-cell p-0 align-top relative ${cellBorderClass} ${
+                                ci === columns.length - 1 ? 'border-r-0' : ''
+                              } ${
+                                ri === rows.length - 1 ? 'border-b-0' : ''
+                              } ${
+                                ri === rows.length - 1 && ci === 0 ? 'rounded-bl-[17px]' : ''
+                              } ${
+                                ri === rows.length - 1 && ci === columns.length - 1 ? 'rounded-br-[17px]' : ''
+                              } transition-colors ${
                                 !boxShadow ? 'focus-within:shadow-[inset_0_0_0_2px_var(--accent)]' : ''
                               } ${
                                 isSelected

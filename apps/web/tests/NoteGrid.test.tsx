@@ -17,7 +17,7 @@ describe('NoteGrid', () => {
     expect(screen.getByText('Regular Note')).toBeInTheDocument();
   });
 
-  it('renders HomePage greeting hero with pinned and open-task summary', () => {
+  it('renders HomePage notes and compact QuickCaptureBar without a greeting heading', () => {
     const notes: NoteDto[] = [
       {
         id: '1',
@@ -28,30 +28,13 @@ describe('NoteGrid', () => {
         isArchived: false,
         createdAt: '',
         updatedAt: '',
-        blocks: [
-          {
-            id: 'b1',
-            noteId: '1',
-            type: 'checklist',
-            content: {
-              items: [
-                { id: 'i1', text: 'Open task 1', checked: false },
-                { id: 'i2', text: 'Done task', checked: true },
-                { id: 'i3', text: 'Open task 2', checked: false },
-              ],
-            },
-            position: 0,
-            createdAt: '',
-            updatedAt: '',
-          },
-        ],
       },
     ];
 
     render(<HomePage notes={notes} onSelectNote={() => {}} />);
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Good (morning|afternoon|evening), /);
-    expect(screen.getByText('You have 1 pinned notes and 2 open tasks.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(screen.getByText('Pinned Note')).toBeInTheDocument();
   });
 
   it('renders .mini 2-column table preview and rounded-full checklist indicators on NoteCard', () => {

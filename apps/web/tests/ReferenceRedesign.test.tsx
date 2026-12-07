@@ -132,8 +132,8 @@ describe('HomePage note workspace', () => {
     const classFolder = screen.getByRole('button', { name: 'Open folder Class Notes' });
     const bookFolder = screen.getByRole('button', { name: 'Open folder Book Lists' });
     const longNameFolder = screen.getByRole('button', { name: 'Open folder 日本語の長いフォルダー名 Personal Archive' });
-    expect(movieFolder).toHaveClass('min-h-20', 'p-3');
-    expect(longNameFolder).toHaveClass('min-h-20', 'p-3');
+    expect(movieFolder).toHaveClass('rounded-full', 'px-3', 'py-1.5');
+    expect(longNameFolder).toHaveClass('rounded-full', 'px-3', 'py-1.5');
     expect(within(longNameFolder).getByText('日本語の長いフォルダー名 Personal Archive')).toHaveClass('truncate');
     expect(movieFolder.style.getPropertyValue('--notebook-card-light-bg')).toBe('#aeccdc');
     expect(classFolder.style.getPropertyValue('--notebook-card-light-bg')).toBe('#faafa8');
