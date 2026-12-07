@@ -18,7 +18,7 @@ export const QuickCaptureBar: React.FC<QuickCaptureBarProps> = ({ onCreate }) =>
   return (
     <form
       onSubmit={handleSubmit}
-      className="capture mx-auto mb-8 flex w-full max-w-2xl items-center gap-2 rounded-2xl border border-notebook-line bg-notebook-solid p-2 shadow-[var(--shadow)] backdrop-blur-[26px] saturate-[1.6] transition-shadow focus-within:ring-4 focus-within:ring-notebook-accent/20 motion-reduce:transition-none"
+      className="capture mx-auto mb-5 flex w-full max-w-2xl items-center gap-2 rounded-2xl border border-notebook-line bg-notebook-solid p-2 shadow-[var(--shadow)] backdrop-blur-[26px] saturate-[1.6] transition-shadow motion-reduce:transition-none"
     >
       <input
         type="text"

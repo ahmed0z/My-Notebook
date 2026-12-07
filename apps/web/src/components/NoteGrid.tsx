@@ -40,7 +40,7 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
       {pinnedNotes.length > 0 && (
         <section aria-labelledby="pinned-notes-heading">
           <h3 id="pinned-notes-heading" className="lbl mb-3 flex items-center gap-1.5 px-1 text-[13px] font-semibold text-notebook-muted">
-            <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+            <Pin className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
             <span>Pinned</span>
           </h3>
           <div className="masonry-grid">

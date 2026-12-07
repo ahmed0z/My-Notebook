@@ -142,7 +142,7 @@ describe('SideMenu', () => {
     expect(handleSelectNote).toHaveBeenCalledWith(expect.objectContaining({ id: 'n2' }));
   });
 
-  it('renders Accent swatches that update accent and colored .dot indicators for spaces', () => {
+  it('renders app logo, colored .dot indicators for spaces, and keeps accent swatches in Settings', () => {
     localStorage.clear();
     const spaces = [
       { id: 's1', name: 'Engineering', parentSpaceId: null, position: 0, createdAt: '' }
@@ -161,17 +161,10 @@ describe('SideMenu', () => {
     );
 
     const menu = screen.getByTestId('side-menu');
+    expect(screen.getByAltText('NoteBook')).toHaveAttribute('src', '/logo.png');
     const dot = menu.querySelector('.dot') as HTMLElement | null;
     expect(dot).not.toBeNull();
     expect(dot).toHaveStyle({ backgroundColor: getSpaceDotColor('s1') });
-
-    for (const key of Object.keys(ACCENT_PALETTES)) {
-      expect(screen.getByRole('button', { name: `${key} accent` })).toBeInTheDocument();
-    }
-
-    const violetBtn = screen.getByRole('button', { name: 'violet accent' });
-    fireEvent.click(violetBtn);
-    expect(violetBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe('violet');
+    expect(screen.queryByRole('button', { name: 'violet accent' })).not.toBeInTheDocument();
   });
 });

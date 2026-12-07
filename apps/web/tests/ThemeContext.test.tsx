@@ -136,9 +136,9 @@ describe('ThemeContext (Web)', () => {
 
     it('returns dark pastel color when isDark is true', () => {
       expect(getNoteCardColor('#faafa8', true)).toBe('#432a3d');
-      expect(getNoteCardColor('#ffffff', true)).toBe('#141b2d');
-      expect(getNoteCardColor('', true)).toBe('#141b2d');
-      expect(getNoteCardColor(null, true)).toBe('#141b2d');
+      expect(getNoteCardColor('#ffffff', true)).toBe('#1c1c1e');
+      expect(getNoteCardColor('', true)).toBe('#1c1c1e');
+      expect(getNoteCardColor(null, true)).toBe('#1c1c1e');
     });
   });
 

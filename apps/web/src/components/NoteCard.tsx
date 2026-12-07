@@ -75,10 +75,10 @@ export const NoteCard: React.FC<NoteCardProps> = ({
               onPinToggle(note);
             }}
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-stone-600 transition-opacity hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-300 dark:hover:bg-white/10 dark:hover:text-white ${
-              note.isPinned ? 'opacity-100 text-stone-900 dark:text-white' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+              note.isPinned ? 'opacity-100 text-[var(--accent)]' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
             }`}
           >
-            <Pin className={`w-4 h-4 ${note.isPinned ? 'fill-stone-900 dark:fill-stone-100' : ''}`} />
+            <Pin className={`w-4 h-4 ${note.isPinned ? 'fill-[var(--accent)] text-[var(--accent)]' : ''}`} />
           </button>
         </div>
 
@@ -234,7 +234,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
           {currentSpace && relativeUpdated && <span aria-hidden="true">·</span>}
           {relativeUpdated && <span className="shrink-0">{relativeUpdated}</span>}
           {note.isPinned && (
-            <Pin className="pin ml-auto h-[15px] w-[15px] shrink-0 text-notebook-accent" aria-hidden="true" />
+            <Pin className="pin ml-auto h-[15px] w-[15px] shrink-0 text-[var(--accent)]" aria-hidden="true" />
           )}
         </div>
       )}

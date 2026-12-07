@@ -61,8 +61,8 @@ describe('BlockEditorModal', () => {
   it.each([
     { color: 'yellow', theme: 'light', light: '#fff8b8', dark: '#453b20', expected: '#fff8b8' },
     { color: 'yellow', theme: 'dark', light: '#fff8b8', dark: '#453b20', expected: '#453b20' },
-    { color: '#fff475', theme: 'light', light: '#fff475', dark: '#141b2d', expected: '#fff475' },
-    { color: '#fff475', theme: 'dark', light: '#fff475', dark: '#141b2d', expected: '#141b2d' }
+    { color: '#fff475', theme: 'light', light: '#fff475', dark: '#1c1c1e', expected: '#fff475' },
+    { color: '#fff475', theme: 'dark', light: '#fff475', dark: '#1c1c1e', expected: '#1c1c1e' }
   ])('matches the note card display surface for $color in $theme mode', ({ color, theme, light, dark, expected }) => {
     localStorage.setItem('notebook_theme', theme);
     const note: NoteDto = {

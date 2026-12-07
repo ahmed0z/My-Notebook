@@ -13,7 +13,6 @@ import { SpaceDto, NoteDto } from '@notebook/shared';
 import { SpaceSelector, getSpaceDotColor } from './SpaceSelector';
 import { Avatar } from './Avatar';
 import { useAuth } from '../context/AuthContext';
-import { useTheme, ACCENT_PALETTES, AccentColor } from '../context/ThemeContext';
 
 export interface SideMenuProps {
   isOpen: boolean;
@@ -83,7 +82,6 @@ export const SideMenu: React.FC<SideMenuProps> = ({
   onCreateNote
 }) => {
   const { username, avatarUrl } = useAuth();
-  const { accent, setAccent, isDark } = useTheme();
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<Set<string>>(new Set());
 
   const toggleFolder = (id: string, e: React.MouseEvent) => {
@@ -242,10 +240,10 @@ export const SideMenu: React.FC<SideMenuProps> = ({
           {/* Brand Header */}
           <div className="brand flex items-center justify-between px-1">
             <div className="flex items-center gap-2.5">
-              <div
-                className="mark w-7 h-7 rounded-[9px] shrink-0"
-                style={{ background: 'linear-gradient(140deg, #9db4ff, #c9b5f5 60%, #f6cdbd)' }}
-                aria-hidden="true"
+              <img
+                src="/logo.png"
+                alt="NoteBook"
+                className="w-7 h-7 rounded-[9px] shrink-0 object-contain"
               />
               <span className="text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                 NoteBook
@@ -294,43 +292,9 @@ export const SideMenu: React.FC<SideMenuProps> = ({
               })}
             </div>
 
-            {/* Spaces Section */}
-            <div className="space-y-1">
-              <div className="sec flex items-center justify-between px-2.5 pb-1 text-xs font-semibold text-[var(--muted)]">
-                <span>Spaces</span>
-                {onCreateNote && (
-                  <button
-                    type="button"
-                    title="Create new note"
-                    aria-label="Create new note"
-                    onClick={() => onCreateNote(null)}
-                    className="p-1 rounded hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)] transition"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div className="space-y-0.5">
-                {tree.map(node => renderSpaceNode(node, 0))}
-              </div>
-
-              {/* Unassigned / General Notes */}
-              {unassignedNotes.length > 0 && (
-                <div className="pt-2">
-                  <div className="px-2.5 py-1 text-[10px] font-semibold text-[var(--muted)] uppercase tracking-wider">
-                    General Notes
-                  </div>
-                  <div className="space-y-0.5">
-                    {unassignedNotes.map(n => renderNoteItem(n, 0))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Manage Spaces Selector if provided */}
-            {onSelectSpace && onCreateSpace && (
-              <div className="pt-2 border-t border-[var(--line)]">
+            {/* Spaces Section (single tree: SpaceSelector when CRUD handlers are provided, otherwise read-only tree) */}
+            {onSelectSpace && onCreateSpace ? (
+              <div className="space-y-1">
                 <SpaceSelector
                   spaces={spaces}
                   activeSpaceId={activeSpaceId}
@@ -341,46 +305,54 @@ export const SideMenu: React.FC<SideMenuProps> = ({
                       onClose();
                     }
                   }}
-                  onCreateSpace={onCreateSpace || (async () => {})}
+                  onCreateSpace={onCreateSpace}
                   onUpdateSpace={onUpdateSpace || (async () => {})}
                   onDeleteSpace={onDeleteSpace || (async () => {})}
                 />
-              </div>
-            )}
-
-            {/* Accent Selector */}
-            <div className="space-y-1.5">
-              <div className="sec px-2.5 pb-0.5 text-xs font-semibold text-[var(--muted)]">
-                Accent
-              </div>
-              <div className="acc flex items-center gap-2 px-2.5 py-0.5">
-                {(Object.entries(ACCENT_PALETTES) as [AccentColor, { light: string; dark: string; label: string }][]).map(
-                  ([key, palette]) => {
-                    const color = isDark ? palette.dark : palette.light;
-                    const isSelected = accent === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-label={`${key} accent`}
-                        aria-pressed={isSelected}
-                        title={palette.label}
-                        onClick={() => setAccent(key)}
-                        style={{
-                          backgroundColor: color,
-                          ['--c' as string]: color,
-                        }}
-                        className={`w-[22px] h-[22px] rounded-full transition-shadow ${
-                          isSelected
-                            ? 'shadow-[0_0_0_2px_var(--solid),0_0_0_4px_var(--c)]'
-                            : 'shadow-[0_0_0_1px_var(--line)]'
-                        }`}
-                      />
-                    );
-                  }
+                {unassignedNotes.length > 0 && (
+                  <div className="pt-2">
+                    <div className="px-2.5 py-1 text-[10px] font-semibold text-[var(--muted)] uppercase tracking-wider">
+                      General Notes
+                    </div>
+                    <div className="space-y-0.5">
+                      {unassignedNotes.map(n => renderNoteItem(n, 0))}
+                    </div>
+                  </div>
                 )}
               </div>
-            </div>
+            ) : (
+              <div className="space-y-1">
+                <div className="sec flex items-center justify-between px-2.5 pb-1 text-xs font-semibold text-[var(--muted)]">
+                  <span>Spaces</span>
+                  {onCreateNote && (
+                    <button
+                      type="button"
+                      title="Create new note"
+                      aria-label="Create new note"
+                      onClick={() => onCreateNote(null)}
+                      className="p-1 rounded hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)] transition"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-0.5">
+                  {tree.map(node => renderSpaceNode(node, 0))}
+                </div>
+
+                {unassignedNotes.length > 0 && (
+                  <div className="pt-2">
+                    <div className="px-2.5 py-1 text-[10px] font-semibold text-[var(--muted)] uppercase tracking-wider">
+                      General Notes
+                    </div>
+                    <div className="space-y-0.5">
+                      {unassignedNotes.map(n => renderNoteItem(n, 0))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
 
           {/* Footer Profile (.me) */}

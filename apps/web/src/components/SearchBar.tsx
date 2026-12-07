@@ -74,7 +74,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         value={query}
         placeholder={placeholder}
         onChange={(e) => setQuery(e.target.value)}
-        className="w-full pl-9 pr-16 py-2 rounded-[14px] glass bg-notebook-panel border border-notebook-line text-sm text-notebook-ink placeholder:text-notebook-muted focus:outline-none focus:border-notebook-accent focus:ring-2 focus:ring-notebook-accent/20 transition"
+        className="w-full pl-9 pr-16 py-2 rounded-[14px] glass bg-notebook-panel border border-notebook-line text-sm text-notebook-ink placeholder:text-notebook-muted focus:outline-none transition"
       />
       {query ? (
         <button

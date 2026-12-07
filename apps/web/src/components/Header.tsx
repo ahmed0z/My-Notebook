@@ -32,7 +32,7 @@ export const Header: React.FC<HeaderProps> = ({
   const activeAvatar = avatarUrl !== undefined ? avatarUrl : contextAvatarUrl;
 
   return (
-    <header className="sticky top-0 z-10 px-4 py-3 sm:px-6 lg:px-8 transition-colors">
+    <header className="sticky top-0 z-10 px-4 py-2 sm:px-6 lg:px-8 transition-colors">
       <div className="w-full flex items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2 min-w-0">
           {onToggleSideMenu && (

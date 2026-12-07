@@ -16,7 +16,7 @@ export const ACCENT_PALETTES: Record<AccentColor, { light: string; dark: string;
 };
 
 export const DARK_NOTE_COLORS: Record<string, string> = {
-  '#ffffff': '#141b2d',
+  '#ffffff': '#1c1c1e',
   '#faafa8': '#432a3d',
   '#f39f76': '#493123',
   '#fff8b8': '#453b20',
@@ -37,12 +37,12 @@ export function getNoteCardColor(color?: string | null, isDark?: boolean): strin
   }
 
   if (!color) {
-    return '#141b2d';
+    return '#1c1c1e';
   }
 
   const normalized = color.toLowerCase().trim();
   if (normalized === '#ffffff' || normalized === '#fff' || normalized === 'white') {
-    return '#141b2d';
+    return '#1c1c1e';
   }
 
   return DARK_NOTE_COLORS[normalized] || color;
