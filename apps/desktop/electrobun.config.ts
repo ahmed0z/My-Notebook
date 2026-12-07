@@ -4,7 +4,7 @@ export default {
   app: {
     name: "NoteBook",
     identifier: "com.notebook.desktop",
-    version: "0.1.3",
+    version: "0.1.4",
     description: "Personal notes and knowledge workspace",
   },
   runtime: {
