@@ -39,9 +39,9 @@ afterEach(() => {
 
 describe('HomePage note workspace', () => {
   it.each([
-    ['yellow', '#fff8b8', '#423d0e'],
-    ['coral', '#faafa8', '#492321'],
-    ['blue', '#b4ddd3', '#163b36'],
+    ['yellow', '#fff8b8', '#453b20'],
+    ['coral', '#faafa8', '#432a3d'],
+    ['blue', '#b4ddd3', '#1f3b3d'],
   ])('renders legacy %s note colors softly in both themes without changing picker values', (storedColor, lightColor, darkColor) => {
     const note = { ...makeNote('colored-note', 'Color note'), color: storedColor };
     const onColorChange = vi.fn();
@@ -70,7 +70,7 @@ describe('HomePage note workspace', () => {
     expect(lightCard.className).toContain('dark:bg-[var(--notebook-card-dark-bg)]');
     expect(lightCard.style.getPropertyValue('--notebook-card-dark-bg')).toBe(darkColor);
     expect(screen.getByRole('heading', { name: 'Color note' })).toHaveClass('dark:text-stone-100');
-    expect(getContrastRatio('#f5f5f4', darkColor)).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio('#edf1ff', darkColor)).toBeGreaterThanOrEqual(4.5);
     lightRender.unmount();
 
     localStorage.setItem(THEME_STORAGE_KEY, 'dark');
@@ -108,8 +108,8 @@ describe('HomePage note workspace', () => {
     const card = container.firstElementChild as HTMLElement;
     const darkBackground = card.style.getPropertyValue('--notebook-card-dark-bg');
 
-    expect(darkBackground).toBe('#1c1917');
-    expect(getContrastRatio('#f5f5f4', darkBackground)).toBeGreaterThanOrEqual(4.5);
+    expect(darkBackground).toBe('#141b2d');
+    expect(getContrastRatio('#edf1ff', darkBackground)).toBeGreaterThanOrEqual(4.5);
     expect(note.color).toBe('#fff475');
   });
 
@@ -120,6 +120,7 @@ describe('HomePage note workspace', () => {
       { id: 'space-1', name: 'Movie Reviews', parentSpaceId: null, position: 0, createdAt: '' },
       { id: 'space-2', name: 'Class Notes', parentSpaceId: null, position: 1, createdAt: '' },
       { id: 'space-3', name: 'Book Lists', parentSpaceId: null, position: 2, createdAt: '' },
+      { id: 'space-4', name: '日本語の長いフォルダー名 Personal Archive', parentSpaceId: null, position: 3, createdAt: '' },
     ];
     const { unmount } = render(
       <ThemeProvider>
@@ -130,6 +131,10 @@ describe('HomePage note workspace', () => {
     const movieFolder = screen.getByRole('button', { name: 'Open folder Movie Reviews' });
     const classFolder = screen.getByRole('button', { name: 'Open folder Class Notes' });
     const bookFolder = screen.getByRole('button', { name: 'Open folder Book Lists' });
+    const longNameFolder = screen.getByRole('button', { name: 'Open folder 日本語の長いフォルダー名 Personal Archive' });
+    expect(movieFolder).toHaveClass('min-h-20', 'p-3');
+    expect(longNameFolder).toHaveClass('min-h-20', 'p-3');
+    expect(within(longNameFolder).getByText('日本語の長いフォルダー名 Personal Archive')).toHaveClass('truncate');
     expect(movieFolder.style.getPropertyValue('--notebook-card-light-bg')).toBe('#aeccdc');
     expect(classFolder.style.getPropertyValue('--notebook-card-light-bg')).toBe('#faafa8');
     expect(bookFolder.style.getPropertyValue('--notebook-card-light-bg')).toBe('#fff8b8');
@@ -137,15 +142,15 @@ describe('HomePage note workspace', () => {
     expect(within(movieFolder).getByText('Movie Reviews')).toHaveClass('text-notebook-ink');
     expect(within(movieFolder).getByText('0 notes')).toHaveClass('dark:text-stone-200');
     expect(getContrastRatio('#17252d', '#aeccdc')).toBeGreaterThanOrEqual(4.5);
-    expect(movieFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#1e293b');
-    expect(classFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#492321');
-    expect(bookFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#423d0e');
+    expect(movieFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#24344b');
+    expect(classFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#432a3d');
+    expect(bookFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#453b20');
     for (const darkBackground of [
       movieFolder.style.getPropertyValue('--notebook-card-dark-bg'),
       classFolder.style.getPropertyValue('--notebook-card-dark-bg'),
       bookFolder.style.getPropertyValue('--notebook-card-dark-bg'),
     ]) {
-      expect(getContrastRatio('#edf4f6', darkBackground)).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio('#edf1ff', darkBackground)).toBeGreaterThanOrEqual(4.5);
     }
     fireEvent.click(movieFolder);
     expect(onSelectSpace).toHaveBeenCalledWith('space-1');
@@ -158,8 +163,8 @@ describe('HomePage note workspace', () => {
       </ThemeProvider>
     );
     const darkMovieFolder = screen.getByRole('button', { name: 'Open folder Movie Reviews' });
-    expect(darkMovieFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#1e293b');
-    expect(getContrastRatio('#edf4f6', '#1e293b')).toBeGreaterThanOrEqual(4.5);
+    expect(darkMovieFolder.style.getPropertyValue('--notebook-card-dark-bg')).toBe('#24344b');
+    expect(getContrastRatio('#edf1ff', '#24344b')).toBeGreaterThanOrEqual(4.5);
     darkRender.unmount();
   });
 
