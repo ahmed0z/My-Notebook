@@ -1,8 +1,8 @@
 import React from 'react';
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { render, renderHook, screen, act, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { ThemeProvider, useTheme, getNoteCardColor } from '../src/context/ThemeContext';
+import { ThemeProvider, useTheme, getNoteCardColor, THEME_STORAGE_KEY, ACCENT_STORAGE_KEY } from '../src/context/ThemeContext';
 
 const TestConsumer: React.FC = () => {
   const { theme, isDark, toggleTheme, setTheme } = useTheme();
@@ -50,6 +50,8 @@ describe('ThemeContext (Web)', () => {
 
   afterEach(() => {
     document.documentElement.className = '';
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.style.removeProperty('--accent');
     localStorage.clear();
   });
 
@@ -133,10 +135,25 @@ describe('ThemeContext (Web)', () => {
     });
 
     it('returns dark pastel color when isDark is true', () => {
-      expect(getNoteCardColor('#faafa8', true)).toBe('#492321');
-      expect(getNoteCardColor('#ffffff', true)).toBe('#1c1917');
-      expect(getNoteCardColor('', true)).toBe('#1c1917');
-      expect(getNoteCardColor(null, true)).toBe('#1c1917');
+      expect(getNoteCardColor('#faafa8', true)).toBe('#432a3d');
+      expect(getNoteCardColor('#ffffff', true)).toBe('#141b2d');
+      expect(getNoteCardColor('', true)).toBe('#141b2d');
+      expect(getNoteCardColor(null, true)).toBe('#141b2d');
     });
+  });
+
+  it('provides default blue accent, persists accent changes, and syncs --accent and data-theme on documentElement', () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+    const { result } = renderHook(() => useTheme(), { wrapper: ThemeProvider });
+    expect(result.current.accent).toBe('blue');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#0a84ff');
+
+    act(() => {
+      result.current.setAccent('violet');
+    });
+    expect(result.current.accent).toBe('violet');
+    expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe('violet');
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#bf5af2');
   });
 });

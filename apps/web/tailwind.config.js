@@ -7,6 +7,9 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"SF Pro Display"', 'Inter', '"Segoe UI"', 'system-ui', 'sans-serif'],
+      },
       colors: {
         notebook: {
           canvas: 'var(--notebook-canvas)',
@@ -15,6 +18,11 @@ export default {
           ink: 'var(--notebook-ink)',
           muted: 'var(--notebook-muted)',
           focus: 'var(--notebook-focus)',
+          panel: 'var(--panel)',
+          solid: 'var(--solid)',
+          line: 'var(--line)',
+          soft: 'var(--soft)',
+          accent: 'var(--accent)',
         },
         keep: {
           default: '#ffffff',

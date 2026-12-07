@@ -3,29 +3,75 @@
 @tailwind utilities;
 
 body {
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  background-color: var(--notebook-canvas);
-  color: var(--notebook-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", system-ui, sans-serif;
+  background-color: var(--bg);
+  background-image: var(--glow);
+  background-attachment: fixed;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
 }
 
 :root {
   color-scheme: light;
-  --notebook-canvas: #e5f1f5;
-  --notebook-surface: #ffffff;
-  --notebook-border: #d3e2e8;
-  --notebook-ink: #17252d;
-  --notebook-muted: #60737c;
-  --notebook-focus: #176f8a;
+  --bg: #f2f2f7;
+  --panel: rgba(255, 255, 255, 0.74);
+  --solid: #fff;
+  --line: rgba(60, 60, 67, 0.14);
+  --ink: #1c1c1e;
+  --muted: #8a8a8e;
+  --accent: #007aff;
+  --on: #fff;
+  --soft: rgba(118, 118, 128, 0.12);
+  --yellow: #ffcc00;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.14);
+  --spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --glow: none;
+  --n-ink: #1c1c1e;
+  --n-mute: #8a8a8e;
+  --n-line: rgba(60, 60, 67, 0.14);
+  --n-soft: rgba(118, 118, 128, 0.12);
+  --n-yellow: #ffcc00;
+  --n-tick: #1c1c1e;
+
+  --notebook-canvas: var(--bg);
+  --notebook-surface: var(--solid);
+  --notebook-border: var(--line);
+  --notebook-ink: var(--ink);
+  --notebook-muted: var(--muted);
+  --notebook-focus: var(--accent);
 }
 
-.dark {
+.dark,
+:root[data-theme="dark"] {
   color-scheme: dark;
-  --notebook-canvas: #151f24;
-  --notebook-surface: #202c32;
-  --notebook-border: #35474f;
-  --notebook-ink: #edf4f6;
-  --notebook-muted: #a7b9c0;
-  --notebook-focus: #70c4df;
+  --bg: #15171c;
+  --solid: rgba(36, 39, 46, 0.58);
+  --panel: rgba(22, 24, 29, 0.58);
+  --line: rgba(255, 255, 255, 0.10);
+  --ink: #f4f5f8;
+  --muted: #aab0bd;
+  --accent: #0a84ff;
+  --soft: rgba(255, 255, 255, 0.09);
+  --yellow: #ffd60a;
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 18px 44px -20px rgba(0, 0, 0, 0.65);
+  --glow: radial-gradient(1100px 650px at 75% -5%, rgba(170, 180, 195, 0.30), transparent 62%),
+    radial-gradient(900px 700px at 0% 100%, rgba(90, 105, 125, 0.35), transparent 62%),
+    radial-gradient(70px 300px at 93% 38%, rgba(8, 10, 14, 0.35), transparent 75%),
+    radial-gradient(50px 220px at 86% 44%, rgba(8, 10, 14, 0.3), transparent 75%),
+    linear-gradient(180deg, #252932, #14161b);
+  --n-ink: #17181c;
+  --n-mute: #5d6270;
+  --n-line: rgba(0, 0, 0, 0.12);
+  --n-soft: rgba(0, 0, 0, 0.08);
+  --n-yellow: #17181c;
+  --n-tick: #fff;
+}
+
+.glass {
+  background: var(--panel);
+  backdrop-filter: blur(30px) saturate(1.8);
+  -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  border: 1px solid var(--line);
 }
 
 button:focus-visible,
@@ -58,13 +104,13 @@ select:focus-visible {
 }
 
 .dark *::-webkit-scrollbar-thumb {
-  background-color: rgba(120, 113, 108, 0.32); /* subtle stone-600 */
+  background-color: rgba(145, 160, 197, 0.32);
   border-radius: 9999px;
   transition: background-color 0.15s ease-in-out;
 }
 
 .dark *::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(168, 162, 158, 0.55); /* stone-400 */
+  background-color: rgba(184, 184, 221, 0.55);
 }
 
 /* Firefox scrollbar */
@@ -74,7 +120,7 @@ select:focus-visible {
 }
 
 .dark * {
-  scrollbar-color: rgba(120, 113, 108, 0.32) transparent;
+  scrollbar-color: rgba(145, 160, 197, 0.32) transparent;
 }
 
 /* Custom scrollbar utility class for modal and containers */
@@ -84,7 +130,7 @@ select:focus-visible {
 }
 
 .dark .custom-scrollbar {
-  scrollbar-color: rgba(120, 113, 108, 0.32) transparent !important;
+  scrollbar-color: rgba(145, 160, 197, 0.32) transparent !important;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -107,42 +153,24 @@ select:focus-visible {
 }
 
 .dark .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(120, 113, 108, 0.32);
+  background-color: rgba(145, 160, 197, 0.32);
   border-radius: 9999px;
   transition: background-color 0.15s ease-in-out;
 }
 
 .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(168, 162, 158, 0.55);
+  background-color: rgba(184, 184, 221, 0.55);
 }
 
 /* Custom masonry grid styles */
 .masonry-grid {
-  column-count: 1;
-  column-gap: 1rem;
-}
-
-@media (min-width: 640px) {
-  .masonry-grid {
-    column-count: 2;
-  }
-}
-
-@media (min-width: 1024px) {
-  .masonry-grid {
-    column-count: 3;
-  }
-}
-
-@media (min-width: 1280px) {
-  .masonry-grid {
-    column-count: 4;
-  }
+  columns: 3 250px;
+  column-gap: 16px;
 }
 
 .masonry-item {
   break-inside: avoid;
-  margin-bottom: 1rem;
+  margin-bottom: 16px;
 }
 
 @keyframes menuEnter {
@@ -162,7 +190,10 @@ select:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-menu-enter {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }
