@@ -34,7 +34,7 @@ import { ColorPicker } from '../ColorPicker';
 import { getSpaceDotColor } from '../SpaceSelector';
 import { SlashCommandOption } from './SlashCommandMenu';
 import { useTheme } from '../../context/ThemeContext';
-import { getNoteCardBackgrounds } from '../../utils/noteColor';
+import { getNoteCardBackgrounds, isDarkColorHex } from '../../utils/noteColor';
 import { useSettings } from '../../context/SettingsContext';
 import { NoteActionsMenu } from './NoteActionsMenu';
 import { BlockActionsMenu } from './BlockActionsMenu';
@@ -247,11 +247,14 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const [autoFocusChecklistBlockId, setAutoFocusChecklistBlockId] = useState<string | null>(null);
   const { defaultView } = useSettings();
   const [isFullscreen, setIsFullscreen] = useState(() => {
-    if (defaultView === 'fullscreen') return true;
     try {
+      const perNote = localStorage.getItem(`notebook_note_fullscreen_${initialNote.id}`);
+      if (perNote === 'true') return true;
+      if (perNote === 'false') return false;
+      if (defaultView === 'fullscreen') return true;
       return localStorage.getItem('notebook_note_fullscreen') === 'true';
     } catch {
-      return false;
+      return defaultView === 'fullscreen';
     }
   });
 
@@ -265,11 +268,22 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
 
   useEffect(() => {
     try {
+      const perNoteFs = localStorage.getItem(`notebook_note_fullscreen_${initialNote.id}`);
+      if (perNoteFs === 'true') {
+        setIsFullscreen(true);
+      } else if (perNoteFs === 'false') {
+        setIsFullscreen(false);
+      } else if (defaultView === 'fullscreen') {
+        setIsFullscreen(true);
+      } else {
+        setIsFullscreen(localStorage.getItem('notebook_note_fullscreen') === 'true');
+      }
       setIsFullWidth(localStorage.getItem(`notebook_note_full_width_${initialNote.id}`) === 'true');
     } catch {
+      setIsFullscreen(defaultView === 'fullscreen');
       setIsFullWidth(false);
     }
-  }, [initialNote.id]);
+  }, [initialNote.id, defaultView]);
 
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
@@ -536,7 +550,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     setIsFullscreen((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('notebook_note_fullscreen', String(next));
+        localStorage.setItem(`notebook_note_fullscreen_${note.id}`, String(next));
       } catch {}
       return next;
     });
@@ -588,7 +602,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         } else if (isFullscreen) {
           setIsFullscreen(false);
           try {
-            localStorage.setItem('notebook_note_fullscreen', 'false');
+            localStorage.setItem(`notebook_note_fullscreen_${note.id}`, 'false');
           } catch {}
         } else {
           onClose();
@@ -2672,6 +2686,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const { isDark } = useTheme();
   const noteCardBackgrounds = getNoteCardBackgrounds(note.color);
   const modalBg = isDark ? noteCardBackgrounds.dark : noteCardBackgrounds.light;
+  const isLightDarkBg = !isDark && isDarkColorHex(modalBg);
   const noteSpace = spacesList.find(s => s.id === note.spaceId);
   const noteMetrics = computeNoteMetrics(blocks);
   const outgoingMentions = noteMetrics.outgoingMentions;
@@ -2851,13 +2866,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                 : 'max-w-4xl mx-auto px-4 sm:px-8'
             }`}
           >
-            <div
-              className={`edwrap grid gap-7 ${
-                isFullWidth
-                  ? 'grid-cols-1'
-                  : 'grid-cols-1 lg:grid-cols-[minmax(0,720px)_260px] justify-center'
-              }`}
-            >
+            <div className="edwrap grid grid-cols-1 gap-6">
               <div className="min-w-0">
                 <article className="paper relative transition-colors duration-300">
                   {/* Hero header inside .paper */}
@@ -3329,36 +3338,18 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             </div>
                 </article>
 
-                {/* Backlinks panel on < lg viewports or when full-width hides side2 */}
-                <div className={`mt-4 ${isFullWidth ? '' : 'lg:hidden'}`}>
+                {/* Backlinks & Mentions at bottom of note */}
+                <div className="mt-6 space-y-3" aria-label="Note links and mentions">
                   <BacklinksPanel
                     noteId={note.id}
                     onOpenNote={handleOpenNote}
                   />
-                </div>
-              </div>
-
-              {/* Desktop right rail (.side2) */}
-              {!isFullWidth && (
-                <aside
-                  className="side2 hidden lg:flex flex-col gap-3"
-                  aria-label="Note links and mentions"
-                >
-                  <BacklinksPanel
-                    noteId={note.id}
-                    onOpenNote={handleOpenNote}
-                    variant="rail"
-                  />
-                  <div className="bl glass rounded-[18px] border border-notebook-line bg-notebook-panel p-3.5">
-                    <h4 className="mb-2 text-xs font-semibold text-notebook-muted">
-                      Mentions
-                    </h4>
-                    {outgoingMentions.length === 0 ? (
-                      <p className="text-xs text-notebook-muted italic">
-                        No outgoing mentions.
-                      </p>
-                    ) : (
-                      <div className="space-y-1">
+                  {outgoingMentions.length > 0 && (
+                    <div className="bl glass rounded-[18px] border border-notebook-line bg-notebook-panel p-3.5">
+                      <h4 className="mb-2 text-xs font-semibold text-notebook-muted">
+                        Mentions
+                      </h4>
+                      <div className="flex flex-wrap gap-1.5">
                         {outgoingMentions.map((title) => {
                           const targetNote = allNotes.find(
                             (n) => (n.title || '').trim().toLowerCase() === title.toLowerCase()
@@ -3372,24 +3363,22 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                                   handleOpenNote(targetNote.id);
                                 }
                               }}
-                              className={`block w-full text-left px-2.5 py-2 rounded-[9px] text-sm text-notebook-ink transition ${
+                              className={`inline-flex items-center gap-1.5 rounded-full bg-notebook-soft px-3 py-1 text-xs text-notebook-ink transition ${
                                 targetNote
-                                  ? 'hover:bg-notebook-soft cursor-pointer'
+                                  ? 'hover:opacity-85 cursor-pointer'
                                   : 'opacity-80 cursor-default'
                               }`}
                             >
-                              <span className="block font-medium truncate">{title}</span>
-                              <small className="block text-xs text-notebook-muted truncate">
-                                {`[[${title}]]`}
-                              </small>
+                              <span className="font-medium truncate max-w-[180px]">{title}</span>
+                              <span className="text-notebook-muted">{`[[${title}]]`}</span>
                             </button>
                           );
                         })}
                       </div>
-                    )}
-                  </div>
-                </aside>
-              )}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
             </div>
           </div>
@@ -3418,8 +3407,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       <div
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
-        style={{ backgroundColor: modalBg }}
-        className="absolute inset-0 z-30 w-full h-full rounded-none border-0 shadow-none flex flex-col overflow-hidden backdrop-blur-[26px] saturate-[1.6] transition-all duration-200"
+        style={{ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties}
+        className={`absolute inset-0 z-30 w-full h-full rounded-none md:inset-3 md:w-auto md:h-auto md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)] flex flex-col overflow-hidden note-glass-body transition-all duration-200 ${isLightDarkBg ? 'dark' : ''}`}
       >
         {dialogContent}
       </div>
@@ -3435,8 +3424,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       <div
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
-        style={{ backgroundColor: modalBg }}
-        className="relative flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-notebook-line backdrop-blur-[26px] saturate-[1.6] shadow-2xl transition-all duration-200"
+        style={{ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties}
+        className={`relative flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-notebook-line note-glass-body shadow-2xl transition-all duration-200 ${isLightDarkBg ? 'dark' : ''}`}
       >
         {dialogContent}
       </div>

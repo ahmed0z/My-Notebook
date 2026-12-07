@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { Pin, Palette, Archive, Trash2, Folder, FolderInput, ChevronRight } from 'lucide-react';
 import { ColorPicker } from './ColorPicker';
-import { getNoteCardBackgrounds } from '../utils/noteColor';
+import { getNoteCardBackgrounds, isDarkColorHex } from '../utils/noteColor';
 import { getSpaceDotColor } from './SpaceSelector';
 
 export function formatRelativeTime(isoDate: string): string {
@@ -42,6 +42,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
   const [showSpacePicker, setShowSpacePicker] = useState(false);
 
   const { light: lightCardBg, dark: darkCardBg } = getNoteCardBackgrounds(note.color);
+  const isLightDarkBg = isDarkColorHex(lightCardBg);
   const currentSpace = spaces.find(s => s.id === note.spaceId);
   const relativeUpdated = formatRelativeTime(note.updatedAt);
 
@@ -52,7 +53,9 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         '--notebook-card-light-bg': lightCardBg,
         '--notebook-card-dark-bg': darkCardBg,
       } as React.CSSProperties}
-      className={`card masonry-item group relative flex w-full min-w-0 cursor-pointer flex-col justify-between rounded-[18px] border border-notebook-line bg-[var(--notebook-card-light-bg)] p-[18px] pb-[14px] text-left shadow-[var(--shadow)] transition-all duration-200 hover:-translate-y-[3px] hover:border-notebook-focus hover:shadow-md active:scale-[0.985] motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)] ${
+      className={`card masonry-item group relative flex w-full min-w-0 cursor-pointer flex-col justify-between rounded-[18px] border border-notebook-line bg-[var(--notebook-card-light-bg)] p-[18px] pb-[14px] text-left shadow-[var(--shadow)] transition-all duration-200 hover:-translate-y-[3px] hover:shadow-md active:scale-[0.985] motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)] ${
+        isLightDarkBg ? 'dark' : ''
+      } ${
         (showColorPicker || showSpacePicker) ? 'z-30' : 'z-0'
       }`}
     >

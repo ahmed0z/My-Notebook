@@ -16,6 +16,7 @@ const EXPECTED_12_HEXES = [
   '#f6e2dd',
   '#e9e3d4',
   '#efeff1',
+  '#2c2c2e',
 ];
 
 const SPACE_DOT_PALETTE = ['#FF7A59', '#2BC7A0', '#FFC857', '#6366F1', '#EC4899'];

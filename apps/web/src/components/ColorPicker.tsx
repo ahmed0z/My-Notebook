@@ -15,6 +15,7 @@ export const KEEP_COLORS: { name: string; hex: string }[] = [
   { name: 'Blossom', hex: '#f6e2dd' },
   { name: 'Clay', hex: '#e9e3d4' },
   { name: 'Chalk', hex: '#efeff1' },
+  { name: 'Charcoal', hex: '#2c2c2e' },
 ];
 
 interface ColorPickerProps {

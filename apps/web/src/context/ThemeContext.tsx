@@ -28,6 +28,7 @@ export const DARK_NOTE_COLORS: Record<string, string> = {
   '#f6e2dd': '#432d3a',
   '#e9e3d4': '#383427',
   '#efeff1': '#282d3d',
+  '#2c2c2e': '#1c1e22',
 };
 
 export function getNoteCardColor(color?: string | null, isDark?: boolean): string {

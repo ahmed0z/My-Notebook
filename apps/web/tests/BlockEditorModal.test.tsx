@@ -4355,12 +4355,12 @@ describe('BlockEditorModal', () => {
     expect(screen.getByTestId('hero-stat-words')).toHaveTextContent('12 words');
     expect(screen.getByRole('button', { name: /All notes/i })).toBeInTheDocument();
 
-    const rail = screen.getByLabelText('Note links and mentions');
-    expect(rail).toHaveTextContent('Linked from');
-    expect(rail).toHaveTextContent('Mentions');
-    expect(rail).toHaveTextContent('Survey methods');
-    expect(rail).toHaveTextContent('[[Survey methods]]');
-    expect(rail).toHaveTextContent('[[Meeting notes]]');
+    const bottomLinks = screen.getByLabelText('Note links and mentions');
+    expect(bottomLinks).toHaveTextContent('Backlinks');
+    expect(bottomLinks).toHaveTextContent('Mentions');
+    expect(bottomLinks).toHaveTextContent('Survey methods');
+    expect(bottomLinks).toHaveTextContent('[[Survey methods]]');
+    expect(bottomLinks).toHaveTextContent('[[Meeting notes]]');
   });
 
   it('Escape closes an open ColorPicker and SlashCommandMenu without closing BlockEditorModal', async () => {
@@ -4416,8 +4416,10 @@ describe('BlockEditorModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps BacklinksPanel visible below the paper when isFullWidth is toggled on', async () => {
+  it('keeps BacklinksPanel visible below the paper when isFullWidth is toggled on and remembers maximize per note', async () => {
     localStorage.removeItem('notebook_note_full_width_n-full-backlinks');
+    localStorage.removeItem('notebook_note_fullscreen_n-full-backlinks');
+    localStorage.removeItem('notebook_note_fullscreen_n-other-note');
     const note: NoteDto = {
       id: 'n-full-backlinks',
       title: 'Full Width Backlinks',
@@ -4429,22 +4431,31 @@ describe('BlockEditorModal', () => {
       updatedAt: '',
       blocks: [],
     };
-    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    const otherNote: NoteDto = {
+      ...note,
+      id: 'n-other-note',
+      title: 'Other Note',
+    };
+    (ApiClient.getNote as any).mockResolvedValue(note);
 
-    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+    const { rerender } = render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
 
-    // Initially not full width: desktop right rail is present and bottom backlinks wrapper has lg:hidden
-    expect(screen.getByLabelText('Note links and mentions')).toBeInTheDocument();
-    const bottomWrapperBefore = screen.getByTestId('backlinks-toggle').closest('.mt-4');
-    expect(bottomWrapperBefore).toHaveClass('lg:hidden');
+    // Bottom links and mentions section is present and visible
+    const linksSection = screen.getByLabelText('Note links and mentions');
+    expect(linksSection).toBeInTheDocument();
+    expect(screen.getByTestId('backlinks-toggle')).toBeInTheDocument();
 
     // Toggle full width on
     fireEvent.click(screen.getByTitle('Note options'));
     fireEvent.click(screen.getByRole('switch', { name: /toggle full width/i }));
+    expect(screen.getByLabelText('Note links and mentions')).toBeInTheDocument();
 
-    expect(screen.queryByLabelText('Note links and mentions')).not.toBeInTheDocument();
-    const bottomWrapperAfter = screen.getByTestId('backlinks-toggle').closest('.mt-4');
-    expect(bottomWrapperAfter).toBeInTheDocument();
-    expect(bottomWrapperAfter).not.toHaveClass('lg:hidden');
+    // Toggle maximize (fullscreen) on for n-full-backlinks
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+    expect(localStorage.getItem('notebook_note_fullscreen_n-full-backlinks')).toBe('true');
+
+    // Switching to another note does not inherit n-full-backlinks's maximize state
+    rerender(<BlockEditorModal note={otherNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Full screen' })).toBeInTheDocument();
   });
 });
