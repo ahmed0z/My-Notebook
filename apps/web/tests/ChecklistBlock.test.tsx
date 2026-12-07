@@ -47,7 +47,7 @@ describe('ChecklistBlock (Web)', () => {
     localStorage.clear();
     window.getSelection()?.removeAllRanges();
   });
-  it('renders custom styled checkbox buttons with curved corners and transparent background', () => {
+  it('renders custom styled circular checkbox buttons and rounded checklist rows', () => {
     const content: ChecklistBlockContent = {
       items: [
         { id: 'item-1', text: 'Task 1', checked: false },
@@ -66,15 +66,20 @@ describe('ChecklistBlock (Web)', () => {
     expect(checkboxes[0].tagName).toBe('BUTTON');
     expect(checkboxes[0]).toHaveAttribute('type', 'button');
 
-    // Checkbox 1 (unchecked): has rounded-md, border, bg-transparent, aria-checked="false"
+    // Checklist rows have rounded-[14px] card/row styling
+    expect(checkboxes[0].parentElement?.className).toContain('rounded-[14px]');
+    expect(checkboxes[1].parentElement?.className).toContain('rounded-[14px]');
+
+    // Checkbox 1 (unchecked): has rounded-full, border, bg-transparent, aria-checked="false"
     expect(checkboxes[0]).toHaveAttribute('aria-checked', 'false');
-    expect(checkboxes[0].className).toContain('rounded-md');
+    expect(checkboxes[0].className).toContain('rounded-full');
     expect(checkboxes[0].className).toContain('border');
     expect(checkboxes[0].className).toContain('bg-transparent');
 
-    // Checkbox 2 (checked): aria-checked="true", transparent background, contains checkmark
+    // Checkbox 2 (checked): aria-checked="true", circular, yellow accent background, contains checkmark
     expect(checkboxes[1]).toHaveAttribute('aria-checked', 'true');
-    expect(checkboxes[1].className).toContain('bg-transparent');
+    expect(checkboxes[1].className).toContain('rounded-full');
+    expect(checkboxes[1].className).toContain('bg-[var(--yellow)]');
     expect(checkboxes[1].querySelector('svg')).toBeInTheDocument();
   });
 
@@ -370,5 +375,27 @@ describe('ChecklistBlock (Web)', () => {
     fireEvent.keyDown(items[1], { key: 'Backspace' });
 
     expect(screen.getByLabelText('Bold')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('focuses the first item input when autoFocusFirstItem is true and does not steal focus by default', () => {
+    const { unmount } = render(
+      <ChecklistBlock
+        content={{ items: [{ id: 'item-1', text: '', checked: false }] }}
+        onChange={vi.fn()}
+      />,
+    );
+    const defaultInput = screen.getByPlaceholderText('To-do item...');
+    expect(document.activeElement).not.toBe(defaultInput);
+    unmount();
+
+    render(
+      <ChecklistBlock
+        content={{ items: [{ id: 'item-2', text: '', checked: false }] }}
+        onChange={vi.fn()}
+        autoFocusFirstItem
+      />,
+    );
+    const focusedInput = screen.getByPlaceholderText('To-do item...');
+    expect(document.activeElement).toBe(focusedInput);
   });
 });

@@ -127,14 +127,14 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
   const toggleClass = (pressed: boolean, isMixed?: boolean) =>
     `inline-flex items-center justify-center h-7 min-w-[28px] px-1.5 rounded-lg text-xs font-medium transition ${
       pressed
-        ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 shadow-sm'
+        ? 'bg-notebook-accent text-white shadow-sm'
         : isMixed
-          ? 'bg-stone-200/80 text-stone-800 dark:bg-stone-700/70 dark:text-stone-100'
-          : 'text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/10'
+          ? 'bg-notebook-soft text-notebook-ink'
+          : 'text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink'
     }`;
 
   const historyBtnClass =
-    'inline-flex items-center justify-center h-7 min-w-[28px] px-1.5 rounded-lg text-xs font-medium transition text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent dark:disabled:hover:bg-transparent';
+    'inline-flex items-center justify-center h-7 min-w-[28px] px-1.5 rounded-lg text-xs font-medium transition text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent';
 
   return (
     <div
@@ -143,7 +143,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
       role="toolbar"
       aria-label="Text formatting"
       onMouseDown={preventFocusSteal}
-      className={`relative flex flex-wrap items-center gap-1 px-4 sm:px-6 py-1.5 border-b border-stone-200/70 dark:border-stone-800/80 bg-stone-50/80 dark:bg-stone-900/70 text-xs select-none ${className}`}
+      className={`glass relative flex flex-wrap items-center gap-1 px-2.5 py-1.5 rounded-2xl shadow-[var(--shadow)] text-xs select-none ${className}`}
     >
       {/* Note-level Undo / Redo */}
       <div className="flex items-center gap-0.5">
@@ -174,7 +174,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
         </button>
       </div>
 
-      <div className="h-4 w-px bg-stone-200 dark:bg-stone-700 mx-1" aria-hidden="true" />
+      <div className="h-4 w-px bg-notebook-line mx-1" aria-hidden="true" />
 
       {/* Inline style toggles */}
       <div className="flex items-center gap-0.5">
@@ -215,7 +215,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
         </button>
       </div>
 
-      <div className="h-4 w-px bg-stone-200 dark:bg-stone-700 mx-1" aria-hidden="true" />
+      <div className="h-4 w-px bg-notebook-line mx-1" aria-hidden="true" />
 
       {/* Text size buttons */}
       <div className="flex items-center gap-0.5" role="group" aria-label="Text size">
@@ -248,7 +248,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
         })}
       </div>
 
-      <div className="h-4 w-px bg-stone-200 dark:bg-stone-700 mx-1" aria-hidden="true" />
+      <div className="h-4 w-px bg-notebook-line mx-1" aria-hidden="true" />
 
       {/* Text color picker */}
       <div className="relative">
@@ -260,7 +260,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
           title="Text color"
           onMouseDown={preventFocusSteal}
           onClick={() => setOpenMenu((prev) => (prev === 'textColor' ? null : 'textColor'))}
-          className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/10 transition"
+          className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition"
         >
           <span className="flex flex-col items-center justify-center">
             <Baseline className="w-3.5 h-3.5" aria-hidden="true" />
@@ -279,7 +279,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
             role="group"
             aria-label="Text color options"
             onMouseDown={preventFocusSteal}
-            className="absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-lg"
+            className="glass absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1.5 px-2.5 py-2 rounded-xl shadow-[var(--shadow)]"
           >
             {TEXT_COLOR_OPTIONS.map((option) => {
               const swatchHex = resolveTextColorHex(option.token, isDark);
@@ -327,7 +327,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
           title="Background color"
           onMouseDown={preventFocusSteal}
           onClick={() => setOpenMenu((prev) => (prev === 'bgColor' ? null : 'bgColor'))}
-          className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/10 transition"
+          className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition"
         >
           <span className="flex flex-col items-center justify-center">
             <Highlighter className="w-3.5 h-3.5" aria-hidden="true" />
@@ -346,7 +346,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
             role="group"
             aria-label="Background color options"
             onMouseDown={preventFocusSteal}
-            className="absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-lg"
+            className="glass absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1.5 px-2.5 py-2 rounded-xl shadow-[var(--shadow)]"
           >
             {BG_COLOR_OPTIONS.map((option) => {
               const swatchHex = resolveBgColorHex(option.token, isDark);
@@ -392,7 +392,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
         )}
       </div>
 
-      <div className="h-4 w-px bg-stone-200 dark:bg-stone-700 mx-1" aria-hidden="true" />
+      <div className="h-4 w-px bg-notebook-line mx-1" aria-hidden="true" />
 
       {/* Clear formatting */}
       <button
@@ -401,7 +401,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
         title="Clear formatting"
         onMouseDown={preventFocusSteal}
         onClick={onClearFormatting}
-        className="inline-flex items-center justify-center h-7 w-7 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/10 transition"
+        className="inline-flex items-center justify-center h-7 w-7 rounded-lg text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition"
       >
         <RemoveFormatting className="w-3.5 h-3.5" aria-hidden="true" />
       </button>

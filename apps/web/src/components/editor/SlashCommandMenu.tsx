@@ -19,7 +19,7 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     level: 'paragraph',
     title: 'Text',
     description: 'Just start writing with plain text.',
-    icon: <Type className="w-4 h-4 text-stone-500 dark:text-stone-400" />,
+    icon: <Type className="w-4 h-4 text-[var(--accent)]" />,
     keywords: ['text', 'paragraph', 'plain']
   },
   {
@@ -28,7 +28,7 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     level: 'h1',
     title: 'Heading 1',
     description: 'Large section heading.',
-    icon: <Heading1 className="w-4 h-4 text-stone-700 dark:text-stone-300" />,
+    icon: <Heading1 className="w-4 h-4 text-[var(--accent)]" />,
     keywords: ['heading1', 'h1', 'title', 'large']
   },
   {
@@ -37,7 +37,7 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     level: 'h2',
     title: 'Heading 2',
     description: 'Medium section heading.',
-    icon: <Heading2 className="w-4 h-4 text-stone-600 dark:text-stone-400" />,
+    icon: <Heading2 className="w-4 h-4 text-[var(--accent)]" />,
     keywords: ['heading2', 'h2', 'subtitle', 'medium']
   },
   {
@@ -46,7 +46,7 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     level: 'h3',
     title: 'Heading 3',
     description: 'Small section heading.',
-    icon: <Heading3 className="w-4 h-4 text-stone-500 dark:text-stone-400" />,
+    icon: <Heading3 className="w-4 h-4 text-[var(--accent)]" />,
     keywords: ['heading3', 'h3', 'subheading', 'small']
   },
   {
@@ -54,7 +54,7 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     type: 'checklist',
     title: 'To-do list',
     description: 'Track tasks with a checklist.',
-    icon: <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
+    icon: <CheckSquare className="w-4 h-4 text-[var(--accent)]" />,
     keywords: ['todo', 'task', 'check', 'checklist']
   },
   {
@@ -62,7 +62,7 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     type: 'table',
     title: 'Table',
     description: 'Add a simple structured table.',
-    icon: <Table className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
+    icon: <Table className="w-4 h-4 text-[var(--accent)]" />,
     keywords: ['table', 'grid', 'columns', 'rows']
   },
   {
@@ -70,7 +70,7 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     type: 'image',
     title: 'Image',
     description: 'Upload or embed with a link.',
-    icon: <ImageIcon className="w-4 h-4 text-purple-600 dark:text-purple-400" />,
+    icon: <ImageIcon className="w-4 h-4 text-[var(--accent)]" />,
     keywords: ['image', 'photo', 'picture', 'upload']
   },
   {
@@ -78,7 +78,7 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     type: 'toggle',
     title: 'Toggle list',
     description: 'Collapsible section for nested blocks.',
-    icon: <ChevronRight className="w-4 h-4 text-amber-600 dark:text-amber-400" />,
+    icon: <ChevronRight className="w-4 h-4 text-[var(--accent)]" />,
     keywords: ['toggle', 'collapse', 'accordion', 'dropdown', 'fold']
   },
   {
@@ -86,7 +86,7 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     type: 'columns',
     title: '2 Columns',
     description: 'Side-by-side two-column layout.',
-    icon: <Columns2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />,
+    icon: <Columns2 className="w-4 h-4 text-[var(--accent)]" />,
     keywords: ['columns', 'column', 'split', 'layout', 'two']
   }
 ];
@@ -169,9 +169,9 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
   return (
     <div
       ref={menuRef}
-      className={`w-72 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md rounded-2xl shadow-xl border border-stone-200/80 dark:border-stone-800 p-1.5 z-50 overflow-hidden ${className}`}
+      className={`glass w-[250px] rounded-[18px] shadow-2xl p-1.5 z-50 overflow-hidden ${className}`}
     >
-      <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase text-stone-400 dark:text-stone-500">
+      <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase text-notebook-muted">
         Basic blocks
       </div>
       <div className="max-h-60 overflow-y-auto custom-scrollbar space-y-0.5">
@@ -184,18 +184,18 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
               type="button"
               onClick={() => onSelect(item)}
               onMouseEnter={() => setSelectedIndex(idx)}
-              className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-left transition-colors ${
+              className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-[11px] text-left transition-colors ${
                 isSelected
-                  ? 'bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-stone-100'
-                  : 'text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-850'
+                  ? 'bg-notebook-accent/15 text-notebook-ink'
+                  : 'text-notebook-ink/90 hover:bg-notebook-accent/10'
               }`}
             >
-              <div className="w-8 h-8 rounded-lg bg-stone-100 dark:bg-stone-800 flex items-center justify-center flex-shrink-0 border border-stone-200/50 dark:border-stone-700/50">
+              <div className="w-7 h-7 rounded-lg bg-notebook-soft flex items-center justify-center flex-shrink-0 text-[var(--accent)]">
                 {item.icon}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-semibold leading-tight">{item.title}</div>
-                <div className="text-[11px] text-stone-400 dark:text-stone-500 truncate">{item.description}</div>
+                <div className="text-[11px] text-notebook-muted truncate">{item.description}</div>
               </div>
             </button>
           );

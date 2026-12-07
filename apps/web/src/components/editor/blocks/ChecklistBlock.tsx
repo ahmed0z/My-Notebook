@@ -17,6 +17,7 @@ import { useRichEditable } from '../formatting/useRichEditable';
 interface ChecklistBlockProps {
   content: ChecklistBlockContent;
   onChange: (updated: ChecklistBlockContent, historyMode?: HistoryCommitMode) => void;
+  autoFocusFirstItem?: boolean;
 }
 
 interface ChecklistItemRowProps {
@@ -66,7 +67,7 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
   }, [item.id, editableRef, registerItemElement]);
 
   return (
-    <div className="group/item flex items-center gap-2">
+    <div className="group/item flex items-center gap-3 rounded-[14px] bg-notebook-soft px-3.5 py-2.5">
       <button
         type="button"
         role="checkbox"
@@ -79,10 +80,14 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
             onToggle(item.id);
           }
         }}
-        className="w-4 h-4 rounded-md border border-stone-400 dark:border-stone-500 bg-transparent flex items-center justify-center shrink-0 cursor-pointer transition-colors focus:outline-none focus:ring-1 focus:ring-stone-400 dark:focus:ring-stone-500"
+        className={`w-[22px] h-[22px] rounded-full border-[1.5px] flex items-center justify-center shrink-0 cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
+          item.checked
+            ? 'bg-[var(--yellow)] border-[var(--yellow)]'
+            : 'border-notebook-muted bg-transparent'
+        }`}
       >
         {item.checked && (
-          <Check className="w-3 h-3 text-stone-700 dark:text-stone-300" strokeWidth={3} />
+          <Check className="w-3 h-3 text-[#1c1c1e]" strokeWidth={3} />
         )}
       </button>
 
@@ -94,8 +99,8 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
         data-value={item.text}
         data-checklist-item-id={item.id}
         onKeyDown={(e) => onKeyDown(e, index, item)}
-        className={`flex-1 bg-transparent border-none focus:outline-none text-sm text-stone-800 dark:text-stone-100 select-text whitespace-pre-wrap break-words min-h-[1.25rem] empty:before:content-[attr(placeholder)] empty:before:text-stone-400 dark:empty:before:text-stone-500 empty:before:pointer-events-none ${
-          item.checked ? 'line-through text-stone-400 dark:text-stone-500' : ''
+        className={`flex-1 bg-transparent border-none focus:outline-none text-[16px] text-notebook-ink select-text whitespace-pre-wrap break-words min-h-[1.25rem] empty:before:content-[attr(placeholder)] empty:before:text-notebook-muted empty:before:pointer-events-none ${
+          item.checked ? 'line-through text-notebook-muted' : ''
         }`}
       />
 
@@ -104,7 +109,7 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
         onClick={() => onRemove(item.id)}
         title="Delete item"
         aria-label="Delete item"
-        className="opacity-0 group-hover/item:opacity-100 p-1 rounded text-stone-400 dark:text-stone-500 hover:text-red-500 transition"
+        className="opacity-0 group-hover/item:opacity-100 p-1 rounded-lg text-notebook-muted hover:text-red-500 transition"
       >
         <X className="w-3.5 h-3.5" />
       </button>
@@ -112,15 +117,27 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
   );
 };
 
-export const ChecklistBlock: React.FC<ChecklistBlockProps> = ({ content, onChange }) => {
+export const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
+  content,
+  onChange,
+  autoFocusFirstItem = false,
+}) => {
   const items = content?.items || [];
   const { isDark } = useTheme();
   const { notifySelectionChange } = useFormatting();
   const instanceId = useId();
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
+  const hasAutoFocusedRef = useRef(false);
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const itemsRef = useRef<ChecklistItem[]>(items);
   itemsRef.current = items;
+
+  useEffect(() => {
+    if (autoFocusFirstItem && !hasAutoFocusedRef.current && items.length > 0) {
+      hasAutoFocusedRef.current = true;
+      setFocusedItemId(items[0].id);
+    }
+  }, [autoFocusFirstItem, items]);
 
   const registerItemElement = useCallback((id: string, el: HTMLDivElement | null) => {
     if (el) {

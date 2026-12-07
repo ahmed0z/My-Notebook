@@ -82,7 +82,7 @@ describe('TextBlock (Web Rich ContentEditable)', () => {
     expect(editable).toHaveAttribute('role', 'textbox');
     expect(editable).toHaveAttribute('aria-label', 'Text block content');
     expect(editable).toHaveAttribute('data-value', '');
-    expect(editable.className).toContain('text-base');
+    expect(editable.className).toContain('text-[16.5px]');
     expect(document.activeElement).toBe(editable);
 
     rerender(

@@ -1487,9 +1487,9 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
   };
 
   const totalRows = 1 + rows.length;
-  const headerCellFill = 'bg-stone-100/70 dark:bg-white/[0.04]';
+  const headerCellFill = 'bg-notebook-soft';
   const selectedCellFill = 'bg-[#2383E2]/10 dark:bg-[#2383E2]/20';
-  const gridBorderClass = 'border border-stone-200/90 dark:border-stone-700/70';
+  const gridBorderClass = 'border border-stone-200/90 dark:border-notebook-line';
 
   return (
     <div
@@ -1512,7 +1512,10 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
         >
           {/* Row 1: Table box + Right outside-edge + bar */}
           <div className="flex items-stretch">
-            <div ref={tableBoxRef} className={`relative ${fitToWidth ? 'flex-1' : ''}`}>
+            <div
+              ref={tableBoxRef}
+              className={`relative rounded-[18px] border border-notebook-line bg-notebook-solid overflow-auto ${fitToWidth ? 'flex-1' : ''}`}
+            >
               <table
                 ref={tableElRef}
                 className="border-collapse table-fixed text-sm"
@@ -1556,6 +1559,8 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                           onMouseDown={(e) => handleCellMouseDown(e, -1, ci)}
                           onMouseEnter={() => handleCellMouseEnter(-1, ci)}
                           className={`table-header-cell p-0 align-top text-left relative ${gridBorderClass} transition-colors ${
+                            !boxShadow ? 'focus-within:shadow-[inset_0_0_0_2px_var(--accent)]' : ''
+                          } ${
                             isSelected
                               ? selectedCellFill
                               : !cellBgHex && isHeaderStyled
@@ -1648,6 +1653,8 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                               onMouseDown={(e) => handleCellMouseDown(e, ri, ci)}
                               onMouseEnter={() => handleCellMouseEnter(ri, ci)}
                               className={`table-data-cell p-0 align-top relative ${gridBorderClass} transition-colors ${
+                                !boxShadow ? 'focus-within:shadow-[inset_0_0_0_2px_var(--accent)]' : ''
+                              } ${
                                 isSelected
                                   ? selectedCellFill
                                   : !cellBgHex && isHeaderStyled
@@ -1733,7 +1740,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
               onClick={addColumn}
               aria-label="Add column"
               title="Add column"
-              className={`w-4 ml-1 shrink-0 ${gridBorderClass} bg-stone-100/50 dark:bg-white/[0.03] hover:bg-stone-100/90 dark:hover:bg-white/[0.07] text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
+              className={`w-4 ml-1 shrink-0 rounded-full ${gridBorderClass} bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
             >
               <Plus className="w-3 h-3" />
             </button>
@@ -1746,7 +1753,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
               onClick={addRow}
               aria-label="Add row"
               title="Add row"
-              className={`h-4 flex-1 min-w-0 ${gridBorderClass} bg-stone-100/50 dark:bg-white/[0.03] hover:bg-stone-100/90 dark:hover:bg-white/[0.07] text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
+              className={`h-4 flex-1 min-w-0 rounded-full ${gridBorderClass} bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
             >
               <Plus className="w-3 h-3" />
             </button>
@@ -1755,7 +1762,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
               onClick={addRowAndColumn}
               aria-label="Add row and column"
               title="Add row and column"
-              className={`w-4 h-4 ml-1 shrink-0 ${gridBorderClass} bg-stone-100/50 dark:bg-white/[0.03] hover:bg-stone-100/90 dark:hover:bg-white/[0.07] text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
+              className={`w-4 h-4 ml-1 shrink-0 rounded-full ${gridBorderClass} bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all`}
             >
               <Plus className="w-3 h-3" />
             </button>

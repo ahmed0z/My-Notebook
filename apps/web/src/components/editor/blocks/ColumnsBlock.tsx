@@ -246,8 +246,8 @@ export const ColumnsBlock: React.FC<ColumnsBlockProps> = ({
         <div
           className={`w-0.5 h-full min-h-[24px] rounded-full transition-colors ${
             dragRatio !== null
-              ? 'bg-blue-500'
-              : 'bg-stone-200 dark:bg-stone-700 group-hover/sep:bg-blue-400 dark:group-hover/sep:bg-blue-500'
+              ? 'bg-[var(--accent)]'
+              : 'bg-notebook-line group-hover/sep:bg-[var(--accent)]'
           }`}
         />
       </div>

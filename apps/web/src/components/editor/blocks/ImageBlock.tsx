@@ -108,8 +108,8 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
           onDrop={handleDrop}
           className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-2xl transition-all ${
             isDragging
-              ? 'border-stone-900 bg-stone-100/60 dark:border-stone-100 dark:bg-stone-800/40'
-              : 'border-stone-200 dark:border-stone-700 bg-stone-50/60 dark:bg-stone-800/40 hover:border-stone-300 dark:hover:border-stone-600'
+              ? 'border-[var(--accent)] bg-notebook-accent/10'
+              : 'border-notebook-line bg-notebook-soft hover:border-notebook-muted'
           }`}
         >
           <input
@@ -122,28 +122,28 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
           />
 
           {isUploading ? (
-            <div className="flex flex-col items-center gap-2 py-4 text-stone-500 dark:text-stone-400">
-              <Loader2 className="w-6 h-6 animate-spin text-stone-600 dark:text-stone-300" />
+            <div className="flex flex-col items-center gap-2 py-4 text-notebook-muted">
+              <Loader2 className="w-6 h-6 animate-spin text-[var(--accent)]" />
               <p className="text-xs font-medium">Uploading image...</p>
             </div>
           ) : (
             <div className="flex flex-col items-center text-center space-y-3 w-full max-w-sm">
-              <div className="p-3 bg-stone-100 dark:bg-stone-700 rounded-full text-stone-500 dark:text-stone-300">
+              <div className="p-3 bg-notebook-soft rounded-full text-notebook-muted">
                 <ImageIcon className="w-6 h-6" />
               </div>
 
               <div>
-                <p className="text-sm font-medium text-stone-700 dark:text-stone-200">
+                <p className="text-sm font-medium text-notebook-ink">
                   Drag & drop an image here, or{' '}
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="text-stone-900 dark:text-stone-100 font-semibold underline underline-offset-2 hover:opacity-80"
+                    className="text-[var(--accent)] font-semibold underline underline-offset-2 hover:opacity-80"
                   >
                     browse
                   </button>
                 </p>
-                <p className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5">
+                <p className="text-[11px] text-notebook-muted mt-0.5">
                   PNG, JPG, GIF, WebP, SVG up to 10MB
                 </p>
               </div>
@@ -156,13 +156,13 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-stone-800 dark:text-stone-200 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-stone-400"
+                  className="flex-1 px-3 py-1.5 text-xs bg-notebook-solid border border-notebook-line rounded-lg text-notebook-ink placeholder:text-notebook-muted focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 />
                 <button
                   type="button"
                   onClick={() => handleUrlSubmit()}
                   disabled={!urlInput.trim()}
-                  className="px-3 py-1.5 text-xs font-medium bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 rounded-lg hover:opacity-90 disabled:opacity-40 transition"
+                  className="px-3 py-1.5 text-xs font-medium bg-[var(--accent)] text-white rounded-lg hover:opacity-90 disabled:opacity-40 transition"
                 >
                   Add Image
                 </button>
@@ -185,7 +185,7 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
   return (
     <div className="group/image w-full my-0.5 flex flex-col items-start">
       {/* Image Preview + Floating Toolbar anchored to image bounds */}
-      <div className="relative inline-flex max-w-fit overflow-hidden rounded-xl bg-stone-100 dark:bg-stone-800/50 border border-stone-200/60 dark:border-stone-700/60">
+      <div className="relative inline-flex max-w-fit overflow-hidden rounded-xl bg-notebook-soft border border-notebook-line">
         {/* Floating Toolbar Controls */}
         <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover/image:opacity-100 transition-opacity bg-stone-900/70 backdrop-blur-md px-1.5 py-1 rounded-lg text-white z-10">
           <button
@@ -226,7 +226,7 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
           aria-label="Image caption"
           value={caption}
           onChange={(e) => onChange({ ...(content || {}), caption: e.target.value })}
-          className="w-full text-left text-xs text-stone-500 dark:text-stone-400 bg-transparent border-b border-transparent hover:border-stone-200 focus:border-stone-300 dark:focus:border-stone-600 focus:outline-none py-1 placeholder-stone-400 dark:placeholder-stone-500 transition-colors"
+          className="w-full text-left text-xs text-notebook-muted bg-transparent border-b border-transparent hover:border-notebook-line focus:border-[var(--accent)] focus:outline-none py-1 placeholder:text-notebook-muted transition-colors"
         />
       </div>
     </div>

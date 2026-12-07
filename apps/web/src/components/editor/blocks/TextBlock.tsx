@@ -19,17 +19,17 @@ interface TextBlockProps {
   content: TextBlockContent;
   onChange: (updated: TextBlockContent, historyMode?: HistoryCommitMode) => void;
   onOpenNote?: (noteIdOrTitle: string) => void;
-  onSlashCommand?: (option: SlashCommandOption) => void;
+  onSlashCommand?: (option: SlashCommandOption, remainingText?: string) => void;
   excludeTypes?: BlockType[];
   notes?: NoteDto[];
   autoFocus?: boolean;
 }
 
 const LEVEL_CLASSES: Record<TextBlockContent['level'], string> = {
-  paragraph: 'text-base font-normal text-stone-800 dark:text-stone-200',
-  h1: 'text-2xl font-bold text-stone-900 dark:text-white',
-  h2: 'text-xl font-semibold text-stone-900 dark:text-white',
-  h3: 'text-lg font-medium text-stone-900 dark:text-stone-100',
+  paragraph: 'text-[16.5px] leading-[1.6] font-normal text-notebook-ink',
+  h1: 'text-2xl font-bold tracking-tight text-notebook-ink',
+  h2: 'text-[22px] font-bold tracking-tight leading-[1.3] text-notebook-ink',
+  h3: 'text-lg font-semibold tracking-tight text-notebook-ink',
 };
 
 const LEVEL_BASE_FONT_PX: Record<TextBlockContent['level'], number> = {
@@ -228,7 +228,11 @@ export const TextBlock: React.FC<TextBlockProps> = ({
     }
 
     if (onSlashCommand) {
-      onSlashCommand(option);
+      if (cleanedText) {
+        const nextRuns = adjustRunsForTextChange(runsVal, textVal, cleanedText);
+        emitContentChange(cleanedText, nextRuns.length > 0 ? nextRuns : undefined);
+      }
+      onSlashCommand(option, cleanedText);
     }
   };
 
@@ -255,7 +259,7 @@ export const TextBlock: React.FC<TextBlockProps> = ({
         aria-label="Text block content"
         data-value={currentText}
         data-level={currentLevel}
-        className={`w-full bg-transparent border-none focus:outline-none select-text whitespace-pre-wrap break-words min-h-[1.5em] empty:before:content-[attr(placeholder)] empty:before:text-stone-400 dark:empty:before:text-stone-500 empty:before:pointer-events-none ${LEVEL_CLASSES[currentLevel]}`}
+        className={`w-full bg-transparent border-none focus:outline-none select-text whitespace-pre-wrap break-words min-h-[1.5em] empty:before:content-[attr(placeholder)] empty:before:text-notebook-muted empty:before:pointer-events-none ${LEVEL_CLASSES[currentLevel]}`}
       />
 
       {/* Slash Command Menu */}
@@ -301,7 +305,7 @@ export const TextBlock: React.FC<TextBlockProps> = ({
                 e.stopPropagation();
                 handleLinkClick(title);
               }}
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-sm font-medium text-notebook-accent underline decoration-notebook-accent/35 underline-offset-[3px] hover:decoration-notebook-accent transition cursor-pointer"
               title={`Open note "${title}"`}
             >
               <span>[[{title}]]</span>

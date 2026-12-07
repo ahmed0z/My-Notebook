@@ -21,15 +21,15 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 }) => {
   return (
     <div
-      className={`inline-flex flex-wrap items-center gap-1 px-3 py-1.5 rounded-full bg-white/90 dark:bg-stone-900/90 backdrop-blur-md border border-stone-200/80 dark:border-stone-800 shadow-lg shadow-stone-950/5 text-xs text-stone-600 dark:text-stone-300 transition-all max-w-full ${className}`}
+      className={`glass inline-flex flex-wrap items-center gap-1 px-2.5 py-1.5 rounded-2xl shadow-[var(--shadow)] text-xs text-notebook-muted transition-all max-w-full ${className}`}
     >
       <button
         type="button"
         onClick={() => onAddBlock('text')}
         title="Add text block (or type '/' inside note)"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 transition text-stone-700 dark:text-stone-300 font-medium"
+        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
       >
-        <Type className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
+        <Type className="w-3.5 h-3.5 text-[var(--accent)]" />
         <span>Text</span>
       </button>
 
@@ -37,9 +37,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         type="button"
         onClick={() => onAddBlock('checklist')}
         title="Add to-do list"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 transition text-stone-700 dark:text-stone-300 font-medium"
+        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
       >
-        <CheckSquare className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+        <CheckSquare className="w-3.5 h-3.5 text-[var(--accent)]" />
         <span>To-Do</span>
       </button>
 
@@ -47,9 +47,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         type="button"
         onClick={() => onAddBlock('table')}
         title="Add table"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 transition text-stone-700 dark:text-stone-300 font-medium"
+        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
       >
-        <Table className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+        <Table className="w-3.5 h-3.5 text-[var(--accent)]" />
         <span>Table</span>
       </button>
 
@@ -57,9 +57,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         type="button"
         onClick={() => onAddBlock('image')}
         title="Add image"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 transition text-stone-700 dark:text-stone-300 font-medium"
+        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
       >
-        <ImageIcon className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+        <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
         <span>Image</span>
       </button>
 
@@ -67,22 +67,22 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         type="button"
         onClick={() => onAddBlock('toggle')}
         title="Add toggle list"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 transition text-stone-700 dark:text-stone-300 font-medium"
+        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
       >
-        <ChevronRight className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+        <ChevronRight className="w-3.5 h-3.5 text-[var(--accent)]" />
         <span>Toggle</span>
       </button>
 
-      <div className="h-3.5 w-px bg-stone-200 dark:border-stone-800 mx-1" />
+      <div className="h-3.5 w-px bg-notebook-line mx-1" />
 
       <div
         data-testid="save-status-indicator"
-        className="flex items-center justify-center gap-1 w-[72px] shrink-0 whitespace-nowrap text-stone-400 dark:text-stone-500"
+        className="flex items-center justify-center gap-1 w-[72px] shrink-0 whitespace-nowrap text-notebook-muted"
         aria-live="polite"
       >
         {isSaving ? (
           <>
-            <Loader2 className="w-3 h-3 animate-spin text-stone-500 dark:text-stone-400" aria-hidden="true" />
+            <Loader2 className="w-3 h-3 animate-spin text-notebook-muted" aria-hidden="true" />
             <span className="text-[11px]">Saving...</span>
           </>
         ) : syncError ? (
@@ -100,10 +100,10 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         ) : lastSaved ? (
           <>
             <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            <span className="text-[11px] text-stone-400 dark:text-stone-500">Saved</span>
+            <span className="text-[11px] text-notebook-muted">Saved</span>
           </>
         ) : (
-          <span className="text-[11px] text-stone-400 dark:text-stone-500">Ready</span>
+          <span className="text-[11px] text-notebook-muted">Ready</span>
         )}
       </div>
     </div>

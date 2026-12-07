@@ -272,9 +272,9 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
         setIsDragOver(false);
         clearActiveDrag();
       }}
-      className={`w-full transition-colors ${
+      className={`w-full rounded-xl border border-notebook-line px-3.5 py-1 transition-colors ${
         isDragOver
-          ? 'ring-2 ring-blue-500/70 bg-blue-50/40 dark:bg-blue-950/20 rounded-lg'
+          ? 'ring-2 ring-[var(--accent)]/70 bg-notebook-accent/10'
           : ''
       }`}
     >
@@ -290,7 +290,7 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
           onClick={handleToggleOpen}
           aria-expanded={safeContent.isOpen}
           aria-label={safeContent.isOpen ? 'Collapse toggle' : 'Expand toggle'}
-          className="p-1 rounded-md text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition shrink-0"
+          className="p-1 rounded-md text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition shrink-0"
         >
           <ChevronRight
             className={`w-4 h-4 transition-transform duration-150 ${
@@ -305,13 +305,13 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
           onChange={handleTitleChange}
           onPaste={handleHeaderPaste}
           placeholder="Toggle"
-          className="flex-1 min-w-0 bg-transparent border-0 focus:outline-none focus:ring-0 text-base font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500"
+          className="flex-1 min-w-0 bg-transparent border-0 focus:outline-none focus:ring-0 text-base font-medium text-notebook-ink placeholder:text-notebook-muted"
         />
 
         {isDragOver && (
           <span
             data-testid="toggle-drop-indicator"
-            className="px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 shrink-0"
+            className="px-2 py-0.5 text-xs font-medium rounded-full bg-notebook-accent/15 text-notebook-accent shrink-0"
           >
             Drop inside
           </span>
@@ -319,7 +319,7 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
       </div>
 
       {safeContent.isOpen && (
-        <div className="pl-5 ml-3 mt-1 border-l border-stone-200 dark:border-stone-800">
+        <div className="pl-5 ml-3 mt-1 border-l border-notebook-line">
           <NestedBlockList
             blocks={safeContent.children}
             onChange={handleChildrenChange}
