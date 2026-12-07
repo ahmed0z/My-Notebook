@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { MobileFocusableTouchable as TouchableOpacity } from '../MobileFocusable';
 import {
   BG_COLOR_OPTIONS,
   BgColorToken,

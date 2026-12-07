@@ -79,6 +79,13 @@ vi.mock('react-native', () => {
   };
 });
 
+vi.mock('../src/components/MobileFocusable', () => {
+  return {
+    MobileFocusableTouchable: (props: any) =>
+      React.createElement('TouchableOpacity', props, props.children),
+  };
+});
+
 vi.mock('../src/storage/authStorage', () => ({
   getServerUrl: vi.fn().mockResolvedValue('http://localhost:5000'),
   getToken: vi.fn().mockResolvedValue('test-token'),
@@ -97,6 +104,10 @@ function findElements(element: any, predicate: (el: any) => boolean): any[] {
   if (typeof element !== 'object') return results;
   if (predicate(element)) {
     results.push(element);
+  }
+  if (element.type?.name?.startsWith('MobileFocusable')) {
+    results.push(...findElements(element.type(element.props), predicate));
+    return results;
   }
   const children = element.props?.children;
   if (Array.isArray(children)) {

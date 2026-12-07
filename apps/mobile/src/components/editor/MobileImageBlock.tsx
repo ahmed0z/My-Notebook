@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
-  TextInput,
   Image,
-  TouchableOpacity,
   StyleSheet,
 } from 'react-native';
+import {
+  MobileFocusableTextInput as TextInput,
+  MobileFocusableTouchable as TouchableOpacity,
+} from '../MobileFocusable';
 import { ImageBlockContent } from '@notebook/shared';
 import { getServerUrl } from '../../storage/authStorage';
 import { useTheme } from '../../context/ThemeContext';

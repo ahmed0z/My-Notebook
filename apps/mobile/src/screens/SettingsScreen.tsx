@@ -1,5 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import {
+  MobileFocusableTextInput as TextInput,
+  MobileFocusableTouchable as TouchableOpacity,
+} from '../components/MobileFocusable';
 import { useTheme } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 import { MobileApiClient } from '../api/mobileClient';

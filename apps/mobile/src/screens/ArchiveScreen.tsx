@@ -3,7 +3,6 @@ import {
   View,
   Text,
   FlatList,
-  TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
   RefreshControl,
@@ -11,6 +10,7 @@ import {
 import { NoteDto } from '@notebook/shared';
 import { MobileApiClient } from '../api/mobileClient';
 import { MobileNoteCard } from '../components/MobileNoteCard';
+import { MobileFocusableTouchable } from '../components/MobileFocusable';
 import { useTheme } from '../context/ThemeContext';
 
 export interface ArchiveScreenProps {
@@ -79,33 +79,33 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           {onToggleSideMenu && (
-            <TouchableOpacity
+            <MobileFocusableTouchable
               onPress={onToggleSideMenu}
               style={styles.headerBtn}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityLabel="Open menu"
             >
               <Text style={[styles.headerBtnText, { color: colors.text }]}>☰</Text>
-            </TouchableOpacity>
+            </MobileFocusableTouchable>
           )}
-          <TouchableOpacity
+          <MobileFocusableTouchable
             onPress={onBack}
             style={styles.headerBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Back to notes"
           >
             <Text style={[styles.headerBtnText, { color: colors.text }]}>←</Text>
-          </TouchableOpacity>
+          </MobileFocusableTouchable>
           <Text style={[styles.title, { color: colors.text }]}>Archive</Text>
         </View>
-        <TouchableOpacity
+        <MobileFocusableTouchable
           onPress={toggleTheme}
           style={styles.headerBtn}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel="Toggle theme"
         >
           <Text style={{ fontSize: 16 }}>{isDark ? '☀️' : '🌙'}</Text>
-        </TouchableOpacity>
+        </MobileFocusableTouchable>
       </View>
 
       {/* Content */}

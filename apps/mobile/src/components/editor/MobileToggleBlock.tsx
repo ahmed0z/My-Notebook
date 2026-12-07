@@ -1,5 +1,9 @@
 import React from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import {
+  MobileFocusableTextInput as TextInput,
+  MobileFocusableTouchable as TouchableOpacity,
+} from '../MobileFocusable';
 import { ToggleBlockContent, NestedBlock } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
 import { MobileNestedBlockList } from './MobileNestedBlockList';

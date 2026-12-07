@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { MobileFocusableTouchable as TouchableOpacity } from '../MobileFocusable';
 import { BlockType } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
 

@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
 
-const DEFAULT_NOTE_COLORS = ['#d4e4ed', '#e2f6d3', '#f6e2dd', '#fff8b8', '#d3bfdb'];
+export const DEFAULT_NOTE_COLORS = ['#d4e4ed', '#e2f6d3', '#f6e2dd', '#fff8b8', '#d3bfdb'];
 
 interface MobileNoteCardProps {
   note: NoteDto;
@@ -98,7 +98,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                         <Text
                           style={[
                             styles.itemText,
-                            { color: it.checked ? colors.textMuted : colors.text },
+                            { color: colors.text },
                             it.checked && styles.itemTextChecked
                           ]}
                           numberOfLines={1}
@@ -112,7 +112,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
               }
               if (b.type === 'text' && parsed.text) {
                 return (
-                  <Text key={b.id} style={[styles.textPreview, { color: colors.textMuted }]} numberOfLines={2}>
+                  <Text key={b.id} style={[styles.textPreview, { color: colors.text }]} numberOfLines={2}>
                     {parsed.text}
                   </Text>
                 );
@@ -120,7 +120,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
               if (b.type === 'toggle') {
                 return (
                   <View key={b.id} style={styles.togglePreviewRow}>
-                    <Text style={[styles.togglePreviewArrow, { color: colors.textMuted }]}>▶</Text>
+                    <Text style={[styles.togglePreviewArrow, { color: colors.text }]}>▶</Text>
                     <Text style={[styles.togglePreviewTitle, { color: colors.text }]} numberOfLines={1}>
                       {parsed.title || 'Toggle'}
                     </Text>
@@ -133,7 +133,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                 const renderColPreview = (nb: any) => {
                   if (!nb) {
                     return (
-                      <Text style={[styles.colEmptyText, { color: colors.textMuted }]} numberOfLines={1}>
+                      <Text style={[styles.colEmptyText, { color: colors.text }]} numberOfLines={1}>
                         Empty
                       </Text>
                     );
@@ -141,27 +141,27 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                   const c = nb.content || {};
                   if (nb.type === 'text') {
                     return (
-                      <Text style={[styles.colPreviewText, { color: colors.textMuted }]} numberOfLines={2}>
+                      <Text style={[styles.colPreviewText, { color: colors.text }]} numberOfLines={2}>
                         {c.text || '...'}
                       </Text>
                     );
                   }
                   if (nb.type === 'checklist') {
                     return (
-                      <Text style={[styles.colPreviewText, { color: colors.textMuted }]} numberOfLines={1}>
+                      <Text style={[styles.colPreviewText, { color: colors.text }]} numberOfLines={1}>
                         {c.items?.[0]?.text || 'Checklist'}
                       </Text>
                     );
                   }
                   if (nb.type === 'table') {
-                    return <Text style={[styles.colEmptyText, { color: colors.textMuted }]}>Table</Text>;
+                    return <Text style={[styles.colEmptyText, { color: colors.text }]}>Table</Text>;
                   }
                   if (nb.type === 'image') {
-                    return <Text style={[styles.colEmptyText, { color: colors.textMuted }]}>Image</Text>;
+                    return <Text style={[styles.colEmptyText, { color: colors.text }]}>Image</Text>;
                   }
                   if (nb.type === 'toggle') {
                     return (
-                      <Text style={[styles.colPreviewText, { color: colors.textMuted }]} numberOfLines={1}>
+                      <Text style={[styles.colPreviewText, { color: colors.text }]} numberOfLines={1}>
                         {c.title || 'Toggle'}
                       </Text>
                     );
@@ -188,7 +188,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
       )}
 
       <View style={styles.cardFooter}>
-        <Text style={[styles.timestamp, { color: colors.textMuted }]}>
+        <Text style={[styles.timestamp, { color: colors.text }]}>
           {new Date(note.updatedAt || Date.now()).toLocaleDateString(undefined, {
             month: 'short',
             day: 'numeric'

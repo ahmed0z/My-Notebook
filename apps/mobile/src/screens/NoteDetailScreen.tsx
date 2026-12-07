@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
-  TextInput,
-  TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -11,6 +9,10 @@ import {
   ActivityIndicator,
   Modal
 } from 'react-native';
+import {
+  MobileFocusableTextInput as TextInput,
+  MobileFocusableTouchable as TouchableOpacity,
+} from '../components/MobileFocusable';
 import { NoteDto, BlockDto, SpaceDto, NoteSnapshot, toNoteSnapshot } from '@notebook/shared';
 import { MobileApiClient } from '../api/mobileClient';
 import { MobileBlockEditor, MobileBlockEditorBridge } from '../components/editor/MobileBlockEditor';

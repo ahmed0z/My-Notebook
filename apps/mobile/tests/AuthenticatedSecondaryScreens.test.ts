@@ -214,6 +214,28 @@ function findScreenElements(element: any, predicate: (element: any) => boolean):
   return findElements(element, predicate);
 }
 
+function hasFocusRing(style: any): boolean {
+  if (Array.isArray(style)) return style.some(hasFocusRing);
+  return style?.borderWidth === 3 && style?.elevation === 3;
+}
+
+function expectFocusRestoration(element: any, predicate: (node: any) => boolean) {
+  const findControl = () => findScreenElements(
+    element,
+    (node) => ['TouchableOpacity', 'TextInput'].includes(node.type) && predicate(node),
+  )[0];
+  const control = findControl();
+  expect(control).toBeDefined();
+  expect(control.props.onFocus).toEqual(expect.any(Function));
+  expect(control.props.onBlur).toEqual(expect.any(Function));
+
+  control.props.onFocus();
+  expect(hasFocusRing(findControl().props.style)).toBe(true);
+
+  findControl().props.onBlur();
+  expect(hasFocusRing(findControl().props.style)).toBe(false);
+}
+
 function resetHooks(state: any[] = []) {
   mockStateStore = state;
   mockStateIndex = 0;
@@ -328,5 +350,64 @@ describe('Authenticated secondary screens', () => {
     expect(onBack).toHaveBeenCalledOnce();
     expect(MobileApiClient.getNotes).toHaveBeenCalledOnce();
     expect(onOpenNote).toHaveBeenCalledWith('linked-note');
+  });
+
+  it('shows and restores keyboard focus on archive and settings controls', () => {
+    resetHooks([[archivedNote], false, false]);
+    const archive = ArchiveScreen({
+      onBack: vi.fn(),
+      onSelectNote: vi.fn(),
+      onToggleSideMenu: vi.fn(),
+    });
+    expectFocusRestoration(
+      archive,
+      (node) => node.props?.accessibilityLabel === 'Back to notes',
+    );
+    expectFocusRestoration(
+      archive,
+      (node) => node.props?.accessibilityLabel === 'Open menu',
+    );
+
+    resetHooks();
+    const settings = SettingsScreen({ onBack: vi.fn(), onToggleSideMenu: vi.fn() });
+    expectFocusRestoration(
+      settings,
+      (node) => node.props?.accessibilityLabel === 'Back to notes',
+    );
+    expectFocusRestoration(
+      settings,
+      (node) => node.props?.accessibilityLabel === 'Open menu',
+    );
+    expectFocusRestoration(
+      settings,
+      (node) => node.props?.testID === 'theme-option-light',
+    );
+    expect(
+      findScreenElements(
+        settings,
+        (node) => node.type === 'TouchableOpacity' && node.props?.testID === 'theme-option-light',
+      )[0].props.accessibilityState.selected,
+    ).toBe(true);
+    expectFocusRestoration(
+      settings,
+      (node) => node.props?.testID === 'profile-username-input',
+    );
+  });
+
+  it('shows and restores keyboard focus on note-detail header and title controls', () => {
+    resetHooks(['note-1', detailNote, [], [], false, false, false, false]);
+    const detail = NoteDetailScreen({ noteId: 'note-1', onBack: vi.fn() });
+    expectFocusRestoration(
+      detail,
+      (node) => node.props?.accessibilityLabel === 'Back to notes',
+    );
+    expectFocusRestoration(
+      detail,
+      (node) => node.props?.testID === 'toggle-formatting-bar-btn',
+    );
+    expectFocusRestoration(
+      detail,
+      (node) => node.props?.accessibilityLabel === 'Note title',
+    );
   });
 });

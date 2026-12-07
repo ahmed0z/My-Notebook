@@ -3,11 +3,11 @@ import {
   Modal,
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   ActivityIndicator,
   StyleSheet
 } from 'react-native';
+import { MobileFocusableTouchable as TouchableOpacity } from '../MobileFocusable';
 import { NoteDto, BlockDto } from '@notebook/shared';
 import { MobileApiClient } from '../../api/mobileClient';
 import { useTheme } from '../../context/ThemeContext';
