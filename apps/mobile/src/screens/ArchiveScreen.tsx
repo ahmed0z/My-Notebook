@@ -111,7 +111,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
       {/* Content */}
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.text} size="large" />
+          <ActivityIndicator color={colors.accent} size="large" />
         </View>
       ) : (
         <FlatList
@@ -127,11 +127,23 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
           )}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.accent}
+              colors={[colors.accent]}
+            />
           }
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyIcon}>📦</Text>
+            <View
+              style={[
+                styles.emptyContainer,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <View style={[styles.emptyIconWrap, { backgroundColor: colors.inputBg }]}>
+                <Text style={styles.emptyIcon}>📦</Text>
+              </View>
               <Text style={[styles.emptyText, { color: colors.textMuted }]}>
                 No archived notes
               </Text>
@@ -152,8 +164,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 16,
+    paddingHorizontal: 20,
+    marginBottom: 20,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -168,12 +180,13 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   title: {
-    fontSize: 22,
-    fontWeight: 'bold',
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '700',
   },
   listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 80,
+    paddingHorizontal: 20,
+    paddingBottom: 32,
   },
   center: {
     flex: 1,
@@ -181,14 +194,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyContainer: {
-    paddingTop: 80,
+    marginTop: 28,
+    padding: 24,
+    borderWidth: 1,
+    borderRadius: 22,
     alignItems: 'center',
-    gap: 8,
+    gap: 12,
+  },
+  emptyIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyIcon: {
-    fontSize: 40,
+    fontSize: 30,
   },
   emptyText: {
     fontSize: 15,
+    lineHeight: 22,
+    fontWeight: '500',
   },
 });

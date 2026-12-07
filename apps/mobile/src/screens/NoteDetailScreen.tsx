@@ -336,7 +336,7 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
   if (loading || !note) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.text} size="large" />
+        <ActivityIndicator color={colors.accent} size="large" />
       </View>
     );
   }
@@ -350,11 +350,11 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
         styles.container,
         isFullScreen ? styles.fullscreenContainer : styles.compactContainer,
         { backgroundColor: cardBg },
-        !isFullScreen && { borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)' }
+        !isFullScreen && { borderColor: colors.border }
       ]}
     >
       {/* Header bar */}
-      <View style={[styles.header, { borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <TouchableOpacity
           onPress={onBack}
           style={styles.backBtn}
@@ -370,8 +370,10 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
             style={[
               styles.iconBtn,
               isFormattingBarOpen && {
-                backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
-                borderRadius: 6,
+                backgroundColor: colors.inputBg,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderRadius: 12,
               },
             ]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -475,7 +477,7 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
               <TouchableOpacity
                 style={[
                   styles.spaceOption,
-                  !note.spaceId && { backgroundColor: isDark ? '#292524' : '#e7e5e4' },
+                  !note.spaceId && { backgroundColor: colors.inputBg },
                 ]}
                 onPress={() => handleMoveNote(null)}
               >
@@ -498,7 +500,7 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
                   key={s.id}
                   style={[
                     styles.spaceOption,
-                    note.spaceId === s.id && { backgroundColor: isDark ? '#292524' : '#e7e5e4' },
+                    note.spaceId === s.id && { backgroundColor: colors.inputBg },
                   ]}
                   onPress={() => handleMoveNote(s.id)}
                 >
@@ -543,9 +545,9 @@ const styles = StyleSheet.create({
     paddingTop: 50,
   },
   compactContainer: {
-    marginHorizontal: 12,
-    marginVertical: 12,
-    borderRadius: 16,
+    marginHorizontal: 16,
+    marginVertical: 16,
+    borderRadius: 24,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -558,29 +560,27 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fafaf9',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(0,0,0,0.05)',
   },
   backBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
   },
   backText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1c1917',
+    fontSize: 15,
+    fontWeight: '700',
   },
   headerActions: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
   },
   iconBtn: {
     padding: 6,
@@ -593,14 +593,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   scrollContent: {
-    padding: 20,
-    paddingBottom: 60,
+    paddingHorizontal: 24,
+    paddingTop: 22,
+    paddingBottom: 48,
   },
   titleInput: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1c1917',
-    marginBottom: 12,
+    fontSize: 28,
+    lineHeight: 36,
+    fontWeight: '700',
+    marginBottom: 16,
   },
   modalOverlay: {
     flex: 1,
@@ -612,8 +613,8 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 320,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 22,
+    padding: 20,
     borderWidth: 1,
     gap: 8,
   },
@@ -625,9 +626,10 @@ const styles = StyleSheet.create({
   spaceOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    minHeight: 44,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
     gap: 8,
   },
   optionIcon: {

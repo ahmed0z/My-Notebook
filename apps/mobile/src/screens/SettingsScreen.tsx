@@ -30,7 +30,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   currentUsername,
   onProfileUpdated,
 }) => {
-  const { colors, isDark, theme = 'system', setTheme } = useTheme();
+  const { colors, theme = 'system', setTheme } = useTheme();
   const { defaultView = 'compact', setDefaultView } = useSettings();
 
   const [loggedInUsername, setLoggedInUsername] = useState<string | null>(currentUsername ?? null);
@@ -197,7 +197,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             styles.sectionCard,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.border,
+              borderColor: colors.accent,
             },
           ]}
         >
@@ -220,7 +220,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               style={[
                 styles.themeSegmentedControl,
                 {
-                  backgroundColor: isDark ? '#292524' : '#f5f5f4',
+                  backgroundColor: colors.inputBg,
                   borderColor: colors.border,
                 },
               ]}
@@ -295,7 +295,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               style={[
                 styles.themeSegmentedControl,
                 {
-                  backgroundColor: isDark ? '#292524' : '#f5f5f4',
+                  backgroundColor: colors.inputBg,
                   borderColor: colors.border,
                 },
               ]}
@@ -368,7 +368,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             style={[
               styles.currentUserBox,
               {
-                backgroundColor: isDark ? '#292524' : '#f5f5f4',
+                backgroundColor: colors.inputBg,
                 borderColor: colors.border,
               },
             ]}
@@ -431,8 +431,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     style={[
                       styles.avatarPresetBtn,
                       {
-                        borderColor: isSelected ? '#F59E0B' : colors.border,
-                        backgroundColor: isSelected ? (isDark ? '#292524' : '#FEF3C7') : 'transparent',
+                        borderColor: isSelected ? colors.accent : colors.border,
+                        backgroundColor: isSelected ? colors.inputBg : colors.surface,
                       },
                     ]}
                   >
@@ -444,7 +444,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
             <TextInput
               testID="profile-username-input"
-              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: isDark ? '#1c1917' : '#ffffff' }]}
+              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.inputBg }]}
               placeholder="Username"
               placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
@@ -453,7 +453,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             />
             <TextInput
               testID="profile-email-input"
-              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: isDark ? '#1c1917' : '#ffffff' }]}
+              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.inputBg }]}
               placeholder="Email (optional)"
               placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
@@ -466,9 +466,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               testID="save-profile-submit"
               disabled={profileLoading}
               onPress={handleSaveProfile}
-              style={[styles.submitBtn, { backgroundColor: isDark ? '#f5f5f4' : '#1c1917' }]}
+              style={[styles.submitBtn, { backgroundColor: colors.buttonBg }]}
             >
-              <Text style={[styles.submitBtnText, { color: isDark ? '#1c1917' : '#ffffff' }]}>
+              <Text style={[styles.submitBtnText, { color: colors.buttonText }]}>
                 {profileLoading ? 'Saving...' : 'Save Profile'}
               </Text>
             </TouchableOpacity>
@@ -497,7 +497,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
             <TextInput
               testID="current-password-input"
-              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: isDark ? '#1c1917' : '#ffffff' }]}
+              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.inputBg }]}
               placeholder="Current password"
               placeholderTextColor={colors.textMuted}
               secureTextEntry
@@ -506,7 +506,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             />
             <TextInput
               testID="new-password-input"
-              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: isDark ? '#1c1917' : '#ffffff' }]}
+              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.inputBg }]}
               placeholder="New password"
               placeholderTextColor={colors.textMuted}
               secureTextEntry
@@ -515,7 +515,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             />
             <TextInput
               testID="confirm-password-input"
-              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: isDark ? '#1c1917' : '#ffffff' }]}
+              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.inputBg }]}
               placeholder="Confirm new password"
               placeholderTextColor={colors.textMuted}
               secureTextEntry
@@ -527,9 +527,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               testID="change-password-submit"
               disabled={passwordLoading}
               onPress={handleChangePassword}
-              style={[styles.submitBtn, { backgroundColor: isDark ? '#f5f5f4' : '#1c1917' }]}
+              style={[styles.submitBtn, { backgroundColor: colors.buttonBg }]}
             >
-              <Text style={[styles.submitBtnText, { color: isDark ? '#1c1917' : '#ffffff' }]}>
+              <Text style={[styles.submitBtnText, { color: colors.buttonText }]}>
                 {passwordLoading ? 'Updating...' : 'Change Password'}
               </Text>
             </TouchableOpacity>
@@ -555,7 +555,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
             <TextInput
               testID="new-user-username-input"
-              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: isDark ? '#1c1917' : '#ffffff' }]}
+              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.inputBg }]}
               placeholder="New username"
               placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
@@ -564,7 +564,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             />
             <TextInput
               testID="new-user-password-input"
-              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: isDark ? '#1c1917' : '#ffffff' }]}
+              style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.inputBg }]}
               placeholder="Password"
               placeholderTextColor={colors.textMuted}
               secureTextEntry
@@ -576,9 +576,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               testID="create-user-submit"
               disabled={userLoading}
               onPress={handleCreateUser}
-              style={[styles.submitBtn, { backgroundColor: isDark ? '#f5f5f4' : '#1c1917' }]}
+              style={[styles.submitBtn, { backgroundColor: colors.buttonBg }]}
             >
-              <Text style={[styles.submitBtnText, { color: isDark ? '#1c1917' : '#ffffff' }]}>
+              <Text style={[styles.submitBtnText, { color: colors.buttonText }]}>
                 {userLoading ? 'Creating...' : 'Add User'}
               </Text>
             </TouchableOpacity>
@@ -598,8 +598,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 16,
+    paddingHorizontal: 20,
+    marginBottom: 20,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -607,31 +607,36 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   headerBtn: {
-    padding: 6,
+    minWidth: 44,
+    minHeight: 44,
+    padding: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerBtnText: {
     fontSize: 20,
     fontWeight: 'bold',
   },
   title: {
-    fontSize: 22,
-    fontWeight: 'bold',
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '700',
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 40,
-    gap: 16,
+    paddingHorizontal: 20,
+    paddingBottom: 32,
+    gap: 18,
   },
   sectionCard: {
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    padding: 16,
+    padding: 18,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
+    gap: 14,
+    marginBottom: 16,
   },
   sectionIcon: {
     fontSize: 24,
@@ -640,15 +645,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
   },
   sectionSubtitle: {
-    fontSize: 12,
+    fontSize: 13,
     marginTop: 2,
   },
   placeholderBox: {
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderStyle: 'dashed',
     padding: 14,
@@ -677,8 +682,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 44,
     paddingVertical: 10,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     borderRadius: 8,
     gap: 6,
   },
@@ -694,11 +700,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   themeOptionText: {
-    fontSize: 13,
+    fontSize: 14,
   },
   currentUserBox: {
-    padding: 10,
-    borderRadius: 10,
+    padding: 12,
+    borderRadius: 14,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -714,12 +720,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   subSection: {
-    marginTop: 14,
-    paddingTop: 12,
+    marginTop: 16,
+    paddingTop: 16,
     borderTopWidth: 1,
   },
   subSectionTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     marginBottom: 8,
   },
@@ -730,22 +736,24 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 14,
+    minHeight: 48,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 13,
-    marginBottom: 8,
+    paddingVertical: 10,
+    fontSize: 14,
+    marginBottom: 10,
   },
   submitBtn: {
-    borderRadius: 10,
-    paddingVertical: 10,
+    borderRadius: 14,
+    minHeight: 48,
+    paddingVertical: 12,
     alignItems: 'center',
     marginTop: 4,
     marginBottom: 4,
   },
   submitBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
   },
   msgText: {
     fontSize: 12,
