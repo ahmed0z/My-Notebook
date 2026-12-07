@@ -6,15 +6,14 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Folder,
-  FolderOpen,
   FileText,
   Plus
 } from 'lucide-react';
 import { SpaceDto, NoteDto } from '@notebook/shared';
-import { SpaceSelector } from './SpaceSelector';
+import { SpaceSelector, getSpaceDotColor } from './SpaceSelector';
 import { Avatar } from './Avatar';
 import { useAuth } from '../context/AuthContext';
+import { useTheme, ACCENT_PALETTES, AccentColor } from '../context/ThemeContext';
 
 export interface SideMenuProps {
   isOpen: boolean;
@@ -84,6 +83,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
   onCreateNote
 }) => {
   const { username, avatarUrl } = useAuth();
+  const { accent, setAccent, isDark } = useTheme();
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<Set<string>>(new Set());
 
   const toggleFolder = (id: string, e: React.MouseEvent) => {
@@ -131,13 +131,13 @@ export const SideMenu: React.FC<SideMenuProps> = ({
         type="button"
         onClick={() => handleNoteClick(n)}
         style={{ paddingLeft: `${(depth + 1) * 14 + 10}px` }}
-        className={`w-full flex items-center gap-2 py-1.5 pr-2.5 rounded-xl text-xs transition text-left group ${
+        className={`w-full flex items-center gap-2 py-1.5 pr-2.5 rounded-[9px] text-xs transition text-left group ${
           isActive
-            ? 'bg-amber-100/90 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-semibold shadow-xs'
-            : 'text-notebook-muted hover:bg-notebook-canvas hover:text-notebook-ink'
+            ? 'bg-[var(--soft)] text-[var(--ink)] font-semibold'
+            : 'text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)]'
         }`}
       >
-        <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-amber-600 dark:text-amber-400' : 'text-notebook-muted group-hover:text-notebook-ink'}`} />
+        <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[var(--accent)]' : 'text-[var(--muted)] group-hover:text-[var(--ink)]'}`} />
         <span className="truncate flex-1">{n.title || 'Untitled Note'}</span>
       </button>
     );
@@ -152,10 +152,10 @@ export const SideMenu: React.FC<SideMenuProps> = ({
       <div key={node.space.id} className="space-y-0.5">
         <div
           style={{ paddingLeft: `${depth * 12 + 8}px` }}
-          className={`group flex items-center justify-between py-1.5 pr-2 rounded-xl text-xs font-medium transition cursor-pointer ${
+          className={`group flex items-center justify-between py-1.5 pr-2 rounded-[9px] text-xs font-medium transition cursor-pointer ${
             isSpaceActive && !selectedNoteId
-            ? 'bg-notebook-canvas text-notebook-ink font-semibold'
-              : 'text-notebook-muted hover:bg-notebook-canvas'
+              ? 'bg-[var(--soft)] text-[var(--ink)] font-semibold'
+              : 'text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)]'
           }`}
         >
           <div
@@ -166,7 +166,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
               type="button"
               aria-label={`Toggle ${node.space.name} folder`}
               onClick={(e) => toggleFolder(node.space.id, e)}
-              className="p-0.5 rounded text-notebook-muted hover:text-notebook-ink"
+              className="p-0.5 rounded text-[var(--muted)] hover:text-[var(--ink)]"
             >
               {isCollapsed ? (
                 <ChevronRight className="w-3.5 h-3.5 shrink-0" />
@@ -174,18 +174,18 @@ export const SideMenu: React.FC<SideMenuProps> = ({
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               )}
             </button>
-            {isCollapsed ? (
-              <Folder className="w-3.5 h-3.5 text-amber-500/80 shrink-0" />
-            ) : (
-              <FolderOpen className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            )}
+            <span
+              className="dot w-[10px] h-[10px] rounded-[3px] shrink-0 mx-[3.5px]"
+              style={{ backgroundColor: getSpaceDotColor(node.space.id) }}
+              aria-hidden="true"
+            />
             <span className="truncate">
               {node.space.name}
             </span>
           </div>
 
           <div className="flex items-center gap-1">
-            <span className="text-[10px] text-notebook-muted font-mono px-1">
+            <span className="text-[10px] text-[var(--muted)] font-mono px-1">
               {folderNotes.length}
             </span>
             {onCreateNote && (
@@ -197,7 +197,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
                   e.stopPropagation();
                   onCreateNote(node.space.id);
                 }}
-                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded hover:bg-notebook-canvas text-notebook-muted hover:text-notebook-ink transition"
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)] transition"
               >
                 <Plus className="w-3 h-3" />
               </button>
@@ -232,125 +232,167 @@ export const SideMenu: React.FC<SideMenuProps> = ({
       <aside
         data-testid="side-menu"
         aria-label="Main Navigation"
-        className={`fixed top-0 bottom-0 left-0 w-64 bg-notebook-surface text-notebook-ink border-r border-notebook-border z-50 flex flex-col shadow-xl md:shadow-none transition-transform duration-300 ease-in-out motion-reduce:transition-none ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`z-50 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${
+          isOpen
+            ? 'fixed top-0 bottom-0 left-0 p-3 w-[284px] md:sticky md:top-0 md:h-screen md:w-[272px] md:shrink-0 md:py-3 md:pl-3 md:pr-0 translate-x-0'
+            : 'fixed top-0 bottom-0 left-0 p-3 w-[284px] -translate-x-full'
         }`}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-notebook-border">
-          <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="NoteBook" className="w-7 h-7 rounded-md shrink-0 object-contain" />
-            <span className="text-lg font-bold tracking-tight text-notebook-ink">
-              NoteBook
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            title="Collapse menu"
-            aria-label="Collapse menu"
-            className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-canvas transition"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Navigation Items & Notion-style Tree */}
-        <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto custom-scrollbar">
-          {/* Top Level Nav Items */}
-          <div className="space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = currentPage === item.id && !selectedNoteId;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onNavigate(item.id);
-                    if (item.id === 'home' && onSelectSpace) {
-                      onSelectSpace(null);
-                    }
-                    onClose();
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
-                    isActive
-                      ? 'bg-notebook-canvas text-notebook-ink font-semibold shadow-sm'
-                      : 'text-notebook-muted hover:bg-notebook-canvas hover:text-notebook-ink'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-notebook-ink' : 'text-notebook-muted'}`} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+        <div className="glass h-full w-full md:w-[260px] rounded-[22px] p-4 shadow-[var(--shadow)] flex flex-col gap-[18px] text-[var(--ink)] overflow-hidden">
+          {/* Brand Header */}
+          <div className="brand flex items-center justify-between px-1">
+            <div className="flex items-center gap-2.5">
+              <div
+                className="mark w-7 h-7 rounded-[9px] shrink-0"
+                style={{ background: 'linear-gradient(140deg, #9db4ff, #c9b5f5 60%, #f6cdbd)' }}
+                aria-hidden="true"
+              />
+              <span className="text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                NoteBook
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              title="Collapse menu"
+              aria-label="Collapse menu"
+              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--soft)] transition"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
           </div>
 
-          {/* Hierarchical Notion-style Spaces Tree with Nested Notes */}
-          <div className="pt-3 border-t border-notebook-border space-y-2">
-            <div className="flex items-center justify-between px-2 text-[11px] font-semibold text-notebook-muted uppercase tracking-wider">
-              <span>Spaces</span>
-              {onCreateNote && (
-                <button
-                  type="button"
-                  title="Create new note"
-                  aria-label="Create new note"
-                  onClick={() => onCreateNote(null)}
-                  className="p-1 rounded hover:bg-notebook-canvas text-notebook-muted hover:text-notebook-ink transition"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
+          {/* Navigation Items & Spaces Tree */}
+          <nav className="flex-1 space-y-[18px] overflow-y-auto custom-scrollbar pr-0.5">
+            {/* Top Level Nav Items */}
+            <div className="nav flex flex-col gap-0.5">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = currentPage === item.id && !selectedNoteId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => {
+                      onNavigate(item.id);
+                      if (item.id === 'home' && onSelectSpace) {
+                        onSelectSpace(null);
+                      }
+                      onClose();
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-[9px] text-sm text-left transition ${
+                      isActive
+                        ? 'bg-[var(--soft)] text-[var(--ink)] font-semibold'
+                        : 'text-[var(--ink)] font-medium hover:bg-[var(--soft)]'
+                    }`}
+                  >
+                    <Icon className="ico w-4 h-4 shrink-0 text-[var(--accent)]" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Spaces Section */}
+            <div className="space-y-1">
+              <div className="sec flex items-center justify-between px-2.5 pb-1 text-xs font-semibold text-[var(--muted)]">
+                <span>Spaces</span>
+                {onCreateNote && (
+                  <button
+                    type="button"
+                    title="Create new note"
+                    aria-label="Create new note"
+                    onClick={() => onCreateNote(null)}
+                    className="p-1 rounded hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)] transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-0.5">
+                {tree.map(node => renderSpaceNode(node, 0))}
+              </div>
+
+              {/* Unassigned / General Notes */}
+              {unassignedNotes.length > 0 && (
+                <div className="pt-2">
+                  <div className="px-2.5 py-1 text-[10px] font-semibold text-[var(--muted)] uppercase tracking-wider">
+                    General Notes
+                  </div>
+                  <div className="space-y-0.5">
+                    {unassignedNotes.map(n => renderNoteItem(n, 0))}
+                  </div>
+                </div>
               )}
             </div>
 
-            <div className="space-y-0.5">
-              {tree.map(node => renderSpaceNode(node, 0))}
-            </div>
-
-            {/* Unassigned / General Notes */}
-            {unassignedNotes.length > 0 && (
-              <div className="pt-2">
-                <div className="px-2 py-1 text-[10px] font-semibold text-notebook-muted uppercase tracking-wider">
-                  General Notes
-                </div>
-                <div className="space-y-0.5">
-                  {unassignedNotes.map(n => renderNoteItem(n, 0))}
-                </div>
+            {/* Manage Spaces Selector if provided */}
+            {onSelectSpace && onCreateSpace && (
+              <div className="pt-2 border-t border-[var(--line)]">
+                <SpaceSelector
+                  spaces={spaces}
+                  activeSpaceId={activeSpaceId}
+                  onSelectSpace={(spaceId) => {
+                    onSelectSpace(spaceId);
+                    onNavigate('home');
+                    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                      onClose();
+                    }
+                  }}
+                  onCreateSpace={onCreateSpace || (async () => {})}
+                  onUpdateSpace={onUpdateSpace || (async () => {})}
+                  onDeleteSpace={onDeleteSpace || (async () => {})}
+                />
               </div>
             )}
-          </div>
 
-          {/* Manage Spaces Selector if provided */}
-          {onSelectSpace && onCreateSpace && (
-            <div className="pt-3 border-t border-notebook-border">
-              <SpaceSelector
-                spaces={spaces}
-                activeSpaceId={activeSpaceId}
-                onSelectSpace={(spaceId) => {
-                  onSelectSpace(spaceId);
-                  onNavigate('home');
-                  if (typeof window !== 'undefined' && window.innerWidth < 768) {
-                    onClose();
+            {/* Accent Selector */}
+            <div className="space-y-1.5">
+              <div className="sec px-2.5 pb-0.5 text-xs font-semibold text-[var(--muted)]">
+                Accent
+              </div>
+              <div className="acc flex items-center gap-2 px-2.5 py-0.5">
+                {(Object.entries(ACCENT_PALETTES) as [AccentColor, { light: string; dark: string; label: string }][]).map(
+                  ([key, palette]) => {
+                    const color = isDark ? palette.dark : palette.light;
+                    const isSelected = accent === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-label={`${key} accent`}
+                        aria-pressed={isSelected}
+                        title={palette.label}
+                        onClick={() => setAccent(key)}
+                        style={{
+                          backgroundColor: color,
+                          ['--c' as string]: color,
+                        }}
+                        className={`w-[22px] h-[22px] rounded-full transition-shadow ${
+                          isSelected
+                            ? 'shadow-[0_0_0_2px_var(--solid),0_0_0_4px_var(--c)]'
+                            : 'shadow-[0_0_0_1px_var(--line)]'
+                        }`}
+                      />
+                    );
                   }
-                }}
-                onCreateSpace={onCreateSpace || (async () => {})}
-                onUpdateSpace={onUpdateSpace || (async () => {})}
-                onDeleteSpace={onDeleteSpace || (async () => {})}
-              />
+                )}
+              </div>
             </div>
-          )}
-        </nav>
+          </nav>
 
-        {/* Footer info & Profile */}
-        <div className="px-4 py-3 border-t border-notebook-border flex items-center gap-2.5">
-          <Avatar avatarUrl={avatarUrl} username={username} size="md" />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-notebook-ink truncate">
-              {username || 'NoteBook User'}
-            </p>
-            <div className="flex items-center justify-between gap-1 text-[11px] text-notebook-muted">
-              <span className="truncate">Personal Workspace</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-notebook-canvas text-notebook-muted font-medium shrink-0">v0.1.3 Beta</span>
+          {/* Footer Profile (.me) */}
+          <div className="me mt-auto flex items-center gap-2.5 p-2 rounded-xl bg-[var(--soft)]">
+            <Avatar avatarUrl={avatarUrl} username={username} size="md" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-[var(--ink)] truncate">
+                {username || 'NoteBook User'}
+              </p>
+              <p className="text-[11px] text-[var(--muted)] truncate">
+                {spaces.length} spaces
+              </p>
             </div>
           </div>
         </div>

@@ -2,6 +2,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi } from 'vitest';
 import { SideMenu } from '../src/components/SideMenu';
+import { getSpaceDotColor } from '../src/components/SpaceSelector';
+import { ACCENT_PALETTES, ACCENT_STORAGE_KEY, ThemeProvider } from '../src/context/ThemeContext';
 
 describe('SideMenu', () => {
   it('renders closed side menu without backdrop', () => {
@@ -138,5 +140,38 @@ describe('SideMenu', () => {
 
     fireEvent.click(screen.getByText('Quick Memo'));
     expect(handleSelectNote).toHaveBeenCalledWith(expect.objectContaining({ id: 'n2' }));
+  });
+
+  it('renders Accent swatches that update accent and colored .dot indicators for spaces', () => {
+    localStorage.clear();
+    const spaces = [
+      { id: 's1', name: 'Engineering', parentSpaceId: null, position: 0, createdAt: '' }
+    ];
+
+    render(
+      <ThemeProvider>
+        <SideMenu
+          isOpen={true}
+          onClose={vi.fn()}
+          onNavigate={vi.fn()}
+          currentPage="home"
+          spaces={spaces}
+        />
+      </ThemeProvider>
+    );
+
+    const menu = screen.getByTestId('side-menu');
+    const dot = menu.querySelector('.dot') as HTMLElement | null;
+    expect(dot).not.toBeNull();
+    expect(dot).toHaveStyle({ backgroundColor: getSpaceDotColor('s1') });
+
+    for (const key of Object.keys(ACCENT_PALETTES)) {
+      expect(screen.getByRole('button', { name: `${key} accent` })).toBeInTheDocument();
+    }
+
+    const violetBtn = screen.getByRole('button', { name: 'violet accent' });
+    fireEvent.click(violetBtn);
+    expect(violetBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe('violet');
   });
 });

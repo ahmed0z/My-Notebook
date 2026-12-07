@@ -1,8 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { SpaceDto } from '@notebook/shared';
 import {
-  Folder,
-  FolderOpen,
   Plus,
   ChevronRight,
   ChevronDown,
@@ -12,6 +10,17 @@ import {
   Check,
   X
 } from 'lucide-react';
+
+export const SPACE_DOT_PALETTE = ['#FF7A59', '#2BC7A0', '#FFC857', '#6366F1', '#EC4899'] as const;
+
+export function getSpaceDotColor(spaceId: string): string {
+  const str = spaceId || '';
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) | 0;
+  }
+  return SPACE_DOT_PALETTE[Math.abs(hash) % SPACE_DOT_PALETTE.length];
+}
 
 export interface SpaceSelectorProps {
   spaces: SpaceDto[];
@@ -165,10 +174,10 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
           data-testid={`space-item-${space.id}`}
           onClick={() => onSelectSpace(space.id)}
           style={{ paddingLeft: `${Math.max(depth * 14 + 10, 10)}px` }}
-          className={`group relative flex items-center justify-between py-1.5 pr-2 rounded-xl text-sm font-medium transition cursor-pointer select-none ${
+          className={`group relative flex items-center justify-between py-1.5 pr-2 rounded-[9px] text-sm font-medium transition cursor-pointer select-none ${
             isActive
-              ? 'bg-stone-200/80 dark:bg-stone-800 text-stone-900 dark:text-stone-100 font-semibold shadow-sm'
-              : 'text-stone-600 dark:text-stone-400 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 hover:text-stone-900 dark:hover:text-stone-100'
+              ? 'bg-[var(--soft)] text-[var(--ink)] font-semibold'
+              : 'text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)]'
           }`}
         >
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -176,7 +185,7 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
               <button
                 type="button"
                 onClick={(e) => toggleCollapse(space.id, e)}
-                className="p-0.5 rounded hover:bg-stone-300/50 dark:hover:bg-stone-700 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+                className="p-0.5 rounded hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)]"
                 title={isCollapsed ? 'Expand' : 'Collapse'}
                 aria-label={isCollapsed ? 'Expand sub-spaces' : 'Collapse sub-spaces'}
               >
@@ -190,11 +199,11 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
               <span className="w-3.5 h-3.5 inline-block shrink-0" />
             )}
 
-            {isActive ? (
-              <FolderOpen className="w-4 h-4 text-amber-500 shrink-0" />
-            ) : (
-              <Folder className="w-4 h-4 text-stone-400 group-hover:text-stone-600 dark:text-stone-500 shrink-0" />
-            )}
+            <span
+              className="dot w-[10px] h-[10px] rounded-[3px] shrink-0 mx-[3.5px]"
+              style={{ backgroundColor: getSpaceDotColor(space.id) }}
+              aria-hidden="true"
+            />
 
             {isEditing ? (
               <div
@@ -275,7 +284,10 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
             style={{ paddingLeft: `${(depth + 1) * 14 + 10}px` }}
             className="flex items-center gap-1.5 py-1 pr-2"
           >
-            <Folder className="w-4 h-4 text-stone-400 shrink-0" />
+            <span
+              className="dot w-[10px] h-[10px] rounded-[3px] shrink-0 mx-[3.5px] bg-[var(--muted)]/40"
+              aria-hidden="true"
+            />
             <input
               ref={inputRef}
               type="text"
@@ -286,7 +298,7 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
                 if (e.key === 'Enter') handleConfirmCreate();
                 if (e.key === 'Escape') setCreatingUnderParentId(undefined);
               }}
-              className="flex-1 text-xs px-2 py-1 rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              className="flex-1 text-xs px-2 py-1 rounded-md border border-[var(--line)] bg-[var(--solid)] text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
             />
             <button
               type="button"
@@ -321,14 +333,14 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
 
   return (
     <div className="space-y-1 select-none">
-      <div className="flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-stone-400 dark:text-stone-500 uppercase tracking-wider">
+      <div className="flex items-center justify-between px-2.5 pb-1 text-xs font-semibold text-[var(--muted)]">
         <span>Spaces</span>
         <button
           type="button"
           onClick={(e) => handleStartCreate(null, e)}
           title="New Space"
           aria-label="New Space"
-          className="p-1 rounded text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition"
+          className="p-1 rounded text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--soft)] transition"
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
@@ -339,13 +351,13 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
         type="button"
         onClick={() => onSelectSpace(null)}
         data-testid="space-all-notes"
-        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition ${
+        className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[9px] text-sm font-medium transition ${
           activeSpaceId === null
-            ? 'bg-stone-200/70 dark:bg-stone-800 text-stone-900 dark:text-stone-100 font-semibold shadow-sm'
-            : 'text-stone-600 dark:text-stone-400 hover:bg-stone-200/40 dark:hover:bg-stone-800/60 hover:text-stone-900 dark:hover:text-stone-100'
+            ? 'bg-[var(--soft)] text-[var(--ink)] font-semibold'
+            : 'text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)]'
         }`}
       >
-        <Layers className={`w-4 h-4 ${activeSpaceId === null ? 'text-amber-500' : 'text-stone-400'}`} />
+        <Layers className={`w-4 h-4 ${activeSpaceId === null ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`} />
         <span className="truncate">All Notes</span>
       </button>
 
@@ -356,8 +368,11 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
 
       {/* Inline create input for root space */}
       {creatingUnderParentId === null && (
-        <div className="flex items-center gap-1.5 px-3 py-1">
-          <Folder className="w-4 h-4 text-stone-400 shrink-0" />
+        <div className="flex items-center gap-1.5 px-2.5 py-1">
+          <span
+            className="dot w-[10px] h-[10px] rounded-[3px] shrink-0 mx-[3.5px] bg-[var(--muted)]/40"
+            aria-hidden="true"
+          />
           <input
             ref={inputRef}
             type="text"
@@ -368,7 +383,7 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
               if (e.key === 'Enter') handleConfirmCreate();
               if (e.key === 'Escape') setCreatingUnderParentId(undefined);
             }}
-            className="flex-1 text-xs px-2 py-1 rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            className="flex-1 text-xs px-2 py-1 rounded-md border border-[var(--line)] bg-[var(--solid)] text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
           />
           <button
             type="button"

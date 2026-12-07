@@ -3,6 +3,7 @@ import '@testing-library/jest-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Header } from '../src/components/Header';
 import { SideMenu } from '../src/components/SideMenu';
+import { MobileTabBar } from '../src/components/MobileTabBar';
 import { THEME_STORAGE_KEY, ThemeProvider } from '../src/context/ThemeContext';
 
 afterEach(() => {
@@ -91,5 +92,34 @@ describe('Authenticated shell', () => {
 
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
     expect(document.documentElement).toHaveClass('dark');
+  });
+
+  it('renders MobileTabBar with Notes, New, and Archive actions', () => {
+    const onNavigate = vi.fn();
+    const onNewNote = vi.fn();
+
+    render(
+      <MobileTabBar
+        currentPage="home"
+        onNavigate={onNavigate}
+        onNewNote={onNewNote}
+      />
+    );
+
+    const notesBtn = screen.getByRole('button', { name: 'Notes' });
+    const newBtn = screen.getByRole('button', { name: 'New' });
+    const archiveBtn = screen.getByRole('button', { name: 'Archive' });
+
+    expect(notesBtn).toHaveAttribute('aria-current', 'page');
+    expect(archiveBtn).not.toHaveAttribute('aria-current', 'page');
+
+    fireEvent.click(notesBtn);
+    expect(onNavigate).toHaveBeenCalledWith('home');
+
+    fireEvent.click(newBtn);
+    expect(onNewNote).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(archiveBtn);
+    expect(onNavigate).toHaveBeenCalledWith('archive');
   });
 });

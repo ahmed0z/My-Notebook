@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage';
 import { ArchivePage } from './pages/ArchivePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SideMenu } from './components/SideMenu';
+import { MobileTabBar } from './components/MobileTabBar';
 import { BlockEditorModal } from './components/editor/BlockEditorModal';
 import { ApiClient } from './api/client';
 import { NoteDto, SpaceDto } from '@notebook/shared';
@@ -168,7 +169,10 @@ export const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-notebook-canvas text-notebook-ink transition-colors flex">
+    <div
+      className="h-screen w-screen overflow-hidden bg-[var(--bg)] text-[var(--ink)] transition-colors flex"
+      style={{ backgroundImage: 'var(--glow)', backgroundAttachment: 'fixed' }}
+    >
       {/* Notion-style Persistent Master Sidebar */}
       <SideMenu
         isOpen={sideMenuOpen}
@@ -198,7 +202,7 @@ export const AppContent: React.FC = () => {
       />
 
       {/* Main Workspace Canvas */}
-      <div className={`flex-1 h-full min-w-0 relative flex flex-col overflow-hidden transition-all duration-300 ease-in-out ${sideMenuOpen ? 'md:pl-64' : 'pl-0'}`}>
+      <div className="flex-1 h-full min-w-0 relative flex flex-col overflow-hidden transition-all duration-300 ease-in-out">
         <div className="flex-1 w-full h-full overflow-y-auto custom-scrollbar">
           {activePage === 'home' && (
             <HomePage
@@ -260,6 +264,16 @@ export const AppContent: React.FC = () => {
           />
         )}
       </div>
+
+      {/* Mobile Bottom Tabbar */}
+      <MobileTabBar
+        currentPage={activePage}
+        onNavigate={(page) => {
+          setActivePage(page);
+          setSelectedNote(null);
+        }}
+        onNewNote={() => handleCreateNoteInSpace(activeSpaceId)}
+      />
     </div>
   );
 };
