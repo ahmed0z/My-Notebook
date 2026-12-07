@@ -58,7 +58,6 @@ import {
   Maximize2,
   Minimize2,
   GripVertical,
-  Folder,
   PanelLeft,
   ALargeSmall,
   ChevronLeft
@@ -153,6 +152,7 @@ export function computeNoteMetrics(blocks: BlockDto[]): {
   totalTasks: number;
   linkCount: number;
   wordCount: number;
+  outgoingMentions: string[];
 } {
   let doneTasks = 0;
   let totalTasks = 0;
@@ -169,9 +169,10 @@ export function computeNoteMetrics(blocks: BlockDto[]): {
 
   const combined = textParts.join(' ').trim();
   const wordCount = combined ? combined.split(/\s+/).filter(Boolean).length : 0;
-  const linkCount = extractOutgoingMentions(blocks).length;
+  const outgoingMentions = extractOutgoingMentions(blocks);
+  const linkCount = outgoingMentions.length;
 
-  return { doneTasks, totalTasks, linkCount, wordCount };
+  return { doneTasks, totalTasks, linkCount, wordCount, outgoingMentions };
 }
 
 /** Formats an ISO timestamp into a concise relative "Edited ..." label. */
@@ -241,7 +242,6 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const [blocks, setBlocks] = useState<BlockDto[]>([]);
   const [allNotes, setAllNotes] = useState<NoteDto[]>(propNotes || []);
   const [spacesList, setSpacesList] = useState<SpaceDto[]>(spaces || []);
-  const [showSpacePicker, setShowSpacePicker] = useState(false);
   const [loading, setLoading] = useState(true);
   const [colorPickerAnchor, setColorPickerAnchor] = useState<'header' | 'hero' | null>(null);
   const [autoFocusChecklistBlockId, setAutoFocusChecklistBlockId] = useState<string | null>(null);
@@ -580,7 +580,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
-        if (activeMenuBlockId) {
+        if (colorPickerAnchor) {
+          setColorPickerAnchor(null);
+        } else if (activeMenuBlockId) {
           setActiveMenuBlockId(null);
           setMenuAnchorEl(null);
         } else if (isFullscreen) {
@@ -595,7 +597,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isFullscreen, activeMenuBlockId, onClose]);
+  }, [isFullscreen, activeMenuBlockId, colorPickerAnchor, onClose]);
 
   // Load full note with blocks
   useEffect(() => {
@@ -698,7 +700,6 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       noteRef.current = updated;
       setNote(updated);
       onNoteUpdated(updated);
-      setShowSpacePicker(false);
     } catch (err) {
       console.error('Failed to move note in modal', err);
     }
@@ -2673,7 +2674,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const modalBg = isDark ? noteCardBackgrounds.dark : noteCardBackgrounds.light;
   const noteSpace = spacesList.find(s => s.id === note.spaceId);
   const noteMetrics = computeNoteMetrics(blocks);
-  const outgoingMentions = extractOutgoingMentions(blocks);
+  const outgoingMentions = noteMetrics.outgoingMentions;
   const isColoredNote = Boolean(
     note.color &&
     note.color.toLowerCase() !== '#ffffff' &&
@@ -3337,8 +3338,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             </div>
                 </article>
 
-                {/* Backlinks panel on < lg viewports */}
-                <div className="mt-4 lg:hidden">
+                {/* Backlinks panel on < lg viewports or when full-width hides side2 */}
+                <div className={`mt-4 ${isFullWidth ? '' : 'lg:hidden'}`}>
                   <BacklinksPanel
                     noteId={note.id}
                     onOpenNote={handleOpenNote}

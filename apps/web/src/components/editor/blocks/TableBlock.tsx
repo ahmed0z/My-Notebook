@@ -1514,7 +1514,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
           <div className="flex items-stretch">
             <div
               ref={tableBoxRef}
-              className={`relative rounded-[18px] border border-notebook-line bg-notebook-solid overflow-auto ${fitToWidth ? 'flex-1' : ''}`}
+              className={`relative rounded-[18px] border border-notebook-line bg-notebook-solid ${fitToWidth ? 'flex-1' : ''}`}
             >
               <table
                 ref={tableElRef}

@@ -66,12 +66,15 @@ export const NoteAutocomplete: React.FC<NoteAutocompleteProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
+        e.stopPropagation();
         setSelectedIndex(prev => (matchingNotes.length > 0 ? (prev + 1) % matchingNotes.length : 0));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
+        e.stopPropagation();
         setSelectedIndex(prev => (matchingNotes.length > 0 ? (prev - 1 + matchingNotes.length) % matchingNotes.length : 0));
       } else if (e.key === 'Enter') {
         e.preventDefault();
+        e.stopPropagation();
         if (matchingNotes.length > 0 && matchingNotes[selectedIndex]) {
           onSelect(matchingNotes[selectedIndex].title);
         } else if (query.trim()) {
@@ -79,12 +82,13 @@ export const NoteAutocomplete: React.FC<NoteAutocompleteProps> = ({
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
   }, [matchingNotes, selectedIndex, query, onSelect, onClose]);
 
   return (

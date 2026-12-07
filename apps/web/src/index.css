@@ -32,6 +32,9 @@ body {
   --n-soft: rgba(118, 118, 128, 0.12);
   --n-yellow: #ffcc00;
   --n-tick: #1c1c1e;
+  --n-lemon: #fff1bf;
+  --n-lilac: #e7defd;
+  --n-sky: #d9e8ff;
 
   --notebook-canvas: var(--bg);
   --notebook-surface: var(--solid);
@@ -65,13 +68,18 @@ body {
   --n-soft: rgba(0, 0, 0, 0.08);
   --n-yellow: #17181c;
   --n-tick: #fff;
+  --n-lemon: #ffe07a;
+  --n-lilac: #c6a6fa;
+  --n-sky: #8ed4f7;
 }
 
-.glass {
-  background: var(--panel);
-  backdrop-filter: blur(30px) saturate(1.8);
-  -webkit-backdrop-filter: blur(30px) saturate(1.8);
-  border: 1px solid var(--line);
+@layer components {
+  .glass {
+    background: var(--panel);
+    backdrop-filter: blur(30px) saturate(1.8);
+    -webkit-backdrop-filter: blur(30px) saturate(1.8);
+    border: 1px solid var(--line);
+  }
 }
 
 button:focus-visible,

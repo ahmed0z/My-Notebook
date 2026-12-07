@@ -98,12 +98,12 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                             className={`ck flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] text-[10px] font-bold transition-colors ${
                               it.checked
                                 ? 'on border-[var(--yellow)] bg-[var(--yellow)] text-[#1c1c1e]'
-                                : 'border-notebook-muted bg-transparent text-transparent'
+                                : 'border-stone-500 dark:border-stone-400 bg-transparent text-transparent'
                             }`}
                           >
                             {it.checked ? '✓' : ''}
                           </span>
-                          <span className={`line-clamp-1 ${it.checked ? 'line-through text-notebook-muted' : ''}`}>{it.text}</span>
+                          <span className={`line-clamp-1 ${it.checked ? 'line-through text-stone-700 dark:text-stone-300' : ''}`}>{it.text}</span>
                         </div>
                       ))}
                     </div>
@@ -217,7 +217,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
       </div>
 
       {(currentSpace || relativeUpdated || note.isPinned) && (
-        <div className="foot mt-3 flex items-center gap-1.5 text-[12.5px] text-notebook-muted">
+        <div className="foot mt-3 flex items-center gap-1.5 text-[12.5px] text-stone-700 dark:text-stone-300">
           {currentSpace && (
             <>
               <i

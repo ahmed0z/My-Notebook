@@ -146,9 +146,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   if (!isOpen) return null;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes((e.key || '').toLowerCase())) {
+      e.stopPropagation();
+      e.nativeEvent?.stopPropagation?.();
+      return;
+    }
+
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
+      e.nativeEvent?.stopPropagation?.();
       onClose();
       return;
     }
@@ -157,12 +164,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent?.stopPropagation?.();
       setActiveIndex((prev) => (prev + 1) % items.length);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent?.stopPropagation?.();
       setActiveIndex((prev) => (prev - 1 + items.length) % items.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent?.stopPropagation?.();
       const item = items[activeIndex];
       if (item) {
         item.action();

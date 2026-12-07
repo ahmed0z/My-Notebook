@@ -83,7 +83,7 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
         className={`w-[22px] h-[22px] rounded-full border-[1.5px] flex items-center justify-center shrink-0 cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
           item.checked
             ? 'bg-[var(--yellow)] border-[var(--yellow)]'
-            : 'border-notebook-muted bg-transparent'
+            : 'border-stone-500 dark:border-stone-400 bg-transparent'
         }`}
       >
         {item.checked && (
@@ -100,7 +100,7 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
         data-checklist-item-id={item.id}
         onKeyDown={(e) => onKeyDown(e, index, item)}
         className={`flex-1 bg-transparent border-none focus:outline-none text-[16px] text-notebook-ink select-text whitespace-pre-wrap break-words min-h-[1.25rem] empty:before:content-[attr(placeholder)] empty:before:text-notebook-muted empty:before:pointer-events-none ${
-          item.checked ? 'line-through text-notebook-muted' : ''
+          item.checked ? 'line-through text-stone-700 dark:text-stone-300' : ''
         }`}
       />
 

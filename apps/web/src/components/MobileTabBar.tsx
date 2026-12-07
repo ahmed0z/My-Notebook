@@ -15,7 +15,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="tabbar glass flex md:hidden fixed left-1/2 -translate-x-1/2 bottom-[calc(14px+env(safe-area-inset-bottom,0px))] gap-1 p-1.5 rounded-[24px] z-30 shadow-[var(--shadow)]"
+      className="tabbar glass flex md:hidden fixed left-1/2 -translate-x-1/2 bottom-[calc(14px+env(safe-area-inset-bottom,0px))] gap-1 p-1.5 rounded-[24px] z-20 shadow-[var(--shadow)]"
     >
       <button
         type="button"

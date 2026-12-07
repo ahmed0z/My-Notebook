@@ -52,13 +52,14 @@ export const AppContent: React.FC = () => {
         e.preventDefault();
         toggleSideMenu();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (!token) return;
         e.preventDefault();
         setCommandPaletteOpen(prev => !prev);
       }
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [toggleSideMenu]);
+  }, [toggleSideMenu, token]);
 
   const loadNotes = useCallback(async () => {
     try {
@@ -141,7 +142,7 @@ export const AppContent: React.FC = () => {
 
   if (serverWaking) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-stone-50 dark:bg-stone-950 text-stone-600 dark:text-stone-300 gap-3">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] [background-image:var(--glow)] bg-fixed text-[var(--ink)] gap-3">
         <Loader2 className="w-8 h-8 animate-spin text-stone-900 dark:text-stone-100" />
         <p className="text-sm font-medium">Connecting to server...</p>
         <p className="text-xs text-stone-400 dark:text-stone-500">MonsterASP is starting up from idle state. Retrying automatically.</p>
@@ -151,7 +152,7 @@ export const AppContent: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-stone-50 dark:bg-stone-950 text-stone-400 dark:text-stone-500">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg)] [background-image:var(--glow)] bg-fixed text-[var(--ink)]">
         <Loader2 className="w-8 h-8 animate-spin" />
       </div>
     );
@@ -273,14 +274,16 @@ export const AppContent: React.FC = () => {
       </div>
 
       {/* Mobile Bottom Tabbar */}
-      <MobileTabBar
-        currentPage={activePage}
-        onNavigate={(page) => {
-          setActivePage(page);
-          setSelectedNote(null);
-        }}
-        onNewNote={() => handleCreateNoteInSpace(activeSpaceId)}
-      />
+      {!selectedNote && (
+        <MobileTabBar
+          currentPage={activePage}
+          onNavigate={(page) => {
+            setActivePage(page);
+            setSelectedNote(null);
+          }}
+          onNewNote={() => handleCreateNoteInSpace(activeSpaceId)}
+        />
+      )}
 
       <CommandPalette
         isOpen={commandPaletteOpen}

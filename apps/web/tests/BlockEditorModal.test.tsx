@@ -4362,4 +4362,89 @@ describe('BlockEditorModal', () => {
     expect(rail).toHaveTextContent('[[Survey methods]]');
     expect(rail).toHaveTextContent('[[Meeting notes]]');
   });
+
+  it('Escape closes an open ColorPicker and SlashCommandMenu without closing BlockEditorModal', async () => {
+    const note: NoteDto = {
+      id: 'n-esc-hierarchy',
+      title: 'Escape Hierarchy',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-esc-1',
+          noteId: 'n-esc-hierarchy',
+          type: 'text',
+          content: { text: '', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    const onClose = vi.fn();
+
+    render(<BlockEditorModal note={note} onClose={onClose} onNoteUpdated={() => {}} />);
+
+    // 1. Open ColorPicker from header and press Escape
+    fireEvent.click(screen.getByTitle('Color palette'));
+    expect(screen.getByRole('button', { name: 'Sand' })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Sand' })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // 2. Open SlashCommandMenu and press Escape
+    const editable = (await screen.findByPlaceholderText(
+      'Type something or type "/" for commands...'
+    )) as HTMLElement;
+    editable.textContent = '/';
+    setEditableSelectionOffsets(editable, 1, 1);
+    fireEvent.input(editable);
+
+    expect(await screen.findByText('Basic blocks')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByText('Basic blocks')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // 3. Pressing Escape again now closes BlockEditorModal
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps BacklinksPanel visible below the paper when isFullWidth is toggled on', async () => {
+    localStorage.removeItem('notebook_note_full_width_n-full-backlinks');
+    const note: NoteDto = {
+      id: 'n-full-backlinks',
+      title: 'Full Width Backlinks',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    // Initially not full width: desktop right rail is present and bottom backlinks wrapper has lg:hidden
+    expect(screen.getByLabelText('Note links and mentions')).toBeInTheDocument();
+    const bottomWrapperBefore = screen.getByTestId('backlinks-toggle').closest('.mt-4');
+    expect(bottomWrapperBefore).toHaveClass('lg:hidden');
+
+    // Toggle full width on
+    fireEvent.click(screen.getByTitle('Note options'));
+    fireEvent.click(screen.getByRole('switch', { name: /toggle full width/i }));
+
+    expect(screen.queryByLabelText('Note links and mentions')).not.toBeInTheDocument();
+    const bottomWrapperAfter = screen.getByTestId('backlinks-toggle').closest('.mt-4');
+    expect(bottomWrapperAfter).toBeInTheDocument();
+    expect(bottomWrapperAfter).not.toHaveClass('lg:hidden');
+  });
 });

@@ -222,7 +222,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const timeOfDay = getTimeOfDay();
 
   return (
-    <div className="min-h-screen bg-notebook-canvas pb-20 text-notebook-ink transition-colors">
+    <div className="min-h-screen bg-notebook-canvas [background-image:var(--glow)] bg-fixed pb-20 text-notebook-ink transition-colors">
       <Header
         onSearch={handleSearch}
         username={username}
