@@ -239,10 +239,11 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const formatting = useFormatting();
   const [isFormattingBarOpen, setIsFormattingBarOpen] = useState(false);
   const [note, setNote] = useState<NoteDto>(initialNote);
-  const [blocks, setBlocks] = useState<BlockDto[]>([]);
+  const hasInitialBlocks = Array.isArray(initialNote.blocks) && initialNote.blocks.length > 0;
+  const [blocks, setBlocks] = useState<BlockDto[]>(() => (hasInitialBlocks ? initialNote.blocks! : []));
   const [allNotes, setAllNotes] = useState<NoteDto[]>(propNotes || []);
   const [spacesList, setSpacesList] = useState<SpaceDto[]>(spaces || []);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasInitialBlocks);
   const [colorPickerAnchor, setColorPickerAnchor] = useState<'header' | 'hero' | null>(null);
   const [autoFocusChecklistBlockId, setAutoFocusChecklistBlockId] = useState<string | null>(null);
   const { defaultView } = useSettings();
@@ -3408,7 +3409,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties}
-        className={`absolute inset-0 z-30 w-full h-full rounded-none md:inset-3 md:w-auto md:h-auto md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)] flex flex-col overflow-hidden note-glass-body transition-all duration-200 ${isLightDarkBg ? 'dark' : ''}`}
+        className={`animate-note-enter absolute inset-0 z-30 w-full h-full rounded-none md:inset-3 md:w-auto md:h-auto md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)] flex flex-col overflow-hidden note-glass-body transition-all duration-200 ${isLightDarkBg ? 'dark' : ''}`}
       >
         {dialogContent}
       </div>
@@ -3425,7 +3426,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties}
-        className={`relative flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-notebook-line note-glass-body shadow-2xl transition-all duration-200 ${isLightDarkBg ? 'dark' : ''}`}
+        className={`animate-note-enter relative flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-notebook-line note-glass-body shadow-2xl transition-all duration-200 ${isLightDarkBg ? 'dark' : ''}`}
       >
         {dialogContent}
       </div>

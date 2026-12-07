@@ -200,6 +200,21 @@ a:focus-visible {
   transform-origin: top left;
 }
 
+@keyframes noteEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-note-enter {
+  animation: noteEnter 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

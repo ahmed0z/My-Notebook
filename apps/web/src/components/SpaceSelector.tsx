@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { SpaceDto } from '@notebook/shared';
+import { SpaceDto, NoteDto } from '@notebook/shared';
 import {
   Plus,
   ChevronRight,
@@ -7,6 +7,7 @@ import {
   Pencil,
   Trash2,
   Layers,
+  FileText,
   Check,
   X
 } from 'lucide-react';
@@ -29,6 +30,9 @@ export interface SpaceSelectorProps {
   onCreateSpace: (name: string, parentSpaceId?: string | null) => Promise<void>;
   onUpdateSpace: (id: string, updates: { name?: string; parentSpaceId?: string | null }) => Promise<void>;
   onDeleteSpace: (id: string) => Promise<void>;
+  notes?: NoteDto[];
+  selectedNoteId?: string | null;
+  onSelectNote?: (note: NoteDto) => void;
 }
 
 interface SpaceNode {
@@ -59,7 +63,10 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
   onSelectSpace,
   onCreateSpace,
   onUpdateSpace,
-  onDeleteSpace
+  onDeleteSpace,
+  notes = [],
+  selectedNoteId = null,
+  onSelectNote
 }) => {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const [creatingUnderParentId, setCreatingUnderParentId] = useState<string | null | undefined>(undefined);
@@ -164,7 +171,8 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
   const renderNode = (node: SpaceNode, depth: number = 0) => {
     const { space, children } = node;
     const isCollapsed = collapsedIds.has(space.id);
-    const hasChildren = children.length > 0;
+    const spaceNotes = notes.filter(n => !n.isArchived && n.spaceId === space.id);
+    const hasChildren = children.length > 0 || spaceNotes.length > 0;
     const isActive = activeSpaceId === space.id;
     const isEditing = editingSpaceId === space.id;
 
@@ -321,9 +329,28 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
           </div>
         )}
 
-        {/* Sub-spaces */}
+        {/* Notes & Sub-spaces */}
         {hasChildren && !isCollapsed && (
           <div className="space-y-0.5">
+            {spaceNotes.map((n) => {
+              const isNoteActive = n.id === selectedNoteId;
+              return (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => onSelectNote?.(n)}
+                  style={{ paddingLeft: `${(depth + 1) * 14 + 14}px` }}
+                  className={`w-full flex items-center gap-2 py-1 pr-2.5 rounded-[9px] text-xs transition text-left group ${
+                    isNoteActive
+                      ? 'bg-[var(--soft)] text-[var(--ink)] font-semibold'
+                      : 'text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  <FileText className={`w-3.5 h-3.5 shrink-0 ${isNoteActive ? 'text-[var(--accent)]' : 'text-[var(--muted)] group-hover:text-[var(--ink)]'}`} />
+                  <span className="truncate flex-1">{n.title || 'Untitled Note'}</span>
+                </button>
+              );
+            })}
             {children.map(child => renderNode(child, depth + 1))}
           </div>
         )}

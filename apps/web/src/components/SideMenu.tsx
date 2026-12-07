@@ -308,6 +308,9 @@ export const SideMenu: React.FC<SideMenuProps> = ({
                   onCreateSpace={onCreateSpace}
                   onUpdateSpace={onUpdateSpace || (async () => {})}
                   onDeleteSpace={onDeleteSpace || (async () => {})}
+                  notes={activeNotes}
+                  selectedNoteId={selectedNoteId}
+                  onSelectNote={handleNoteClick}
                 />
                 {unassignedNotes.length > 0 && (
                   <div className="pt-2">
