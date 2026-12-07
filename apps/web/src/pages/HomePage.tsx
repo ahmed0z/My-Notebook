@@ -8,6 +8,34 @@ import { Header } from '../components/Header';
 import { KEEP_COLORS } from '../components/ColorPicker';
 import { useTheme } from '../context/ThemeContext';
 import { Folder, Loader2 } from 'lucide-react';
+import { getSpaceDotColor } from '../components/SpaceSelector';
+
+export function countOpenTasks(notes: NoteDto[]): number {
+  let count = 0;
+  for (const note of notes) {
+    if (note.isArchived || !note.blocks) continue;
+    for (const block of note.blocks) {
+      if (block.type !== 'checklist') continue;
+      try {
+        const raw = (block as any).contentJson ?? block.content;
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : (raw || {});
+        if (Array.isArray(parsed.items)) {
+          count += parsed.items.filter((item: any) => !item.checked).length;
+        }
+      } catch {
+        // Ignore malformed block content
+      }
+    }
+  }
+  return count;
+}
+
+function getTimeOfDay(): 'morning' | 'afternoon' | 'evening' {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'morning';
+  if (hour < 18) return 'afternoon';
+  return 'evening';
+}
 
 const FOLDER_CARD_COLORS = ['Storm', 'Coral', 'Sand'].map(
   (name) => KEEP_COLORS.find((color) => color.name === name)?.hex ?? KEEP_COLORS[0].hex
@@ -26,6 +54,7 @@ export interface HomePageProps {
   spaces?: SpaceDto[];
   onSelectSpace?: (spaceId: string | null) => void;
   onMoveNote?: (note: NoteDto, spaceId: string | null) => void;
+  onOpenCommandPalette?: () => void;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -40,7 +69,8 @@ export const HomePage: React.FC<HomePageProps> = ({
   activeSpaceId = null,
   spaces = [],
   onSelectSpace,
-  onMoveNote
+  onMoveNote,
+  onOpenCommandPalette
 }) => {
   const { logout, username } = useAuth();
   const { getNoteCardColor } = useTheme();
@@ -186,6 +216,10 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const activeSpace = activeSpaceId ? spaces.find(s => s.id === activeSpaceId) : null;
   const filteredNotes = activeSpaceId ? notes.filter(n => n.spaceId === activeSpaceId) : notes;
+  const activeNotes = notes.filter(n => !n.isArchived);
+  const pinnedCount = activeNotes.filter(n => n.isPinned).length;
+  const openTasksCount = countOpenTasks(activeNotes);
+  const timeOfDay = getTimeOfDay();
 
   return (
     <div className="min-h-screen bg-notebook-canvas pb-20 text-notebook-ink transition-colors">
@@ -196,10 +230,20 @@ export const HomePage: React.FC<HomePageProps> = ({
         onToggleSideMenu={onToggleSideMenu}
         activeSpace={activeSpace}
         onBackToAllNotes={() => onSelectSpace?.(null)}
+        onOpenCommandPalette={onOpenCommandPalette}
       />
 
       {/* Main Content */}
-      <main className="w-full px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+      <main className="mx-auto w-full max-w-[1160px] px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+        <div className="mb-6">
+          <h1 className="text-[clamp(30px,4.2vw,40px)] font-bold leading-tight tracking-tight text-notebook-ink">
+            Good {timeOfDay}, {username || 'there'}
+          </h1>
+          <p className="mt-1.5 text-base text-notebook-muted">
+            You have {pinnedCount} pinned notes and {openTasksCount} open tasks.
+          </p>
+        </div>
+
         <QuickCaptureBar onCreate={handleCreate} />
 
         {loading || searchLoading ? (
@@ -253,10 +297,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                           '--notebook-card-light-bg': getNoteCardColor(folderColor, false),
                           '--notebook-card-dark-bg': getNoteCardColor(folderColor, true),
                         } as React.CSSProperties}
-                        className="group flex min-h-24 min-w-0 items-center gap-3 rounded-2xl border border-notebook-border bg-[var(--notebook-card-light-bg)] p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-notebook-focus hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-notebook-focus motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)]"
+                        className="glass group flex min-h-20 min-w-0 items-center gap-3 rounded-2xl border border-notebook-line bg-[var(--notebook-card-light-bg)] p-3 text-left shadow-[var(--shadow)] transition hover:-translate-y-0.5 hover:border-notebook-accent hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-notebook-focus motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)]"
                       >
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-black/5 text-notebook-ink dark:bg-white/10">
+                        <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black/5 text-notebook-ink dark:bg-white/10">
                           <Folder className="h-5 w-5" aria-hidden="true" />
+                          <span
+                            className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white/80 dark:ring-black/40"
+                            style={{ backgroundColor: getSpaceDotColor(space.id) }}
+                            aria-hidden="true"
+                          />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-semibold text-notebook-ink">{space.name}</span>

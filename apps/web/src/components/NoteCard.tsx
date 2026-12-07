@@ -3,6 +3,19 @@ import { NoteDto, SpaceDto } from '@notebook/shared';
 import { Pin, Palette, Archive, Trash2, Folder, FolderInput, ChevronRight } from 'lucide-react';
 import { ColorPicker } from './ColorPicker';
 import { getNoteCardBackgrounds } from '../utils/noteColor';
+import { getSpaceDotColor } from './SpaceSelector';
+
+export function formatRelativeTime(isoDate: string): string {
+  if (!isoDate) return '';
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '';
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSec < 60) return 'Just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 interface NoteCardProps {
   note: NoteDto;
@@ -30,6 +43,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
 
   const { light: lightCardBg, dark: darkCardBg } = getNoteCardBackgrounds(note.color);
   const currentSpace = spaces.find(s => s.id === note.spaceId);
+  const relativeUpdated = formatRelativeTime(note.updatedAt);
 
   return (
     <div
@@ -38,22 +52,16 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         '--notebook-card-light-bg': lightCardBg,
         '--notebook-card-dark-bg': darkCardBg,
       } as React.CSSProperties}
-      className={`group relative flex h-full min-w-0 cursor-pointer flex-col justify-between rounded-2xl border border-notebook-border bg-[var(--notebook-card-light-bg)] p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-notebook-focus hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)] ${
+      className={`card masonry-item group relative flex w-full min-w-0 cursor-pointer flex-col justify-between rounded-[18px] border border-notebook-line bg-[var(--notebook-card-light-bg)] p-[18px] pb-[14px] text-left shadow-[var(--shadow)] transition-all duration-200 hover:-translate-y-[3px] hover:border-notebook-focus hover:shadow-md active:scale-[0.985] motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)] ${
         (showColorPicker || showSpacePicker) ? 'z-30' : 'z-0'
       }`}
     >
       <div className="min-w-0">
-        <div className="flex items-start justify-between gap-2 mb-2">
+        <div className="mb-2 flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <h3 className="break-words text-base font-semibold leading-snug text-stone-900 dark:text-stone-100 line-clamp-2 [overflow-wrap:anywhere]">
+            <h3 className="break-words text-[17px] font-semibold leading-[1.25] tracking-[-0.015em] text-stone-900 dark:text-stone-100 line-clamp-2 [overflow-wrap:anywhere]">
               {note.title || 'Untitled Note'}
             </h3>
-            {currentSpace && (
-              <div className="mt-1 flex min-w-0 items-center gap-1 text-[11px] font-medium text-notebook-focus">
-                <Folder className="h-3 w-3 shrink-0" />
-                <span className="truncate">{currentSpace.name}</span>
-              </div>
-            )}
           </div>
           <button
             type="button"
@@ -83,20 +91,80 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                 if (b.type === 'checklist') {
                   const items = parsed.items || [];
                   return (
-                    <div key={b.id} className="space-y-0.5">
+                    <div key={b.id} className="space-y-1.5">
                       {items.slice(0, 2).map((it: any) => (
-                        <div key={it.id} className="flex items-center gap-1.5 text-xs text-stone-700 dark:text-stone-300">
-                          <span className="w-3.5 h-3.5 rounded-md border border-stone-400 dark:border-stone-500 bg-transparent flex items-center justify-center text-[9px] text-stone-700 dark:text-stone-300 shrink-0">
+                        <div key={it.id} className="chk flex items-center gap-2 text-xs text-stone-700 dark:text-stone-200">
+                          <span
+                            className={`ck flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] text-[10px] font-bold transition-colors ${
+                              it.checked
+                                ? 'on border-[var(--yellow)] bg-[var(--yellow)] text-[#1c1c1e]'
+                                : 'border-notebook-muted bg-transparent text-transparent'
+                            }`}
+                          >
                             {it.checked ? '✓' : ''}
                           </span>
-                          <span className={`line-clamp-1 ${it.checked ? 'line-through text-stone-400 dark:text-stone-500' : ''}`}>{it.text}</span>
+                          <span className={`line-clamp-1 ${it.checked ? 'line-through text-notebook-muted' : ''}`}>{it.text}</span>
                         </div>
                       ))}
                     </div>
                   );
                 }
                 if (b.type === 'table') {
-                  return <p key={b.id} className="text-xs text-stone-500 dark:text-stone-400 italic">Table ({parsed.columns?.length || 0} cols)</p>;
+                  const cols = Array.isArray(parsed.columns) ? parsed.columns.slice(0, 2) : [];
+                  const rows = Array.isArray(parsed.rows) ? parsed.rows.slice(0, 2) : [];
+                  if (cols.length === 0) {
+                    return <p key={b.id} className="text-xs italic text-stone-500 dark:text-stone-400">Empty table</p>;
+                  }
+                  const getColLabel = (col: any, idx: number) =>
+                    typeof col === 'string' ? (col || `Col ${idx + 1}`) : (col?.name || `Col ${idx + 1}`);
+                  const getCellValue = (row: any, col: any, idx: number) => {
+                    if (Array.isArray(row)) return row[idx] ?? '';
+                    if (row && typeof row === 'object' && col && typeof col === 'object' && col.id) {
+                      return row.cells?.[col.id] ?? '';
+                    }
+                    return '';
+                  };
+                  return (
+                    <div
+                      key={b.id}
+                      className="mini my-1 grid grid-cols-[1.4fr_1fr] overflow-hidden rounded-[10px] border border-notebook-line text-[12.5px]"
+                    >
+                      {cols.map((col: any, idx: number) => (
+                        <span
+                          key={(typeof col === 'object' && col?.id) || idx}
+                          className={`truncate bg-notebook-soft px-2.5 py-1 font-semibold border-b border-notebook-line ${
+                            idx === 0 && cols.length > 1 ? 'border-r border-notebook-line' : ''
+                          } ${rows.length === 0 ? 'border-b-0' : ''}`}
+                        >
+                          {getColLabel(col, idx)}
+                        </span>
+                      ))}
+                      {cols.length === 1 && rows.length > 0 && (
+                        <span className="border-b border-notebook-line bg-notebook-soft px-2.5 py-1" />
+                      )}
+                      {rows.map((row: any, rIdx: number) => {
+                        const isLastRow = rIdx === rows.length - 1;
+                        const cell0 = getCellValue(row, cols[0], 0);
+                        const cell1 = cols[1] !== undefined ? getCellValue(row, cols[1], 1) : '';
+                        return (
+                          <React.Fragment key={(typeof row === 'object' && !Array.isArray(row) && row?.id) || rIdx}>
+                            <span
+                              className={`truncate px-2.5 py-1 ${
+                                cols.length > 1 ? 'border-r border-notebook-line' : ''
+                              } ${!isLastRow ? 'border-b border-notebook-line' : ''}`}
+                            >
+                              {cell0}
+                            </span>
+                            {cols.length > 1 && (
+                              <span className={`truncate px-2.5 py-1 ${!isLastRow ? 'border-b border-notebook-line' : ''}`}>
+                                {cell1}
+                              </span>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                  );
                 }
                 if (b.type === 'image') {
                   return (
@@ -148,7 +216,27 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         )}
       </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-black/10 pt-2 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 dark:border-white/15">
+      {(currentSpace || relativeUpdated || note.isPinned) && (
+        <div className="foot mt-3 flex items-center gap-1.5 text-[12.5px] text-notebook-muted">
+          {currentSpace && (
+            <>
+              <i
+                className="inline-block h-2 w-2 shrink-0 rounded-[3px]"
+                style={{ backgroundColor: getSpaceDotColor(currentSpace.id) }}
+                aria-hidden="true"
+              />
+              <span className="truncate font-medium">{currentSpace.name}</span>
+            </>
+          )}
+          {currentSpace && relativeUpdated && <span aria-hidden="true">·</span>}
+          {relativeUpdated && <span className="shrink-0">{relativeUpdated}</span>}
+          {note.isPinned && (
+            <Pin className="pin ml-auto h-[15px] w-[15px] shrink-0 text-notebook-accent" aria-hidden="true" />
+          )}
+        </div>
+      )}
+
+      <div className="mt-2 flex items-center justify-between border-t border-black/10 pt-2 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 dark:border-white/15">
         <div className="flex items-center gap-1">
           <div className="relative">
             <button

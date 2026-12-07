@@ -1,5 +1,6 @@
 import React from 'react';
 import { NoteDto, SpaceDto } from '@notebook/shared';
+import { Pin } from 'lucide-react';
 import { NoteCard } from './NoteCard';
 
 interface NoteGridProps {
@@ -38,10 +39,11 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
     <div className="space-y-8">
       {pinnedNotes.length > 0 && (
         <section aria-labelledby="pinned-notes-heading">
-          <h3 id="pinned-notes-heading" className="mb-3 px-1 text-xs font-semibold uppercase tracking-wider text-notebook-muted">
-            Pinned
+          <h3 id="pinned-notes-heading" className="lbl mb-3 flex items-center gap-1.5 px-1 text-[13px] font-semibold text-notebook-muted">
+            <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Pinned</span>
           </h3>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          <div className="masonry-grid">
             {pinnedNotes.map(n => (
               <NoteCard
                 key={n.id}
@@ -62,11 +64,11 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
       {otherNotes.length > 0 && (
         <section aria-labelledby={pinnedNotes.length > 0 ? 'other-notes-heading' : undefined}>
           {pinnedNotes.length > 0 && (
-            <h3 id="other-notes-heading" className="mb-3 px-1 text-xs font-semibold uppercase tracking-wider text-notebook-muted">
+            <h3 id="other-notes-heading" className="lbl mb-3 px-1 text-[13px] font-semibold text-notebook-muted">
               Others
             </h3>
           )}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          <div className="masonry-grid">
             {otherNotes.map(n => (
               <NoteCard
                 key={n.id}

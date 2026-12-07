@@ -224,6 +224,7 @@ export const AppContent: React.FC = () => {
               spaces={spaces}
               onSelectSpace={setActiveSpaceId}
               onMoveNote={handleMoveNote}
+              onOpenCommandPalette={() => setCommandPaletteOpen(true)}
             />
           )}
 

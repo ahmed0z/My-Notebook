@@ -18,24 +18,25 @@ export const QuickCaptureBar: React.FC<QuickCaptureBarProps> = ({ onCreate }) =>
   return (
     <form
       onSubmit={handleSubmit}
-      className="mx-auto mb-8 flex w-full max-w-2xl items-center gap-2 rounded-2xl border border-notebook-border bg-notebook-surface p-2 shadow-sm transition-shadow hover:shadow-md motion-reduce:transition-none"
+      className="capture mb-8 flex w-full max-w-[660px] items-center gap-3 rounded-2xl border border-notebook-line bg-notebook-solid p-2 pl-4 backdrop-blur-[26px] saturate-[1.6] transition-shadow focus-within:ring-4 focus-within:ring-notebook-accent/20 motion-reduce:transition-none"
     >
+      <Plus className="h-5 w-5 shrink-0 text-notebook-accent" aria-hidden="true" />
       <input
         type="text"
-        placeholder="Take a note..."
+        placeholder="Capture a thought, or type [[ to link a note"
         aria-label="Take a note"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        className="min-w-0 flex-1 rounded-xl bg-transparent px-3 py-2 text-sm font-medium text-notebook-ink placeholder:text-notebook-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-notebook-focus"
+        className="min-w-0 flex-1 bg-transparent py-1.5 text-sm font-medium text-notebook-ink placeholder:text-notebook-muted focus-visible:outline-none"
       />
       <button
         type="submit"
         disabled={!title.trim()}
         title="Create note"
         aria-label="Create note"
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-notebook-ink text-notebook-surface transition-colors hover:opacity-90 disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none"
+        className="btn shrink-0 rounded-[11px] bg-notebook-accent px-4 py-2 text-sm font-semibold text-[var(--on)] transition hover:opacity-90 active:scale-95 disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none"
       >
-        <Plus className="w-4 h-4" />
+        Add note
       </button>
     </form>
   );

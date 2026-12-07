@@ -5,7 +5,7 @@ import { NoteCard } from '../src/components/NoteCard';
 import { NoteDto } from '@notebook/shared';
 
 describe('NoteCard (Web)', () => {
-  it('renders checklist preview with curved corners and transparent background', () => {
+  it('renders checklist preview with circular .ck indicators and --yellow checked fill', () => {
     const note: NoteDto = {
       id: '1',
       title: 'Note with Checklist',
@@ -46,20 +46,18 @@ describe('NoteCard (Web)', () => {
     expect(screen.getByText('Unchecked item')).toBeInTheDocument();
     expect(screen.getByText('Checked item')).toBeInTheDocument();
 
-    // Checkbox preview spans
-    const previewCheckboxes = container.querySelectorAll('.space-y-0\\.5 span.w-3\\.5');
+    // Circular .ck checkbox preview spans
+    const previewCheckboxes = container.querySelectorAll('.chk span.ck');
     expect(previewCheckboxes.length).toBe(2);
 
-    // Both should have curved corners (rounded-md) and transparent background (bg-transparent)
-    expect(previewCheckboxes[0].className).toContain('rounded-md');
+    // Unchecked item should be circular with transparent background
+    expect(previewCheckboxes[0].className).toContain('rounded-full');
     expect(previewCheckboxes[0].className).toContain('bg-transparent');
-    expect(previewCheckboxes[0].className).not.toContain('bg-stone-700');
     expect(previewCheckboxes[0].textContent).toBe('');
 
-    // Checked one should have checkmark text '✓' and still have bg-transparent (no solid background)
-    expect(previewCheckboxes[1].className).toContain('rounded-md');
-    expect(previewCheckboxes[1].className).toContain('bg-transparent');
-    expect(previewCheckboxes[1].className).not.toContain('bg-stone-700');
+    // Checked item should be circular with --yellow fill and checkmark '✓'
+    expect(previewCheckboxes[1].className).toContain('rounded-full');
+    expect(previewCheckboxes[1].className).toContain('bg-[var(--yellow)]');
     expect(previewCheckboxes[1].textContent).toBe('✓');
   });
 
