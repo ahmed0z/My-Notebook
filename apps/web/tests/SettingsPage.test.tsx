@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SettingsPage } from '../src/pages/SettingsPage';
-import { ThemeProvider } from '../src/context/ThemeContext';
+import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { SettingsProvider } from '../src/context/SettingsContext';
 import { ApiClient } from '../src/api/client';
 
@@ -68,6 +68,31 @@ describe('SettingsPage', () => {
     // Switch back to system
     fireEvent.click(systemOption);
     expect(localStorage.getItem('notebook_theme')).toBe('system');
+  });
+
+  it('renders 6 accent color buttons and updates useTheme().accent on click', () => {
+    function AccentProbe() {
+      const { accent } = useTheme();
+      return <span data-testid="current-accent">{accent}</span>;
+    }
+
+    render(
+      <ThemeProvider>
+        <AccentProbe />
+        <SettingsPage onBack={vi.fn()} />
+      </ThemeProvider>
+    );
+
+    const accentKeys = ['blue', 'indigo', 'violet', 'teal', 'green', 'rose'] as const;
+    for (const key of accentKeys) {
+      expect(screen.getByRole('button', { name: `${key} accent` })).toBeInTheDocument();
+    }
+
+    expect(screen.getByTestId('current-accent')).toHaveTextContent('blue');
+
+    fireEvent.click(screen.getByRole('button', { name: 'violet accent' }));
+    expect(screen.getByTestId('current-accent')).toHaveTextContent('violet');
+    expect(localStorage.getItem('notebook_accent')).toBe('violet');
   });
 
   it('renders default view options (Compact, Full Screen) and switches active view', () => {

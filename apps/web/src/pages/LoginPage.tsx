@@ -156,16 +156,21 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const inputBaseClass =
+    'w-full py-2.5 rounded-xl border border-[var(--line)] bg-[var(--soft)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/25 focus:outline-none text-sm transition-all';
+  const primaryBtnClass =
+    'w-full py-2.5 rounded-xl bg-[var(--accent)] text-[var(--on)] font-medium text-sm hover:opacity-90 transition-all shadow-md active:scale-[0.99] disabled:opacity-50';
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-stone-50 via-white to-stone-100 dark:from-stone-950 dark:via-stone-900 dark:to-stone-950 dark:bg-stone-950 transition-colors">
-      <div className="max-w-md w-full bg-white/90 dark:bg-stone-900/90 backdrop-blur-xl p-8 rounded-3xl border border-stone-200/80 dark:border-stone-800 shadow-xl space-y-6 transition-all">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg)] [background-image:var(--glow)] bg-fixed text-[var(--ink)] transition-colors">
+      <div className="max-w-md w-full glass p-8 rounded-[22px] shadow-[var(--shadow)] space-y-6 transition-all">
         {mode !== 'forgot' ? (
           <>
-            {/* Material Design 3 Pill Segmented Control */}
+            {/* Segmented Control */}
             <div
               role="tablist"
               aria-label="Authentication Options"
-              className="grid grid-cols-2 p-1.5 bg-stone-100 dark:bg-stone-800 rounded-2xl border border-stone-200/70 dark:border-stone-700/60"
+              className="grid grid-cols-2 p-1.5 bg-[var(--soft)] rounded-2xl border border-[var(--line)]"
             >
               <button
                 type="button"
@@ -176,8 +181,8 @@ export const LoginPage: React.FC = () => {
                 onClick={() => handleTabSwitch('login')}
                 className={`py-2 text-sm font-medium rounded-xl transition-all ${
                   mode === 'login'
-                    ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-stone-100 font-semibold shadow-sm'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                    ? 'bg-[var(--solid)] text-[var(--ink)] font-semibold shadow-sm'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 Sign In
@@ -191,8 +196,8 @@ export const LoginPage: React.FC = () => {
                 onClick={() => handleTabSwitch('signup')}
                 className={`py-2 text-sm font-medium rounded-xl transition-all ${
                   mode === 'signup'
-                    ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-stone-100 font-semibold shadow-sm'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                    ? 'bg-[var(--solid)] text-[var(--ink)] font-semibold shadow-sm'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 Create Account
@@ -201,15 +206,17 @@ export const LoginPage: React.FC = () => {
 
             {/* Header / Hero */}
             <div className="text-center space-y-2">
-              <img
-                src="/logo.png"
-                alt="NoteBook"
-                className="w-16 h-16 mx-auto drop-shadow-md object-contain"
-              />
-              <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">
+              <div className="mark mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--soft)] border border-[var(--line)] shadow-sm">
+                <img
+                  src="/logo.png"
+                  alt="NoteBook"
+                  className="w-12 h-12 object-contain"
+                />
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
                 {mode === 'login' ? 'Unlock NoteBook' : 'Create Account'}
               </h1>
-              <p className="text-sm text-stone-500 dark:text-stone-400">
+              <p className="text-sm text-[var(--muted)]">
                 {mode === 'login'
                   ? 'Sign in to access your personal workspace'
                   : 'Start your journey with a private, dedicated workspace'}
@@ -249,7 +256,7 @@ export const LoginPage: React.FC = () => {
                 <div>
                   <label
                     htmlFor="login-username"
-                    className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                    className="block text-xs font-semibold text-[var(--ink)] mb-1"
                   >
                     Username or Email
                   </label>
@@ -260,11 +267,11 @@ export const LoginPage: React.FC = () => {
                       required
                       value={loginUsername}
                       onChange={(e) => setLoginUsername(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm transition-all"
+                      className={`${inputBaseClass} pl-10 pr-4`}
                       placeholder="Username or email"
                       aria-label="Username or Email"
                     />
-                    <User className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3.5 top-3 pointer-events-none" />
+                    <User className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-3 pointer-events-none" />
                   </div>
                 </div>
 
@@ -272,7 +279,7 @@ export const LoginPage: React.FC = () => {
                   <div className="flex items-center justify-between mb-1">
                     <label
                       htmlFor="login-password"
-                      className="block text-xs font-semibold text-stone-700 dark:text-stone-300"
+                      className="block text-xs font-semibold text-[var(--ink)]"
                     >
                       Password
                     </label>
@@ -283,7 +290,7 @@ export const LoginPage: React.FC = () => {
                         setError(null);
                         setSuccessMessage(null);
                       }}
-                      className="text-xs text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 transition"
+                      className="text-xs text-[var(--muted)] hover:text-[var(--ink)] transition"
                     >
                       Forgot password?
                     </button>
@@ -295,15 +302,15 @@ export const LoginPage: React.FC = () => {
                       required
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm transition-all"
+                      className={`${inputBaseClass} pl-10 pr-10`}
                       placeholder="••••••••••••"
                       aria-label="Password"
                     />
-                    <Lock className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3.5 top-3 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-3 pointer-events-none" />
                     <button
                       type="button"
                       onClick={() => setShowLoginPassword(!showLoginPassword)}
-                      className="absolute right-3 top-2.5 p-0.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+                      className="absolute right-3 top-2.5 p-0.5 text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
                       aria-label="Toggle password visibility"
                     >
                       {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -314,7 +321,7 @@ export const LoginPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 font-medium text-sm hover:bg-stone-800 dark:hover:bg-stone-200 transition-all shadow-md active:scale-[0.99] disabled:opacity-50"
+                  className={primaryBtnClass}
                 >
                   {loading ? 'Authenticating...' : 'Sign In'}
                 </button>
@@ -330,7 +337,7 @@ export const LoginPage: React.FC = () => {
                 <div>
                   <label
                     htmlFor="signup-username"
-                    className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                    className="block text-xs font-semibold text-[var(--ink)] mb-1"
                   >
                     Username
                   </label>
@@ -341,18 +348,18 @@ export const LoginPage: React.FC = () => {
                       required
                       value={signupUsername}
                       onChange={(e) => setSignupUsername(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm transition-all"
+                      className={`${inputBaseClass} pl-10 pr-4`}
                       placeholder="Your username"
                       aria-label="Username"
                     />
-                    <User className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3.5 top-3 pointer-events-none" />
+                    <User className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-3 pointer-events-none" />
                   </div>
                 </div>
 
                 <div>
                   <label
                     htmlFor="signup-email"
-                    className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                    className="block text-xs font-semibold text-[var(--ink)] mb-1"
                   >
                     Email Address
                   </label>
@@ -363,18 +370,18 @@ export const LoginPage: React.FC = () => {
                       required
                       value={signupEmail}
                       onChange={(e) => setSignupEmail(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm transition-all"
+                      className={`${inputBaseClass} pl-10 pr-4`}
                       placeholder="name@example.com"
                       aria-label="Email Address"
                     />
-                    <Mail className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3.5 top-3 pointer-events-none" />
+                    <Mail className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-3 pointer-events-none" />
                   </div>
                 </div>
 
                 <div>
                   <label
                     htmlFor="signup-password"
-                    className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                    className="block text-xs font-semibold text-[var(--ink)] mb-1"
                   >
                     Password
                   </label>
@@ -385,15 +392,15 @@ export const LoginPage: React.FC = () => {
                       required
                       value={signupPassword}
                       onChange={(e) => setSignupPassword(e.target.value)}
-                      className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm transition-all"
+                      className={`${inputBaseClass} pl-10 pr-10`}
                       placeholder="••••••••••••"
                       aria-label="Password"
                     />
-                    <Lock className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3.5 top-3 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-3 pointer-events-none" />
                     <button
                       type="button"
                       onClick={() => setShowSignupPassword(!showSignupPassword)}
-                      className="absolute right-3 top-2.5 p-0.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+                      className="absolute right-3 top-2.5 p-0.5 text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
                       aria-label="Toggle password visibility"
                     >
                       {showSignupPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -404,7 +411,7 @@ export const LoginPage: React.FC = () => {
                 <div>
                   <label
                     htmlFor="signup-confirm-password"
-                    className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                    className="block text-xs font-semibold text-[var(--ink)] mb-1"
                   >
                     Confirm Password
                   </label>
@@ -415,15 +422,15 @@ export const LoginPage: React.FC = () => {
                       required
                       value={signupConfirmPassword}
                       onChange={(e) => setSignupConfirmPassword(e.target.value)}
-                      className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm transition-all"
+                      className={`${inputBaseClass} pl-10 pr-10`}
                       placeholder="••••••••••••"
                       aria-label="Confirm Password"
                     />
-                    <KeyRound className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3.5 top-3 pointer-events-none" />
+                    <KeyRound className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-3 pointer-events-none" />
                     <button
                       type="button"
                       onClick={() => setShowSignupConfirmPassword(!showSignupConfirmPassword)}
-                      className="absolute right-3 top-2.5 p-0.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+                      className="absolute right-3 top-2.5 p-0.5 text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
                       aria-label="Toggle password visibility"
                     >
                       {showSignupConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -432,7 +439,7 @@ export const LoginPage: React.FC = () => {
                 </div>
 
                 {/* Workspace Privacy & Isolation Hint */}
-                <div className="p-3 rounded-2xl bg-stone-100/80 dark:bg-stone-800/50 border border-stone-200/70 dark:border-stone-700/50 text-xs text-stone-600 dark:text-stone-300 flex items-start gap-2.5">
+                <div className="p-3 rounded-2xl bg-[var(--soft)] border border-[var(--line)] text-xs text-[var(--muted)] flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <span>Your workspace, spaces, and notes are private and isolated to your account.</span>
                 </div>
@@ -440,7 +447,7 @@ export const LoginPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 font-medium text-sm hover:bg-stone-800 dark:hover:bg-stone-200 transition-all shadow-md active:scale-[0.99] disabled:opacity-50"
+                  className={primaryBtnClass}
                 >
                   {loading ? 'Creating Account...' : 'Create Workspace & Account'}
                 </button>
@@ -457,20 +464,20 @@ export const LoginPage: React.FC = () => {
                 setError(null);
                 setSuccessMessage(null);
               }}
-              className="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 transition"
+              className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-[var(--ink)] transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Sign In</span>
             </button>
 
             <div className="text-center space-y-1">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 dark:bg-amber-400/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto shadow-sm border border-amber-200 dark:border-amber-800/40">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] flex items-center justify-center mx-auto shadow-sm border border-[var(--line)]">
                 <KeyRound className="w-5 h-5" />
               </div>
-              <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
                 {resetStep === 'request' ? 'Reset Password' : 'Enter Reset Code'}
               </h1>
-              <p className="text-sm text-stone-500 dark:text-stone-400">
+              <p className="text-sm text-[var(--muted)]">
                 {resetStep === 'request'
                   ? 'Enter your account email to receive a 6-digit verification code'
                   : `Verification code sent to ${resetEmail}. Enter your 6-digit code and choose a new password.`}
@@ -502,7 +509,7 @@ export const LoginPage: React.FC = () => {
                 <div>
                   <label
                     htmlFor="reset-email"
-                    className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                    className="block text-xs font-semibold text-[var(--ink)] mb-1"
                   >
                     Email Address
                   </label>
@@ -513,18 +520,18 @@ export const LoginPage: React.FC = () => {
                       required
                       value={resetEmail}
                       onChange={(e) => setResetEmail(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm transition-all"
+                      className={`${inputBaseClass} pl-10 pr-4`}
                       placeholder="name@example.com"
                       aria-label="Email Address"
                     />
-                    <Mail className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3.5 top-3 pointer-events-none" />
+                    <Mail className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-3 pointer-events-none" />
                   </div>
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 font-medium text-sm hover:bg-stone-800 dark:hover:bg-stone-200 transition shadow-md disabled:opacity-50"
+                  className={primaryBtnClass}
                 >
                   {loading ? 'Sending code...' : 'Send Verification Code via Email'}
                 </button>
@@ -534,7 +541,7 @@ export const LoginPage: React.FC = () => {
                 <div>
                   <label
                     htmlFor="reset-code"
-                    className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                    className="block text-xs font-semibold text-[var(--ink)] mb-1"
                   >
                     6-Digit Verification Code
                   </label>
@@ -545,7 +552,7 @@ export const LoginPage: React.FC = () => {
                     maxLength={6}
                     value={resetCode}
                     onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ''))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 font-mono tracking-widest text-center text-lg placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none"
+                    className={`${inputBaseClass} px-3.5 font-mono tracking-widest text-center text-lg`}
                     placeholder="123456"
                     aria-label="6-Digit Verification Code"
                   />
@@ -554,7 +561,7 @@ export const LoginPage: React.FC = () => {
                 <div>
                   <label
                     htmlFor="reset-new-password"
-                    className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                    className="block text-xs font-semibold text-[var(--ink)] mb-1"
                   >
                     New Password
                   </label>
@@ -565,15 +572,15 @@ export const LoginPage: React.FC = () => {
                       required
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm"
+                      className={`${inputBaseClass} pl-10 pr-10`}
                       placeholder="••••••••••••"
                       aria-label="New Password"
                     />
-                    <Lock className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3.5 top-3 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-3 pointer-events-none" />
                     <button
                       type="button"
                       onClick={() => setShowNewPassword(!showNewPassword)}
-                      className="absolute right-3 top-2.5 p-0.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+                      className="absolute right-3 top-2.5 p-0.5 text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
                       aria-label="Toggle password visibility"
                     >
                       {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -584,7 +591,7 @@ export const LoginPage: React.FC = () => {
                 <div>
                   <label
                     htmlFor="reset-confirm-new-password"
-                    className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                    className="block text-xs font-semibold text-[var(--ink)] mb-1"
                   >
                     Confirm New Password
                   </label>
@@ -595,15 +602,15 @@ export const LoginPage: React.FC = () => {
                       required
                       value={confirmNewPassword}
                       onChange={(e) => setConfirmNewPassword(e.target.value)}
-                      className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-400 focus:outline-none text-sm"
+                      className={`${inputBaseClass} pl-10 pr-10`}
                       placeholder="••••••••••••"
                       aria-label="Confirm New Password"
                     />
-                    <KeyRound className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3.5 top-3 pointer-events-none" />
+                    <KeyRound className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-3 pointer-events-none" />
                     <button
                       type="button"
                       onClick={() => setShowConfirmNewPassword(!showConfirmNewPassword)}
-                      className="absolute right-3 top-2.5 p-0.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+                      className="absolute right-3 top-2.5 p-0.5 text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
                       aria-label="Toggle password visibility"
                     >
                       {showConfirmNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -618,14 +625,14 @@ export const LoginPage: React.FC = () => {
                       setResetStep('request');
                       setError(null);
                     }}
-                    className="flex-1 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 text-sm font-medium hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                    className="flex-1 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--soft)] text-[var(--ink)] text-sm font-medium hover:opacity-80 transition"
                   >
                     Resend Code
                   </button>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 font-medium text-sm hover:bg-stone-800 dark:hover:bg-stone-200 transition shadow-md disabled:opacity-50"
+                    className="flex-1 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--on)] font-medium text-sm hover:opacity-90 transition shadow-md disabled:opacity-50"
                   >
                     {loading ? 'Resetting...' : 'Reset Password'}
                   </button>

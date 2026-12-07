@@ -21,7 +21,7 @@ import {
   Send,
   Upload
 } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme, ACCENT_PALETTES, AccentColor } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import { ApiClient } from '../api/client';
@@ -47,7 +47,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onBack,
   onToggleSideMenu
 }) => {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, isDark, accent, setAccent } = useTheme();
   const { defaultView, setDefaultView } = useSettings();
   const { username, email, avatarUrl, updateUser, logout } = useAuth();
 
@@ -202,10 +202,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-notebook-canvas pb-20 text-notebook-ink transition-colors">
+    <div className="min-h-screen bg-[var(--bg)] [background-image:var(--glow)] bg-fixed pb-20 text-[var(--ink)] transition-colors">
       {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-notebook-border bg-notebook-surface px-4 py-3 transition-colors sm:px-6 lg:px-8">
-        <div className="w-full flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-10 glass border-x-0 border-t-0 px-4 py-3 transition-colors sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-3xl flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             {onToggleSideMenu && (
               <button
@@ -213,7 +213,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 onClick={onToggleSideMenu}
                 title="Open menu"
                 aria-label="Open menu"
-                className="rounded-lg p-1.5 text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink md:hidden"
+                className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition shrink-0 md:hidden"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -224,14 +224,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 onClick={onBack}
                 title="Back to notes"
                 aria-label="Back to notes"
-                className="rounded-lg p-1.5 text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
+                className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition shrink-0"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
             )}
-            <div className="flex items-center gap-2">
-              <Settings className="w-5 h-5 text-notebook-focus" />
-              <h1 className="text-xl font-bold tracking-tight text-notebook-ink">
+            <div className="flex items-center gap-2 pl-1">
+              <Settings className="w-5 h-5 text-[var(--accent)]" />
+              <h1 className="text-xl font-bold tracking-tight text-[var(--ink)]">
                 Settings
               </h1>
             </div>
@@ -243,7 +243,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               onClick={logout}
               title="Sign out"
               aria-label="Sign out"
-              className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-notebook-muted transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+              className="flex items-center gap-1.5 rounded-[14px] glass px-3 py-2 text-xs font-medium text-[var(--muted)] transition hover:text-red-500"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden sm:inline">Sign out</span>
@@ -257,19 +257,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         {/* Appearance Section */}
         <section
           data-testid="settings-section-theme"
-          className="rounded-2xl border border-notebook-border bg-notebook-surface p-6 shadow-sm"
+          className="glass rounded-[22px] p-6 shadow-[var(--shadow)]"
         >
           <div className="flex items-start gap-4">
-            <div className="rounded-xl bg-notebook-canvas p-2.5 text-notebook-focus">
+            <div className="rounded-xl bg-[var(--soft)] p-2.5 text-[var(--accent)]">
               <Palette className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div className="flex-1 space-y-4">
+            <div className="flex-1 space-y-5">
               <div>
-                <h2 className="text-base font-semibold text-notebook-ink">
+                <h2 className="text-base font-semibold text-[var(--ink)]">
                   Appearance
                 </h2>
-                <p className="mt-0.5 text-xs text-notebook-muted">
-                  Customize the theme and interface styling
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
+                  Customize the theme, accent color, and interface styling
                 </p>
               </div>
 
@@ -285,8 +285,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       onClick={() => setTheme(opt.value)}
                       className={`flex flex-col items-center gap-2 p-3.5 rounded-xl border text-xs font-medium transition ${
                         isActive
-                          ? 'border-notebook-focus bg-notebook-canvas text-notebook-ink shadow-sm'
-                          : 'border-notebook-border text-notebook-muted hover:border-notebook-focus hover:text-notebook-ink'
+                          ? 'border-[var(--accent)] bg-[var(--soft)] text-[var(--ink)] shadow-sm'
+                          : 'border-[var(--line)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--ink)]'
                       }`}
                     >
                       <Icon className="w-5 h-5" />
@@ -295,6 +295,40 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   );
                 })}
               </div>
+
+              {/* Accent Color Picker */}
+              <div className="space-y-2 pt-1">
+                <div className="text-xs font-semibold text-[var(--ink)]">
+                  Accent Color
+                </div>
+                <div className="acc flex items-center gap-3 py-1">
+                  {(Object.entries(ACCENT_PALETTES) as [AccentColor, { light: string; dark: string; label: string }][]).map(
+                    ([key, palette]) => {
+                      const color = isDark ? palette.dark : palette.light;
+                      const isSelected = accent === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-label={`${key} accent`}
+                          aria-pressed={isSelected}
+                          title={palette.label}
+                          onClick={() => setAccent(key)}
+                          style={{
+                            backgroundColor: color,
+                            ['--c' as string]: color,
+                          }}
+                          className={`w-[26px] h-[26px] rounded-full transition-shadow ${
+                            isSelected
+                              ? 'shadow-[0_0_0_2px_var(--solid),0_0_0_4px_var(--c)]'
+                              : 'shadow-[0_0_0_1px_var(--line)]'
+                          }`}
+                        />
+                      );
+                    }
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -302,18 +336,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         {/* Note Editor View Section */}
         <section
           data-testid="settings-section-layout"
-          className="rounded-2xl border border-notebook-border bg-notebook-surface p-6 shadow-sm"
+          className="glass rounded-[22px] p-6 shadow-[var(--shadow)]"
         >
           <div className="flex items-start gap-4">
-            <div className="rounded-xl bg-notebook-canvas p-2.5 text-notebook-focus">
+            <div className="rounded-xl bg-[var(--soft)] p-2.5 text-[var(--accent)]">
               <Layout className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="flex-1 space-y-4">
               <div>
-                <h2 className="text-base font-semibold text-notebook-ink">
+                <h2 className="text-base font-semibold text-[var(--ink)]">
                   Note Editor View
                 </h2>
-                <p className="mt-0.5 text-xs text-notebook-muted">
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
                   Choose default modal or fullscreen presentation when opening notes
                 </p>
               </div>
@@ -330,16 +364,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       onClick={() => setDefaultView(opt.value)}
                       className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition ${
                         isActive
-                          ? 'border-notebook-focus bg-notebook-canvas text-notebook-ink shadow-sm'
-                          : 'border-notebook-border text-notebook-muted hover:border-notebook-focus hover:text-notebook-ink'
+                          ? 'border-[var(--accent)] bg-[var(--soft)] text-[var(--ink)] shadow-sm'
+                          : 'border-[var(--line)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--ink)]'
                       }`}
                     >
                       <Icon className="w-5 h-5 mt-0.5 shrink-0" />
                       <div>
-                        <div className="text-xs font-semibold text-notebook-ink">
+                        <div className="text-xs font-semibold text-[var(--ink)]">
                           {opt.label}
                         </div>
-                        <div className="text-xs text-notebook-muted">
+                        <div className="text-xs text-[var(--muted)]">
                           {opt.description}
                         </div>
                       </div>
@@ -354,18 +388,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         {/* Profile & Account Section */}
         <section
           data-testid="settings-section-account"
-          className="rounded-2xl border border-notebook-border bg-notebook-surface p-6 shadow-sm"
+          className="glass rounded-[22px] p-6 shadow-[var(--shadow)]"
         >
           <div className="flex items-start gap-4">
-            <div className="rounded-xl bg-notebook-canvas p-2.5 text-notebook-focus">
+            <div className="rounded-xl bg-[var(--soft)] p-2.5 text-[var(--accent)]">
               <User className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="flex-1 space-y-6">
               <div>
-                <h2 className="text-base font-semibold text-notebook-ink">
+                <h2 className="text-base font-semibold text-[var(--ink)]">
                   Profile & Workspace
                 </h2>
-                <p className="mt-0.5 text-xs text-notebook-muted">
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
                   Update your username, avatar icon, and registered recovery email
                 </p>
               </div>
@@ -392,12 +426,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                 {/* Avatar Selection & Preview */}
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-notebook-ink">
+                  <label className="block text-xs font-semibold text-[var(--ink)]">
                     Profile Avatar
                   </label>
                   <div className="flex items-center gap-4">
                     {/* Live Avatar Preview */}
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-notebook-border bg-notebook-canvas shadow-sm">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--line)] bg-[var(--soft)] shadow-sm">
                       <Avatar
                         avatarUrl={profileAvatarUrl || null}
                         username={profileUsername}
@@ -408,7 +442,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                     {/* Geometric Preset Avatars */}
                     <div className="flex-1">
-                      <p className="mb-1.5 text-[11px] text-notebook-muted">
+                      <p className="mb-1.5 text-[11px] text-[var(--muted)]">
                         Choose a geometric avatar or upload an image:
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -423,8 +457,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             onClick={() => setProfileAvatarUrl(preset.value)}
                             className={`w-8 h-8 rounded-xl p-0.5 flex items-center justify-center border transition ${
                               profileAvatarUrl === preset.value
-                                ? 'scale-105 border-notebook-focus bg-notebook-canvas'
-                                : 'border-notebook-border hover:bg-notebook-canvas'
+                                ? 'scale-105 border-[var(--accent)] bg-[var(--soft)]'
+                                : 'border-[var(--line)] hover:bg-[var(--soft)]'
                             }`}
                           >
                             <Avatar
@@ -442,7 +476,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           onClick={() => fileInputRef.current?.click()}
                           disabled={avatarUploading}
                           title="Upload avatar image"
-                          className="flex items-center gap-1 rounded-xl border border-dashed border-notebook-border px-2.5 py-1 text-xs text-notebook-muted transition hover:border-notebook-focus hover:bg-notebook-canvas"
+                          className="flex items-center gap-1 rounded-xl border border-dashed border-[var(--line)] px-2.5 py-1 text-xs text-[var(--muted)] transition hover:border-[var(--accent)] hover:bg-[var(--soft)]"
                         >
                           <Camera className="w-3.5 h-3.5" />
                           <span>{avatarUploading ? 'Uploading...' : 'Upload'}</span>
@@ -463,7 +497,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <div>
                     <label
                       htmlFor="profile-username"
-                      className="mb-1 block text-xs font-semibold text-notebook-ink"
+                      className="mb-1 block text-xs font-semibold text-[var(--ink)]"
                     >
                       Username
                     </label>
@@ -474,14 +508,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       value={profileUsername}
                       onChange={(e) => setProfileUsername(e.target.value)}
                       placeholder="Your unique username"
-                      className="w-full rounded-xl border border-notebook-border bg-notebook-canvas px-3.5 py-2.5 text-xs text-notebook-ink placeholder:text-notebook-muted focus:border-notebook-focus focus:outline-none focus:ring-2 focus:ring-notebook-focus/20"
+                      className="w-full rounded-xl border border-[var(--line)] bg-[var(--soft)] px-3.5 py-2.5 text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="profile-email"
-                      className="mb-1 block text-xs font-semibold text-notebook-ink"
+                      className="mb-1 block text-xs font-semibold text-[var(--ink)]"
                     >
                       Email Address
                     </label>
@@ -491,7 +525,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       value={profileEmail}
                       onChange={(e) => setProfileEmail(e.target.value)}
                       placeholder="name@example.com"
-                      className="w-full rounded-xl border border-notebook-border bg-notebook-canvas px-3.5 py-2.5 text-xs text-notebook-ink placeholder:text-notebook-muted focus:border-notebook-focus focus:outline-none focus:ring-2 focus:ring-notebook-focus/20"
+                      className="w-full rounded-xl border border-[var(--line)] bg-[var(--soft)] px-3.5 py-2.5 text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
                     />
                   </div>
                 </div>
@@ -500,21 +534,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   type="submit"
                   disabled={profileLoading}
                   data-testid="save-profile-submit"
-                  className="rounded-xl bg-notebook-ink px-4 py-2 text-xs font-medium text-notebook-surface shadow-sm transition hover:opacity-90 disabled:opacity-50"
+                  className="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-medium text-[var(--on)] shadow-sm transition hover:opacity-90 disabled:opacity-50"
                 >
                   {profileLoading ? 'Saving...' : 'Save Profile'}
                 </button>
               </form>
 
               {/* Password Change via Email Code Section */}
-              <div className="space-y-4 border-t border-notebook-border pt-6">
+              <div className="space-y-4 border-t border-[var(--line)] pt-6">
                 <div className="flex items-center gap-2">
-                  <KeyRound className="h-4 w-4 text-notebook-focus" />
-                  <h3 className="text-sm font-semibold text-notebook-ink">
+                  <KeyRound className="h-4 w-4 text-[var(--accent)]" />
+                  <h3 className="text-sm font-semibold text-[var(--ink)]">
                     Change Password via Email Code
                   </h3>
                 </div>
-                <p className="text-xs text-notebook-muted">
+                <p className="text-xs text-[var(--muted)]">
                   To ensure security, a 6-digit verification code is delivered to your registered email address before changing your password.
                 </p>
 
@@ -538,14 +572,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                 {pwStep === 'request' ? (
                   <form onSubmit={handleRequestPasswordCode} className="space-y-3">
-                    <p className="text-xs text-notebook-muted">
-                      Verification code will be sent to: <span className="font-semibold text-notebook-ink">{profileEmail || email || '(no email set)'}</span>
+                    <p className="text-xs text-[var(--muted)]">
+                      Verification code will be sent to: <span className="font-semibold text-[var(--ink)]">{profileEmail || email || '(no email set)'}</span>
                     </p>
                     <button
                       type="submit"
                       disabled={pwLoading || (!profileEmail && !email)}
                       data-testid="request-pw-code-btn"
-                      className="flex items-center gap-1.5 rounded-xl bg-notebook-ink px-4 py-2 text-xs font-medium text-notebook-surface shadow-sm transition hover:opacity-90 disabled:opacity-50"
+                      className="flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-medium text-[var(--on)] shadow-sm transition hover:opacity-90 disabled:opacity-50"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>{pwLoading ? 'Sending...' : 'Send Verification Code via Email'}</span>
@@ -556,7 +590,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     <div>
                       <label
                         htmlFor="pw-reset-code"
-                        className="mb-1 block text-xs font-semibold text-notebook-ink"
+                        className="mb-1 block text-xs font-semibold text-[var(--ink)]"
                       >
                         6-Digit Verification Code
                       </label>
@@ -568,7 +602,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         value={pwCode}
                         onChange={(e) => setPwCode(e.target.value)}
                         placeholder="123456"
-                        className="w-full max-w-xs rounded-xl border border-notebook-border bg-notebook-canvas px-3.5 py-2.5 text-center font-mono text-sm tracking-widest text-notebook-ink placeholder:text-notebook-muted focus:border-notebook-focus focus:outline-none focus:ring-2 focus:ring-notebook-focus/20"
+                        className="w-full max-w-xs rounded-xl border border-[var(--line)] bg-[var(--soft)] px-3.5 py-2.5 text-center font-mono text-sm tracking-widest text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
                       />
                     </div>
 
@@ -576,7 +610,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       <div>
                         <label
                           htmlFor="pw-new-password"
-                          className="mb-1 block text-xs font-semibold text-notebook-ink"
+                          className="mb-1 block text-xs font-semibold text-[var(--ink)]"
                         >
                           New Password
                         </label>
@@ -587,14 +621,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           value={pwNewPassword}
                           onChange={(e) => setPwNewPassword(e.target.value)}
                           placeholder="Min 6 characters"
-                          className="w-full rounded-xl border border-notebook-border bg-notebook-canvas px-3.5 py-2.5 text-xs text-notebook-ink placeholder:text-notebook-muted focus:border-notebook-focus focus:outline-none focus:ring-2 focus:ring-notebook-focus/20"
+                          className="w-full rounded-xl border border-[var(--line)] bg-[var(--soft)] px-3.5 py-2.5 text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor="pw-confirm-password"
-                          className="mb-1 block text-xs font-semibold text-notebook-ink"
+                          className="mb-1 block text-xs font-semibold text-[var(--ink)]"
                         >
                           Confirm New Password
                         </label>
@@ -605,7 +639,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           value={pwConfirmPassword}
                           onChange={(e) => setPwConfirmPassword(e.target.value)}
                           placeholder="Re-enter new password"
-                          className="w-full rounded-xl border border-notebook-border bg-notebook-canvas px-3.5 py-2.5 text-xs text-notebook-ink placeholder:text-notebook-muted focus:border-notebook-focus focus:outline-none focus:ring-2 focus:ring-notebook-focus/20"
+                          className="w-full rounded-xl border border-[var(--line)] bg-[var(--soft)] px-3.5 py-2.5 text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
                         />
                       </div>
                     </div>
@@ -615,7 +649,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         type="submit"
                         disabled={pwLoading}
                         data-testid="confirm-pw-change-btn"
-                        className="rounded-xl bg-notebook-ink px-4 py-2 text-xs font-medium text-notebook-surface shadow-sm transition hover:opacity-90 disabled:opacity-50"
+                        className="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-medium text-[var(--on)] shadow-sm transition hover:opacity-90 disabled:opacity-50"
                       >
                         {pwLoading ? 'Updating...' : 'Change Password'}
                       </button>
@@ -623,7 +657,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setPwStep('request')}
-                        className="text-xs text-notebook-muted hover:text-notebook-ink"
+                        className="text-xs text-[var(--muted)] hover:text-[var(--ink)]"
                       >
                         Resend code
                       </button>
@@ -636,10 +670,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </section>
 
         {/* App Version & Info */}
-        <div className="flex items-center justify-center gap-2 pb-6 pt-2 text-center text-xs text-notebook-muted">
+        <div className="flex items-center justify-center gap-2 pb-6 pt-2 text-center text-xs text-[var(--muted)]">
           <span>NoteBook</span>
           <span>•</span>
-          <span className="rounded-full border border-notebook-border bg-notebook-canvas px-2 py-0.5 font-mono text-[11px] font-medium text-notebook-muted">
+          <span className="rounded-full border border-[var(--line)] bg-[var(--soft)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--muted)]">
             v0.1.3 Beta
           </span>
         </div>

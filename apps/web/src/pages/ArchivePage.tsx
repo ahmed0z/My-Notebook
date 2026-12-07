@@ -121,10 +121,10 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-notebook-canvas pb-20 text-notebook-ink transition-colors">
+    <div className="min-h-screen bg-[var(--bg)] [background-image:var(--glow)] bg-fixed pb-20 text-[var(--ink)] transition-colors">
       {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-notebook-border bg-notebook-surface px-4 py-3 transition-colors sm:px-6 lg:px-8">
-        <div className="w-full flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-10 glass border-x-0 border-t-0 px-4 py-3 transition-colors sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1160px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             {onToggleSideMenu && (
               <button
@@ -132,7 +132,7 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
                 onClick={onToggleSideMenu}
                 title="Open menu"
                 aria-label="Open menu"
-                className="p-1.5 rounded-lg text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
+                className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition shrink-0"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -143,38 +143,38 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
                 onClick={onBack}
                 title="Back to notes"
                 aria-label="Back to notes"
-                className="mr-1 rounded-lg p-1.5 text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
+                className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition shrink-0"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
             )}
-            <div className="flex items-center gap-2">
-              <Archive className="w-5 h-5 text-notebook-focus" />
-              <h1 className="text-xl font-bold tracking-tight text-notebook-ink">
+            <div className="flex items-center gap-2 pl-1">
+              <Archive className="w-4 h-4 text-[var(--accent)]" />
+              <span className="text-sm font-semibold tracking-tight text-[var(--ink)]">
                 Archive
-              </h1>
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={toggleTheme}
               title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="rounded-lg p-1.5 text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
+              className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition shrink-0"
             >
               {isDark ? (
                 <Sun className="w-4 h-4 text-amber-400" />
               ) : (
-                <Moon className="h-4 w-4 text-notebook-muted" />
+                <Moon className="h-4 w-4 text-[var(--muted)]" />
               )}
             </button>
 
             {username && (
-              <div className="flex items-center gap-1.5 rounded-xl border border-notebook-border bg-notebook-canvas px-2 py-1">
+              <div className="flex items-center gap-1.5 rounded-[14px] glass px-2.5 py-1.5">
                 <Avatar avatarUrl={avatarUrl} username={username} size="sm" />
-                <span className="hidden text-xs font-medium text-notebook-ink sm:inline">
+                <span className="hidden text-xs font-medium text-[var(--ink)] sm:inline">
                   {username}
                 </span>
               </div>
@@ -185,7 +185,7 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
               onClick={logout}
               title="Sign out"
               aria-label="Sign out"
-              className="rounded-lg p-1.5 text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
+              className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -194,9 +194,20 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
       </header>
 
       {/* Main Content */}
-      <main className="w-full px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+      <main className="mx-auto w-full max-w-[1160px] px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+        <div className="mb-6">
+          <h1 className="text-[clamp(30px,4.2vw,40px)] font-bold leading-tight tracking-tight text-[var(--ink)]">
+            Archive
+          </h1>
+          <p className="mt-1.5 text-base text-[var(--muted)]">
+            {archivedNotes.length === 0
+              ? 'Notes you archive will appear here.'
+              : `${archivedNotes.length} archived ${archivedNotes.length === 1 ? 'note' : 'notes'}.`}
+          </p>
+        </div>
+
         {loading ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-20 text-notebook-muted">
+          <div className="flex flex-col items-center justify-center gap-2 py-20 text-[var(--muted)]">
             <Loader2 className="w-6 h-6 animate-spin" />
             <span className="text-xs">Loading archived notes...</span>
           </div>
