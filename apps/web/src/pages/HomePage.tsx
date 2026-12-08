@@ -399,14 +399,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-2 sm:px-6 sm:pt-3 lg:px-8">
-        <div
-          className={`lg:grid lg:items-start lg:gap-6 ${
-            isCalendarCollapsed
-              ? 'lg:grid-cols-[minmax(0,1fr)_220px]'
-              : 'lg:grid-cols-[minmax(0,1fr)_360px]'
-          }`}
-        >
+      <main className="w-full px-4 pb-12 pt-2 sm:px-6 sm:pt-3 lg:px-8">
+        <div className="lg:grid lg:items-start lg:gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0">
             <QuickCaptureBar onCreate={handleCreate} />
 
@@ -464,7 +458,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           <aside
-            className={`mt-6 lg:mt-0 lg:sticky lg:top-20 lg:self-start ${
+            className={`mt-6 lg:mt-0 lg:sticky lg:top-20 lg:self-start z-10 ${
               isCalendarCollapsed ? '' : 'lg:h-[calc(100vh-6rem)]'
             }`}
             aria-label="Calendar sidebar"

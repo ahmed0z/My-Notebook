@@ -38,7 +38,7 @@ describe('TaskTableBlock', () => {
     expect(headers[0].getAttribute('aria-label')).toMatch(/done|complete/i);
     expect(headers[1]).toHaveTextContent('Task');
     expect(headers[2]).toHaveTextContent(/due date/i);
-    expect(headers[2].className).toContain('w-[92px]');
+    expect(headers[2].className).toContain('w-[112px]');
 
     const checkbox = screen.getByRole('checkbox', { name: /buy milk/i });
     expect(checkbox.className).toContain('rounded-full');

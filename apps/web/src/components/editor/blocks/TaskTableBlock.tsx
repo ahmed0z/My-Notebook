@@ -7,10 +7,10 @@ import {
   formatDailyNoteTitle,
   getTodayIsoDate,
 } from '@notebook/shared';
-import { Calendar, Check, ExternalLink, GripHorizontal, GripVertical, Plus } from 'lucide-react';
+import { Calendar, Check, ExternalLink, GripHorizontal, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
 import { CellNavDirection, TableCell, TableCellHandle } from './TableCell';
-import { ColumnActionMenu, RowActionMenu } from './TableContextMenus';
+import { ColumnActionMenu, RowActionMenu, TableOptionsMenu } from './TableContextMenus';
 import {
   CellCoord,
   CellRange,
@@ -38,10 +38,10 @@ function createRowId(): string {
   return `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-const DEFAULT_MIDDLE_COL_WIDTH = 160;
+const DEFAULT_MIDDLE_COL_WIDTH = 240;
 const MIN_COL_WIDTH = 96;
 const MAX_COL_WIDTH = 560;
-const DUE_DATE_COL_WIDTH = 92;
+const DUE_DATE_COL_WIDTH = 112;
 const CHECKBOX_COL_WIDTH = 42;
 const CELL_BORDER_CLASS = 'border-b border-r border-stone-200/90 dark:border-notebook-line';
 const HEADER_BG_CLASS = 'bg-notebook-soft';
@@ -50,6 +50,7 @@ const SELECTED_CELL_FILL = 'bg-sky-500/10 dark:bg-sky-400/15';
 type ActiveMenu =
   | { type: 'row'; index: number }
   | { type: 'col'; index: number }
+  | { type: 'table' }
   | null;
 
 /**
@@ -521,8 +522,49 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                     <th
                       scope="col"
                       aria-label="Done"
-                      className={`px-2 py-2 text-center font-medium text-notebook-muted ${HEADER_BG_CLASS} ${CELL_BORDER_CLASS} rounded-tl-[9px]`}
+                      className={`relative px-2 py-2 text-center font-medium text-notebook-muted ${HEADER_BG_CLASS} ${CELL_BORDER_CLASS} rounded-tl-[9px]`}
                     >
+                      <button
+                        type="button"
+                        aria-label="Task table options"
+                        title="Table options"
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveMenu(activeMenu?.type === 'table' ? null : { type: 'table' });
+                        }}
+                        className="absolute -top-2 -left-2 z-30 flex items-center justify-center w-5 h-5 rounded-full bg-notebook-solid border border-notebook-line shadow-sm text-notebook-muted hover:text-notebook-ink opacity-0 group-hover/task-table:opacity-100 focus:opacity-100 transition-opacity"
+                      >
+                        <MoreHorizontal className="w-3 h-3" />
+                      </button>
+                      {activeMenu?.type === 'table' && (
+                        <TableOptionsMenu
+                          hasHeaderRow={true}
+                          hasHeaderColumn={false}
+                          fitToWidth={fitToWidth}
+                          onToggleHeaderRow={() => undefined}
+                          onToggleHeaderColumn={() => undefined}
+                          onToggleFitToWidth={() => {
+                            onChange({ ...content, fitToWidth: !fitToWidth });
+                            setActiveMenu(null);
+                          }}
+                          onCopyTable={() => {
+                            const tsv = serializeSelectedOrFullTsv();
+                            if (navigator.clipboard?.writeText) {
+                              void navigator.clipboard.writeText(tsv).catch(() => undefined);
+                            }
+                            setActiveMenu(null);
+                          }}
+                          onClearTable={() => {
+                            emitUpdate(
+                              columns,
+                              rows.map((r) => ({ ...r, cells: columns.map(() => ''), cellRuns: undefined })),
+                            );
+                            setActiveMenu(null);
+                          }}
+                          onClose={() => setActiveMenu(null)}
+                        />
+                      )}
                       <span className="sr-only">Done</span>
                     </th>
 
@@ -610,7 +652,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                     <th
                       scope="col"
                       style={{ width: `${DUE_DATE_COL_WIDTH}px` }}
-                      className={`w-[92px] whitespace-nowrap px-2 py-2 text-left text-xs font-semibold text-notebook-ink ${HEADER_BG_CLASS} border-b border-stone-200/90 dark:border-notebook-line rounded-tr-[9px]`}
+                      className={`w-[112px] whitespace-nowrap px-2.5 py-2 text-center text-xs font-semibold text-notebook-ink ${HEADER_BG_CLASS} border-b border-stone-200/90 dark:border-notebook-line rounded-tr-[9px]`}
                     >
                       Due Date
                     </th>
@@ -676,7 +718,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
                         <td
                           style={{ width: `${DUE_DATE_COL_WIDTH}px` }}
-                          className={`w-[92px] whitespace-nowrap px-2 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
+                          className={`w-[112px] whitespace-nowrap px-2.5 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
                             isHighlighted ? 'bg-notebook-accent/5' : ''
                           }`}
                         >
@@ -828,7 +870,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                         <td
                           onMouseEnter={() => setHoveredRow(rowIndex)}
                           style={{ width: `${DUE_DATE_COL_WIDTH}px` }}
-                          className={`w-[92px] whitespace-nowrap px-2 py-1.5 align-middle ${
+                          className={`w-[112px] whitespace-nowrap px-2.5 py-1.5 align-middle ${
                             isLastRow
                               ? 'border-b-0 rounded-br-[9px]'
                               : 'border-b border-stone-200/90 dark:border-notebook-line'
