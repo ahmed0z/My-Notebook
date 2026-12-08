@@ -14,6 +14,7 @@ import {
   toNoteSnapshot,
   getTodayIsoDate,
   parseDailyNoteTitle,
+  DueTaskItemDto,
 } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { TextBlock } from './blocks/TextBlock';
@@ -24,6 +25,7 @@ import { ImageBlock } from './blocks/ImageBlock';
 import { ToggleBlock } from './blocks/ToggleBlock';
 import { ColumnsBlock } from './blocks/ColumnsBlock';
 import { BacklinksPanel } from './BacklinksPanel';
+import { DueTasksPanel } from './DueTasksPanel';
 import { EditorToolbar } from './EditorToolbar';
 import { FormattingBar } from './FormattingBar';
 import {
@@ -248,6 +250,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const [isFormattingBarOpen, setIsFormattingBarOpen] = useState(false);
   const [note, setNote] = useState<NoteDto>(initialNote);
   const dailyIsoDate = parseDailyNoteTitle(note.title);
+  const [dueTasks, setDueTasks] = useState<DueTaskItemDto[]>([]);
+  const [isDueTasksLoading, setIsDueTasksLoading] = useState(false);
   const hasInitialBlocks = Array.isArray(initialNote.blocks) && initialNote.blocks.length > 0;
   const [blocks, setBlocks] = useState<BlockDto[]>(() => (hasInitialBlocks ? initialNote.blocks! : []));
   const [allNotes, setAllNotes] = useState<NoteDto[]>(propNotes || []);
@@ -795,6 +799,86 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         if (currentNoteIdRef.current === targetId) {
           setLoading(false);
         }
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!dailyIsoDate) {
+      setDueTasks([]);
+      setIsDueTasksLoading(false);
+      return;
+    }
+
+    let isActive = true;
+    setIsDueTasksLoading(true);
+    ApiClient.getDueTasks(dailyIsoDate)
+      .then((items) => {
+        if (!isActive) return;
+        setDueTasks((items || []).filter((item) => item.noteId !== note.id));
+      })
+      .catch((err) => {
+        console.error('Failed to load due tasks', err);
+        if (isActive) {
+          setDueTasks([]);
+        }
+      })
+      .finally(() => {
+        if (isActive) {
+          setIsDueTasksLoading(false);
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [dailyIsoDate, note.id]);
+
+  const isSameDueTask = (a: DueTaskItemDto, b: DueTaskItemDto) =>
+    a.noteId === b.noteId &&
+    a.blockId === b.blockId &&
+    (a.nestedBlockId ?? null) === (b.nestedBlockId ?? null) &&
+    a.rowId === b.rowId;
+
+  const handleToggleSyncedTask = async (item: DueTaskItemDto) => {
+    const nextChecked = !item.checked;
+    const prevTasks = dueTasks;
+    const targetNoteId = note.id;
+
+    setDueTasks((prev) =>
+      prev.map((t) => (isSameDueTask(t, item) ? { ...t, checked: nextChecked } : t))
+    );
+
+    try {
+      await ApiClient.patchTaskRow(item.noteId, item.blockId, item.rowId, {
+        checked: nextChecked,
+      });
+    } catch (err) {
+      console.error('Failed to toggle due task', err);
+      if (currentNoteIdRef.current === targetNoteId) {
+        setDueTasks(prevTasks);
+      }
+    }
+  };
+
+  const handleRescheduleSyncedTask = async (item: DueTaskItemDto, nextDueDate: string) => {
+    const prevTasks = dueTasks;
+    const targetNoteId = note.id;
+
+    setDueTasks((prev) =>
+      nextDueDate !== dailyIsoDate
+        ? prev.filter((t) => !isSameDueTask(t, item))
+        : prev.map((t) => (isSameDueTask(t, item) ? { ...t, dueDate: nextDueDate } : t))
+    );
+
+    try {
+      await ApiClient.patchTaskRow(item.noteId, item.blockId, item.rowId, {
+        dueDate: nextDueDate,
+      });
+    } catch (err) {
+      console.error('Failed to reschedule due task', err);
+      if (currentNoteIdRef.current === targetNoteId) {
+        setDueTasks(prevTasks);
       }
     }
   };
@@ -3084,6 +3168,17 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                       <span>{formatEditedAgo(note.updatedAt)}</span>
                     </div>
                   </div>
+
+                  {dailyIsoDate && (
+                    <DueTasksPanel
+                      dailyDateIso={dailyIsoDate}
+                      items={dueTasks}
+                      isLoading={isDueTasksLoading}
+                      onToggleTask={handleToggleSyncedTask}
+                      onRescheduleTask={handleRescheduleSyncedTask}
+                      onOpenSourceNote={handleOpenNote}
+                    />
+                  )}
 
                   {loading ? (
                     <div className="py-12 text-center text-xs text-notebook-muted">Loading blocks...</div>
