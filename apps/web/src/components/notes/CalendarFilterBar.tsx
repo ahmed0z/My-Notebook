@@ -157,17 +157,23 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
   return (
     <section
       aria-label="Calendar"
-      className={`border border-white/55 dark:border-white/10 bg-white/70 dark:bg-zinc-900/65 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.45)] overflow-hidden transition-all flex flex-col ${
+      className={`border border-white/55 dark:border-white/10 bg-white/70 dark:bg-zinc-900/65 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.45)] overflow-hidden transition-[border-radius,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] flex flex-col ${
         collapsed
-          ? 'rounded-full w-fit ml-auto'
+          ? 'rounded-[20px] w-full'
           : 'rounded-[24px] lg:h-full'
       }`}
     >
+      <style>{`
+        @keyframes calendarBodyEnter {
+          from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+      `}</style>
       {/* Apple Glassy Header */}
       <div
-        className={`flex items-center justify-between gap-2.5 bg-white/30 dark:bg-white/[0.02] ${
+        className={`flex items-center justify-between gap-2.5 bg-white/30 dark:bg-white/[0.02] transition-[padding] duration-200 ${
           collapsed
-            ? 'px-3 py-2'
+            ? 'px-3.5 py-2.5'
             : 'px-4 py-3.5 border-b border-black/5 dark:border-white/10'
         }`}
       >
@@ -200,7 +206,10 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
       </div>
 
       {!collapsed && (
-        <div className="p-4 flex flex-col gap-4 flex-1 min-h-0">
+        <div
+          style={{ animation: 'calendarBodyEnter 240ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+          className="p-4 flex flex-col gap-4 flex-1 min-h-0"
+        >
           {/* Selected Day Tasks on Top of Calendar */}
           <div className="rounded-2xl bg-white/55 dark:bg-white/[0.04] border border-black/5 dark:border-white/10 p-3.5 flex flex-col gap-2.5 flex-1 min-h-[160px] shadow-sm">
             <div className="flex items-center justify-between gap-2 shrink-0">

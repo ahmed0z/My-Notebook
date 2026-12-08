@@ -7,7 +7,7 @@ import {
   formatDailyNoteTitle,
   getTodayIsoDate,
 } from '@notebook/shared';
-import { Calendar, Check, ExternalLink, GripHorizontal, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
+import { Calendar, Check, ExternalLink, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
 import { CellNavDirection, TableCell, TableCellHandle } from './TableCell';
 import { ColumnActionMenu, RowActionMenu, TableOptionsMenu } from './TableContextMenus';
@@ -39,10 +39,10 @@ function createRowId(): string {
 }
 
 const DEFAULT_MIDDLE_COL_WIDTH = 240;
-const MIN_COL_WIDTH = 96;
+const MIN_COL_WIDTH = 64;
 const MAX_COL_WIDTH = 560;
-const DUE_DATE_COL_WIDTH = 112;
-const CHECKBOX_COL_WIDTH = 42;
+const DEFAULT_DUE_DATE_COL_WIDTH = 124;
+const DEFAULT_CHECKBOX_COL_WIDTH = 52;
 const CELL_BORDER_CLASS = 'border-b border-r border-notebook-line';
 const HEADER_BG_CLASS = 'bg-notebook-soft';
 const SELECTED_CELL_FILL = 'bg-[#2383E2]/12 dark:bg-[#2383E2]/20';
@@ -73,14 +73,16 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const cellRefs = useRef<Map<string, TableCellHandle>>(new Map());
-  const resizeStateRef = useRef<{ colIndex: number; startX: number; startWidth: number } | null>(null);
+  const resizeStateRef = useRef<{ target: 'checkbox' | 'dueDate' | number; startX: number; startWidth: number } | null>(null);
   const dragSelectingRef = useRef(false);
   const dragStartRef = useRef<CellCoord | null>(null);
 
   const [selectedRange, setSelectedRange] = useState<CellRange | null>(null);
   const [hoveredRow, setHoveredRow] = useState<number | null>(null);
   const [hoveredCol, setHoveredCol] = useState<number | null>(null);
-  const [resizingColIndex, setResizingColIndex] = useState<number | null>(null);
+  const [resizingColTarget, setResizingColTarget] = useState<'checkbox' | 'dueDate' | number | null>(null);
+  const [checkboxWidth, setCheckboxWidth] = useState<number>(DEFAULT_CHECKBOX_COL_WIDTH);
+  const [dueDateWidth, setDueDateWidth] = useState<number>(DEFAULT_DUE_DATE_COL_WIDTH);
   const [activeMenu, setActiveMenu] = useState<ActiveMenu>(null);
 
   const columns = content?.columns?.length ? content.columns : ['Task'];
@@ -88,9 +90,9 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
   const fitToWidth = Boolean(content?.fitToWidth);
   const columnWidths = columns.map((_, idx) => content?.columnWidths?.[idx] ?? DEFAULT_MIDDLE_COL_WIDTH);
   const totalColWidth =
-    CHECKBOX_COL_WIDTH +
+    checkboxWidth +
     columnWidths.reduce((sum, w) => sum + w, 0) +
-    DUE_DATE_COL_WIDTH;
+    dueDateWidth;
 
   const emitUpdate = useCallback(
     (nextColumns: string[], nextRows: TaskTableRow[], nextWidths?: number[]) => {
@@ -410,28 +412,43 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
     emitUpdate(columns, nextRows);
   };
 
-  const handleStartColumnResize = (e: React.PointerEvent<HTMLDivElement>, colIndex: number) => {
+  const handleStartColumnResize = (
+    e: React.PointerEvent<HTMLDivElement>,
+    target: 'checkbox' | 'dueDate' | number,
+  ) => {
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
-    const startWidth = columnWidths[colIndex] ?? DEFAULT_MIDDLE_COL_WIDTH;
-    resizeStateRef.current = { colIndex, startX, startWidth };
-    setResizingColIndex(colIndex);
+    const startWidth =
+      target === 'checkbox'
+        ? checkboxWidth
+        : target === 'dueDate'
+          ? dueDateWidth
+          : (columnWidths[target] ?? DEFAULT_MIDDLE_COL_WIDTH);
+    resizeStateRef.current = { target, startX, startWidth };
+    setResizingColTarget(target);
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
       const state = resizeStateRef.current;
       if (!state) return;
+      const minW = state.target === 'checkbox' ? 40 : state.target === 'dueDate' ? 92 : MIN_COL_WIDTH;
       const nextWidth = Math.max(
-        MIN_COL_WIDTH,
+        minW,
         Math.min(MAX_COL_WIDTH, Math.round(state.startWidth + (moveEvent.clientX - state.startX))),
       );
-      const nextWidths = columnWidths.map((w, idx) => (idx === state.colIndex ? nextWidth : w));
-      emitUpdate(columns, rows, nextWidths);
+      if (state.target === 'checkbox') {
+        setCheckboxWidth(nextWidth);
+      } else if (state.target === 'dueDate') {
+        setDueDateWidth(nextWidth);
+      } else {
+        const nextWidths = columnWidths.map((w, idx) => (idx === state.target ? nextWidth : w));
+        emitUpdate(columns, rows, nextWidths);
+      }
     };
 
     const handlePointerUp = () => {
       resizeStateRef.current = null;
-      setResizingColIndex(null);
+      setResizingColTarget(null);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
@@ -440,9 +457,17 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
     window.addEventListener('pointerup', handlePointerUp);
   };
 
-  const handleResetColWidth = (colIndex: number) => {
+  const handleResetColWidth = (target: 'checkbox' | 'dueDate' | number) => {
+    if (target === 'checkbox') {
+      setCheckboxWidth(DEFAULT_CHECKBOX_COL_WIDTH);
+      return;
+    }
+    if (target === 'dueDate') {
+      setDueDateWidth(DEFAULT_DUE_DATE_COL_WIDTH);
+      return;
+    }
     const nextWidths = columnWidths.map((w, idx) =>
-      idx === colIndex ? DEFAULT_MIDDLE_COL_WIDTH : w,
+      idx === target ? DEFAULT_MIDDLE_COL_WIDTH : w,
     );
     emitUpdate(columns, rows, nextWidths);
   };
@@ -520,11 +545,11 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                 }
               >
                 <colgroup>
-                  <col style={{ width: `${CHECKBOX_COL_WIDTH}px` }} />
+                  <col style={{ width: `${checkboxWidth}px` }} />
                   {columns.map((_, ci) => (
                     <col key={ci} style={{ width: `${columnWidths[ci]}px` }} />
                   ))}
-                  <col style={{ width: `${DUE_DATE_COL_WIDTH}px` }} />
+                  <col style={{ width: `${dueDateWidth}px` }} />
                 </colgroup>
 
                 <thead>
@@ -576,6 +601,22 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                         />
                       )}
                       <span className="sr-only">Done</span>
+                      <div
+                        role="separator"
+                        aria-orientation="vertical"
+                        title="Drag to resize column (Double-click to reset)"
+                        onPointerDown={(e) => handleStartColumnResize(e, 'checkbox')}
+                        onDoubleClick={() => handleResetColWidth('checkbox')}
+                        className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize z-20 group/col-resize flex justify-center"
+                      >
+                        <div
+                          className={`w-[2px] h-full transition-colors ${
+                            resizingColTarget === 'checkbox'
+                              ? 'bg-[#2383E2]'
+                              : 'bg-transparent group-hover/col-resize:bg-[#2383E2]'
+                          }`}
+                        />
+                      </div>
                     </th>
 
                     {columns.map((col, colIndex) => {
@@ -599,10 +640,11 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           } ${isSelected ? SELECTED_CELL_FILL : ''}`}
                         >
                           {showColPill && (
-                            <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 z-30">
+                            <div className="relative">
                               <button
                                 type="button"
                                 aria-label="Column options"
+                                title="Click for column options"
                                 onMouseDown={(e) => e.stopPropagation()}
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -616,9 +658,19 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                       : { type: 'col', index: colIndex },
                                   );
                                 }}
-                                className="flex items-center justify-center w-6 h-3.5 rounded-full bg-notebook-solid border border-notebook-line shadow-sm text-notebook-muted hover:text-notebook-ink"
+                                className={`group/col-handle absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+                                  activeMenu?.type === 'col' && activeMenu.index === colIndex
+                                    ? 'h-3 w-4 rounded-[3px] opacity-100'
+                                    : 'h-1.5 w-3 hover:h-3 hover:w-4 hover:rounded-[3px] opacity-100'
+                                }`}
                               >
-                                <GripHorizontal className="w-3 h-3" />
+                                <MoreHorizontal
+                                  className={`w-2.5 h-2.5 transition-opacity duration-150 ${
+                                    activeMenu?.type === 'col' && activeMenu.index === colIndex
+                                      ? 'opacity-100'
+                                      : 'opacity-0 group-hover/col-handle:opacity-100'
+                                  }`}
+                                />
                               </button>
                               {activeMenu?.type === 'col' && activeMenu.index === colIndex && (
                                 <ColumnActionMenu
@@ -660,7 +712,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           >
                             <div
                               className={`w-[2px] h-full transition-colors ${
-                                resizingColIndex === colIndex
+                                resizingColTarget === colIndex
                                   ? 'bg-[#2383E2]'
                                   : 'bg-transparent group-hover/col-resize:bg-[#2383E2]'
                               }`}
@@ -672,10 +724,26 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
                     <th
                       scope="col"
-                      style={{ width: `${DUE_DATE_COL_WIDTH}px` }}
-                      className={`w-[112px] whitespace-nowrap px-2.5 py-2 text-center text-xs font-semibold text-notebook-ink ${HEADER_BG_CLASS} border-b border-stone-200/90 dark:border-notebook-line rounded-tr-[9px]`}
+                      style={{ width: `${dueDateWidth}px` }}
+                      className={`relative w-[124px] whitespace-nowrap px-2.5 py-2 text-center text-xs font-semibold text-notebook-ink ${HEADER_BG_CLASS} border-b border-stone-200/90 dark:border-notebook-line rounded-tr-[9px]`}
                     >
                       Due Date
+                      <div
+                        role="separator"
+                        aria-orientation="vertical"
+                        title="Drag to resize column (Double-click to reset)"
+                        onPointerDown={(e) => handleStartColumnResize(e, 'dueDate')}
+                        onDoubleClick={() => handleResetColWidth('dueDate')}
+                        className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize z-20 group/col-resize flex justify-center"
+                      >
+                        <div
+                          className={`w-[2px] h-full transition-colors ${
+                            resizingColTarget === 'dueDate'
+                              ? 'bg-[#2383E2]'
+                              : 'bg-transparent group-hover/col-resize:bg-[#2383E2]'
+                          }`}
+                        />
+                      </div>
                     </th>
                   </tr>
                 </thead>
@@ -739,18 +807,18 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                         })}
 
                         <td
-                          style={{ width: `${DUE_DATE_COL_WIDTH}px` }}
-                          className={`w-[112px] whitespace-nowrap px-2.5 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
+                          style={{ width: `${dueDateWidth}px` }}
+                          className={`w-[124px] px-2.5 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
                             isHighlighted ? 'bg-notebook-accent/5' : ''
                           }`}
                         >
-                          <div className="flex flex-col items-start">
+                          <div className="flex flex-col items-start min-w-0">
                             <div
                               className="relative inline-flex items-center"
                               onClick={(e) => openDatePicker(e.currentTarget)}
                             >
                               <span
-                                className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums ${rowTextClass}`}
+                                className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums whitespace-nowrap ${rowTextClass}`}
                               >
                                 <Calendar className="w-3 h-3 text-notebook-muted shrink-0" />
                                 <span>{formatDailyNoteTitle(item.dueDate)}</span>
@@ -773,9 +841,10 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                 type="button"
                                 onClick={() => onOpenSourceNote(item.noteId)}
                                 aria-label={`From ${item.noteTitle}`}
-                                className="inline-flex items-center gap-0.5 pl-1 mt-0.5 text-[10px] leading-tight text-notebook-muted hover:text-[var(--accent)] transition-colors"
+                                title={`From ${item.noteTitle}`}
+                                className="inline-flex items-center gap-0.5 pl-1 mt-0.5 max-w-full text-[10px] leading-tight text-notebook-muted hover:text-[var(--accent)] transition-colors"
                               >
-                                <span>From {item.noteTitle}</span>
+                                <span className="truncate">From {item.noteTitle}</span>
                                 <ExternalLink className="w-2.5 h-2.5 shrink-0" />
                               </button>
                             )}
@@ -813,10 +882,11 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           } ${isHighlighted ? 'border-l-2 border-l-notebook-accent' : ''}`}
                         >
                           {showRowPill && (
-                            <div className="absolute -left-2.5 top-1/2 -translate-y-1/2 z-30">
+                            <>
                               <button
                                 type="button"
                                 aria-label="Row options"
+                                title="Click for row options"
                                 onMouseDown={(e) => e.stopPropagation()}
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -830,9 +900,19 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                       : { type: 'row', index: rowIndex },
                                   );
                                 }}
-                                className="flex items-center justify-center w-3.5 h-6 rounded-full bg-notebook-solid border border-notebook-line shadow-sm text-notebook-muted hover:text-notebook-ink"
+                                className={`group/row-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+                                  activeMenu?.type === 'row' && activeMenu.index === rowIndex
+                                    ? 'w-3 h-4 rounded-[3px] opacity-100'
+                                    : 'w-1.5 h-3 hover:w-3 hover:h-4 hover:rounded-[3px] opacity-100'
+                                }`}
                               >
-                                <GripVertical className="w-3 h-3" />
+                                <GripVertical
+                                  className={`w-2.5 h-2.5 transition-opacity duration-150 ${
+                                    activeMenu?.type === 'row' && activeMenu.index === rowIndex
+                                      ? 'opacity-100'
+                                      : 'opacity-0 group-hover/row-handle:opacity-100'
+                                  }`}
+                                />
                               </button>
                               {activeMenu?.type === 'row' && activeMenu.index === rowIndex && (
                                 <RowActionMenu
@@ -846,7 +926,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                   onClose={() => setActiveMenu(null)}
                                 />
                               )}
-                            </div>
+                            </>
                           )}
 
                           {renderCircularCheckbox(row.checked, primaryLabel, () =>
@@ -894,8 +974,8 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
                         <td
                           onMouseEnter={() => setHoveredRow(rowIndex)}
-                          style={{ width: `${DUE_DATE_COL_WIDTH}px` }}
-                          className={`w-[112px] whitespace-nowrap px-2.5 py-1.5 align-middle ${
+                          style={{ width: `${dueDateWidth}px` }}
+                          className={`w-[124px] whitespace-nowrap px-2.5 py-1.5 align-middle ${
                             isLastRow
                               ? 'border-b-0 rounded-br-[9px]'
                               : 'border-b border-stone-200/90 dark:border-notebook-line'
