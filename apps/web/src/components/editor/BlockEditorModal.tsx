@@ -1247,18 +1247,31 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
 
     clearBlockSaveTimer(blockId);
 
+    const toggleChildren: NestedBlock[] =
+      currentBlock.type === 'toggle' && targetType !== 'toggle' && Array.isArray(parsedContent?.children)
+        ? parsedContent.children
+        : [];
+
     const newContentObj: any =
       overrideContent !== undefined
         ? overrideContent
-        : convertBlockContent(
-            currentBlock.type,
-            parsedContent,
-            targetType as NestedBlockType,
-            targetLevel
-          );
+        : currentBlock.type === 'toggle' && targetType !== 'toggle'
+          ? convertBlockContent(
+              'text',
+              { text: parsedContent?.title || '', level: 'paragraph' },
+              targetType as NestedBlockType,
+              targetLevel
+            )
+          : convertBlockContent(
+              currentBlock.type,
+              parsedContent,
+              targetType as NestedBlockType,
+              targetLevel
+            );
 
     const contentJson = JSON.stringify(newContentObj);
-    const tempId = `temp-${Date.now()}`;
+    const now = Date.now();
+    const tempId = `temp-${now}`;
     const convertedBlock: any = {
       ...currentBlock,
       id: tempId,
@@ -1267,8 +1280,22 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       contentJson
     };
 
+    const promotedChildren = toggleChildren.map((child, childIdx) => {
+      const clonedContent = cloneBlockContentWithFreshIds(child.type, child.content);
+      return {
+        id: `temp-${now}-child-${childIdx}`,
+        noteId: opNoteId,
+        type: child.type,
+        position: blockIndex + 1 + childIdx,
+        content: clonedContent,
+        contentJson: JSON.stringify(clonedContent),
+        createdAt: '',
+        updatedAt: '',
+      };
+    });
+
     const nextBlocks = [...blocksRef.current];
-    nextBlocks[blockIndex] = convertedBlock;
+    nextBlocks.splice(blockIndex, 1, convertedBlock, ...promotedChildren);
     blocksRef.current = nextBlocks;
     if (autoFocusChecklist) {
       setAutoFocusChecklistBlockId(tempId);
@@ -1303,7 +1330,32 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         });
         if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
 
-        if (stillPresent) {
+        let anyChildStillPresent = false;
+        for (let i = 0; i < promotedChildren.length; i++) {
+          const child = promotedChildren[i];
+          const childTargetIdx = blockIndex + 1 + i;
+          const createdChild = await ApiClient.addBlock(
+            opNoteId,
+            child.type,
+            child.contentJson,
+            childTargetIdx
+          );
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+          const childRes = await finalizeOptimisticCreatedBlock({
+            opNoteId,
+            opSessionVersion,
+            tempId: child.id,
+            created: createdChild,
+            type: child.type,
+            fallbackContent: child.content,
+            fallbackContentJson: child.contentJson,
+            targetIndex: childTargetIdx,
+          });
+          if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
+          if (childRes.stillPresent) anyChildStillPresent = true;
+        }
+
+        if (stillPresent || anyChildStillPresent) {
           const orderIds = blocksRef.current.map(b => b.id);
           await ApiClient.reorderBlocks(opNoteId, orderIds);
           if (!isNoteOpActive(opNoteId, opSessionVersion)) return;
@@ -3052,18 +3104,29 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                       {idx === blocks.length - 1 && dragOverIndex === blocks.length && (
                         <DropIndicatorLine testId="drag-indicator-line" position="bottom" className="mx-2" />
                       )}
-                        {/* Notion Style Grip Handle & Menu (delete inside menu) */}
-                        <div className="relative pt-1 flex items-center">
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            draggable={true}
-                            data-drag-handle="true"
-                            onDragStart={(e) => handleDragStart(e, idx)}
-                            onDragEnd={handleDragEnd}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
+                        {/* Notion Style Grip Handle & Menu (omitted on columns since each side has its own handles) */}
+                        {block.type !== 'columns' && (
+                          <div className="relative pt-1 flex items-center">
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              draggable={true}
+                              data-drag-handle="true"
+                              onDragStart={(e) => handleDragStart(e, idx)}
+                              onDragEnd={handleDragEnd}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  if (isMenuOpen) {
+                                    setActiveMenuBlockId(null);
+                                    setMenuAnchorEl(null);
+                                  } else {
+                                    setMenuAnchorEl(e.currentTarget);
+                                    setActiveMenuBlockId(block.id);
+                                  }
+                                }
+                              }}
+                              onClick={(e) => {
                                 if (isMenuOpen) {
                                   setActiveMenuBlockId(null);
                                   setMenuAnchorEl(null);
@@ -3071,46 +3134,37 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                                   setMenuAnchorEl(e.currentTarget);
                                   setActiveMenuBlockId(block.id);
                                 }
-                              }
-                            }}
-                            onClick={(e) => {
-                              if (isMenuOpen) {
-                                setActiveMenuBlockId(null);
-                                setMenuAnchorEl(null);
-                              } else {
-                                setMenuAnchorEl(e.currentTarget);
-                                setActiveMenuBlockId(block.id);
-                              }
-                            }}
-                            className="cursor-grab select-none rounded-md p-1 text-notebook-muted opacity-0 transition hover:bg-notebook-canvas/60 hover:text-notebook-ink focus:opacity-100 active:cursor-grabbing group-hover:opacity-100"
-                            title="Drag to move or click for options"
-                            aria-label="Drag to move or click for options"
-                          >
-                            <GripVertical className="w-3.5 h-3.5 pointer-events-none" />
-                          </div>
-
-                          {/* Block Options Popover */}
-                          {isMenuOpen && (
-                            <BlockActionsMenu
-                              allowToggle={block.type !== 'columns'}
-                              anchorEl={menuAnchorEl}
-                              onTurnInto={(targetType, targetLevel) =>
-                                handleConvertBlock(block.id, targetType, targetLevel)
-                              }
-                              onDuplicate={() => handleDuplicateBlock(block.id)}
-                              onCopyContent={() => handleCopyBlockContent(block)}
-                              onMoveUp={() => handleMoveBlock(idx, 'up')}
-                              onMoveDown={() => handleMoveBlock(idx, 'down')}
-                              disableMoveUp={idx === 0}
-                              disableMoveDown={idx === blocks.length - 1}
-                              onDelete={() => handleDeleteBlock(block.id)}
-                              onClose={() => {
-                                setActiveMenuBlockId(null);
-                                setMenuAnchorEl(null);
                               }}
-                            />
-                          )}
-                        </div>
+                              className="cursor-grab select-none rounded-md p-1 text-notebook-muted opacity-0 transition hover:bg-notebook-canvas/60 hover:text-notebook-ink focus:opacity-100 active:cursor-grabbing group-hover:opacity-100"
+                              title="Drag to move or click for options"
+                              aria-label="Drag to move or click for options"
+                            >
+                              <GripVertical className="w-3.5 h-3.5 pointer-events-none" />
+                            </div>
+
+                            {/* Block Options Popover */}
+                            {isMenuOpen && (
+                              <BlockActionsMenu
+                                allowToggle={true}
+                                anchorEl={menuAnchorEl}
+                                onTurnInto={(targetType, targetLevel) =>
+                                  handleConvertBlock(block.id, targetType, targetLevel)
+                                }
+                                onDuplicate={() => handleDuplicateBlock(block.id)}
+                                onCopyContent={() => handleCopyBlockContent(block)}
+                                onMoveUp={() => handleMoveBlock(idx, 'up')}
+                                onMoveDown={() => handleMoveBlock(idx, 'down')}
+                                disableMoveUp={idx === 0}
+                                disableMoveDown={idx === blocks.length - 1}
+                                onDelete={() => handleDeleteBlock(block.id)}
+                                onClose={() => {
+                                  setActiveMenuBlockId(null);
+                                  setMenuAnchorEl(null);
+                                }}
+                              />
+                            )}
+                          </div>
+                        )}
 
                       {/* Block Component */}
                       <div className="flex-1 min-w-0">

@@ -1822,26 +1822,92 @@ describe('BlockEditorModal', () => {
 
     await screen.findByText('Left col text');
 
-    // 1. Copy content on columns block
-    const handleBtn = screen.getByRole('button', { name: /drag to move or click for options/i });
-    fireEvent.click(handleBtn);
+    // Columns block has no outer wrapper handle; each side has its own nested handle
+    expect(screen.queryByRole('button', { name: /drag to move or click for options/i })).not.toBeInTheDocument();
+    const nestedHandles = screen.getAllByRole('button', { name: /drag to reorder child block/i });
+    expect(nestedHandles).toHaveLength(2);
+
+    // 1. Copy content on left column block
+    fireEvent.click(nestedHandles[0]);
     const menu1 = screen.getByTestId('block-options-menu');
     fireEvent.click(within(menu1).getByRole('button', { name: /copy content/i }));
 
-    expect(writeTextMock).toHaveBeenCalledWith('Left col text\nRight col text');
+    expect(writeTextMock).toHaveBeenCalledWith('Left col text');
+  });
 
-    // 2. Turn Into Text on columns block
+  it('converts toggle to text using its title and keeps nested table/checklist children as separate blocks below', async () => {
+    const toggleNote: NoteDto = {
+      id: 'note-toggle-convert',
+      title: 'Toggle Convert',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-toggle',
+          noteId: 'note-toggle-convert',
+          type: 'toggle',
+          content: {
+            title: 'Project Plan',
+            isOpen: true,
+            children: [
+              {
+                id: 'child-chk',
+                type: 'checklist',
+                content: { items: [{ id: 'c1', text: 'Ship v1', checked: false }] },
+              },
+              {
+                id: 'child-tbl',
+                type: 'table',
+                content: { columns: ['Task', 'Owner'], rows: [['API', 'Ali']] },
+              },
+            ],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    (ApiClient.getNote as any).mockResolvedValueOnce(toggleNote);
+    (ApiClient.deleteBlock as any).mockClear();
+    (ApiClient.addBlock as any).mockClear();
+
+    render(<BlockEditorModal note={toggleNote} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    await screen.findByText('Ship v1');
+
+    const handleBtn = screen.getByRole('button', { name: /drag to move or click for options/i });
     fireEvent.click(handleBtn);
-    const menu2 = screen.getByTestId('block-options-menu');
-    fireEvent.click(within(menu2).getByRole('button', { name: /^text$/i }));
+    const menu = screen.getByTestId('block-options-menu');
+    fireEvent.click(within(menu).getByRole('button', { name: /^text$/i }));
 
     await waitFor(() => {
-      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-cols');
-      expect(ApiClient.addBlock).toHaveBeenCalledWith(
-        'note-cols-actions',
+      expect(ApiClient.deleteBlock).toHaveBeenCalledWith('b-toggle');
+      expect(ApiClient.addBlock).toHaveBeenNthCalledWith(
+        1,
+        'note-toggle-convert',
         'text',
-        JSON.stringify({ text: 'Left col text\nRight col text', level: 'paragraph' }),
+        JSON.stringify({ text: 'Project Plan', level: 'paragraph' }),
         0
+      );
+      expect(ApiClient.addBlock).toHaveBeenNthCalledWith(
+        2,
+        'note-toggle-convert',
+        'checklist',
+        expect.stringContaining('Ship v1'),
+        1
+      );
+      expect(ApiClient.addBlock).toHaveBeenNthCalledWith(
+        3,
+        'note-toggle-convert',
+        'table',
+        expect.stringContaining('API'),
+        2
       );
     });
   });

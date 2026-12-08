@@ -187,13 +187,33 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
       return;
     }
 
-    const nextContent = convertBlockContent(current.type, current.content, targetType, targetLevel);
+    const idx = blocks.findIndex((b) => b.id === blockId);
+    if (idx === -1) return;
+
+    const toggleChildren: NestedBlock[] =
+      current.type === 'toggle' && targetType !== 'toggle' && Array.isArray((current.content as any)?.children)
+        ? ((current.content as any).children as NestedBlock[]).map(cloneNestedBlockWithFreshIds)
+        : [];
+
+    const nextContent =
+      current.type === 'toggle' && targetType !== 'toggle'
+        ? convertBlockContent(
+            'text',
+            { text: (current.content as any)?.title || '', level: 'paragraph' },
+            targetType,
+            targetLevel
+          )
+        : convertBlockContent(current.type, current.content, targetType, targetLevel);
+
     const replacement: NestedBlock = {
       id: generateBlockId(),
       type: targetType,
       content: nextContent,
     } as NestedBlock;
-    onChange(blocks.map((b) => (b.id === blockId ? replacement : b)));
+
+    const next = [...blocks];
+    next.splice(idx, 1, replacement, ...toggleChildren);
+    onChange(next);
   };
 
   const handleDuplicateBlock = (blockId: string) => {
