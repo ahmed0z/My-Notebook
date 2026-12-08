@@ -1,4 +1,11 @@
-import { NoteDto, BlockDto, SpaceDto } from '@notebook/shared';
+import {
+  NoteDto,
+  BlockDto,
+  SpaceDto,
+  DueTaskItemDto,
+  CalendarSummaryResponse,
+  PatchTaskRowRequest,
+} from '@notebook/shared';
 
 const API_BASE = '/api';
 
@@ -237,6 +244,35 @@ export class ApiClient {
       method: 'PUT',
       body: JSON.stringify({ blockIds })
     });
+  }
+
+  // Tasks & Calendar
+  public static async getDueTasks(dueDate: string): Promise<DueTaskItemDto[]> {
+    const data = await this.request<{ items: DueTaskItemDto[] }>(
+      `/tasks?dueDate=${encodeURIComponent(dueDate)}`
+    );
+    return data.items;
+  }
+
+  public static async getCalendarSummary(month: string): Promise<CalendarSummaryResponse> {
+    return this.request<CalendarSummaryResponse>(
+      `/tasks/calendar-summary?month=${encodeURIComponent(month)}`
+    );
+  }
+
+  public static async patchTaskRow(
+    noteId: string,
+    blockId: string,
+    rowId: string,
+    payload: PatchTaskRowRequest
+  ): Promise<DueTaskItemDto> {
+    return this.request<DueTaskItemDto>(
+      `/tasks/${noteId}/blocks/${blockId}/rows/${encodeURIComponent(rowId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      }
+    );
   }
 
   // Uploads
