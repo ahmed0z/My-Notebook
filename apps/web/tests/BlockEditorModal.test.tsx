@@ -4524,4 +4524,57 @@ describe('BlockEditorModal', () => {
     rerender(<BlockEditorModal note={otherNote} onClose={() => {}} onNoteUpdated={() => {}} />);
     expect(screen.getByRole('button', { name: 'Full screen' })).toBeInTheDocument();
   });
+
+  it('focuses newly added block for immediate typing and pins links section at bottom', async () => {
+    const note: NoteDto = {
+      id: 'n-autofocus-add',
+      title: 'Auto Focus Add',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b-existing',
+          noteId: 'n-autofocus-add',
+          type: 'text',
+          content: { text: 'First line', level: 'paragraph' },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    (ApiClient.getNote as any).mockResolvedValueOnce(note);
+    (ApiClient.addBlock as any).mockResolvedValueOnce({
+      id: 'b-newly-added',
+      noteId: 'n-autofocus-add',
+      type: 'text',
+      content: { text: '', level: 'paragraph' },
+      contentJson: JSON.stringify({ text: '', level: 'paragraph' }),
+      position: 1,
+      createdAt: '',
+      updatedAt: '',
+    });
+
+    render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
+
+    await screen.findByText('First line');
+
+    // Bottom links section stays pinned to bottom via mt-auto
+    expect(screen.getByLabelText('Note links and mentions')).toHaveClass('mt-auto');
+
+    // Add a new Text block via EditorToolbar
+    fireEvent.click(screen.getByTitle("Add text block (or type '/' inside note)"));
+
+    await waitFor(() => {
+      const addedWrapper = document.querySelector('[data-block-id="b-newly-added"]');
+      expect(addedWrapper).not.toBeNull();
+      const editable = addedWrapper!.querySelector('[contenteditable="true"]') as HTMLElement | null;
+      expect(editable).not.toBeNull();
+      expect(document.activeElement).toBe(editable);
+    });
+  });
 });

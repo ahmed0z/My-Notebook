@@ -246,6 +246,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const [loading, setLoading] = useState(!hasInitialBlocks);
   const [colorPickerAnchor, setColorPickerAnchor] = useState<'header' | 'hero' | null>(null);
   const [autoFocusChecklistBlockId, setAutoFocusChecklistBlockId] = useState<string | null>(null);
+  const [autoFocusBlockId, setAutoFocusBlockId] = useState<string | null>(null);
   const { defaultView } = useSettings();
   const [isFullscreen, setIsFullscreen] = useState(() => {
     try {
@@ -546,6 +547,31 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       setIsFullscreen(true);
     }
   }, [defaultView]);
+
+  useEffect(() => {
+    if (!autoFocusBlockId) return;
+    const focusBlock = () => {
+      const wrapper = document.querySelector(`[data-block-id="${autoFocusBlockId}"]`);
+      if (!wrapper) return false;
+      const focusable = wrapper.querySelector(
+        '[contenteditable="true"], input[type="text"], textarea'
+      ) as HTMLElement | null;
+      if (focusable) {
+        focusable.focus();
+        return true;
+      }
+      return false;
+    };
+    if (focusBlock()) {
+      setAutoFocusBlockId(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      focusBlock();
+      setAutoFocusBlockId(null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [autoFocusBlockId, blocks.length]);
 
   const handleToggleFullscreen = () => {
     setIsFullscreen((prev) => {
@@ -937,6 +963,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         const nextBlocks = [...blocksRef.current, normalizedBlock];
         blocksRef.current = nextBlocks;
         setBlocks(nextBlocks);
+        if (options?.recordHistory !== false) {
+          setAutoFocusBlockId(normalizedBlock.id);
+        }
         const nextNote = { ...noteRef.current, blocks: nextBlocks };
         noteRef.current = nextNote;
         onNoteUpdated(nextNote);
@@ -1299,6 +1328,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     blocksRef.current = nextBlocks;
     if (autoFocusChecklist) {
       setAutoFocusChecklistBlockId(tempId);
+    } else {
+      setAutoFocusBlockId(tempId);
     }
     setBlocks(nextBlocks);
     onNoteUpdated({ ...noteRef.current, blocks: nextBlocks });
@@ -2919,9 +2950,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                 : 'max-w-4xl mx-auto px-4 sm:px-8'
             }`}
           >
-            <div className="edwrap grid grid-cols-1 gap-6">
-              <div className="min-w-0">
-                <article className="paper relative transition-colors duration-300">
+            <div className="edwrap flex-1 flex flex-col">
+              <div className="min-w-0 flex-1 flex flex-col">
+                <article className="paper relative flex-1 flex flex-col transition-colors duration-300">
                   {/* Hero header inside .paper */}
                   <div className="hero mb-4 pt-1 pb-1">
                     <input
@@ -3393,8 +3424,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             </div>
                 </article>
 
-                {/* Backlinks & Mentions at bottom of note */}
-                <div className="mt-6 space-y-3" aria-label="Note links and mentions">
+                {/* Backlinks & Mentions pinned at bottom of note */}
+                <div className="mt-auto pt-6 space-y-3" aria-label="Note links and mentions">
                   <BacklinksPanel
                     noteId={note.id}
                     onOpenNote={handleOpenNote}
