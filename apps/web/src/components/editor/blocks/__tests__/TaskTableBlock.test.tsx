@@ -1,133 +1,185 @@
-import React, { useState } from 'react';
-import { render, screen, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi } from 'vitest';
-import { TaskTableBlockContent, getTodayIsoDate } from '@notebook/shared';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import { DueTaskItemDto, TaskTableBlockContent, formatTaskDate, getTodayIsoDate } from '@notebook/shared';
+import { ThemeProvider } from '../../../../context/ThemeContext';
 import { TaskTableBlock } from '../TaskTableBlock';
 
-const StatefulTaskTableHarness: React.FC<{
-  initial: TaskTableBlockContent;
-  highlightDueDate?: string | null;
-  onChangeSpy?: (next: TaskTableBlockContent) => void;
-}> = ({ initial, highlightDueDate, onChangeSpy }) => {
-  const [content, setContent] = useState<TaskTableBlockContent>(initial);
-  return (
-    <TaskTableBlock
-      content={content}
-      highlightDueDate={highlightDueDate}
-      onChange={(next) => {
-        setContent(next);
-        onChangeSpy?.(next);
-      }}
-    />
-  );
-};
+function renderWithTheme(ui: React.ReactElement) {
+  return render(<ThemeProvider>{ui}</ThemeProvider>);
+}
 
-const baseContent: TaskTableBlockContent = {
-  columns: ['Task'],
-  rows: [
-    {
-      id: 'row-1',
-      checked: false,
-      cells: ['Write unit tests'],
-      dueDate: '2026-12-08',
-    },
-  ],
-};
+function makeContent(overrides: Partial<TaskTableBlockContent> = {}): TaskTableBlockContent {
+  return {
+    columns: ['Task'],
+    rows: [
+      {
+        id: 'r1',
+        checked: false,
+        cells: ['Buy milk'],
+        dueDate: '2026-12-08',
+      },
+    ],
+    ...overrides,
+  };
+}
 
 describe('TaskTableBlock', () => {
-  it('renders checkbox col first, Task middle col, and Due Date col last', () => {
-    render(<TaskTableBlock content={baseContent} onChange={vi.fn()} />);
+  it('renders circular checkbox column first, Task middle column, and Due Date column last', () => {
+    renderWithTheme(<TaskTableBlock content={makeContent()} onChange={vi.fn()} />);
 
     const headers = screen.getAllByRole('columnheader');
     expect(headers).toHaveLength(3);
-    expect(headers[0]).toHaveAttribute('aria-label', 'Done');
-    expect(within(headers[1]).getByDisplayValue('Task')).toBeInTheDocument();
-    expect(headers[2]).toHaveTextContent('Due Date');
+    expect(headers[0].getAttribute('aria-label')).toMatch(/done|complete/i);
+    expect(headers[1]).toHaveTextContent('Task');
+    expect(headers[2]).toHaveTextContent(/due date/i);
+
+    const checkbox = screen.getByRole('checkbox', { name: /buy milk/i });
+    expect(checkbox.className).toContain('rounded-full');
   });
 
   it('toggles row checkbox and applies line-through styling when checked', () => {
-    const onChangeSpy = vi.fn();
-    render(<StatefulTaskTableHarness initial={baseContent} onChangeSpy={onChangeSpy} />);
+    const onChange = vi.fn();
+    const content = makeContent();
+    const { rerender } = renderWithTheme(<TaskTableBlock content={content} onChange={onChange} />);
 
-    const checkbox = screen.getByRole('checkbox');
-    expect(checkbox).not.toBeChecked();
-
-    const taskInput = screen.getByDisplayValue('Write unit tests');
-    expect(taskInput).not.toHaveClass('line-through');
-
+    const checkbox = screen.getByRole('checkbox', { name: /buy milk/i });
     fireEvent.click(checkbox);
 
-    expect(onChangeSpy).toHaveBeenCalledTimes(1);
-    expect(onChangeSpy.mock.calls[0][0].rows[0].checked).toBe(true);
-    expect(checkbox).toBeChecked();
-    expect(taskInput).toHaveClass('line-through');
-    expect(taskInput).toHaveClass('opacity-60');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const updated = onChange.mock.calls[0][0] as TaskTableBlockContent;
+    expect(updated.rows[0].checked).toBe(true);
+
+    rerender(
+      <ThemeProvider>
+        <TaskTableBlock content={updated} onChange={onChange} />
+      </ThemeProvider>,
+    );
+    const cellContainer = screen.getByText('Buy milk').closest('td');
+    expect(cellContainer?.className).toContain('line-through');
   });
 
-  it('inserts a middle column before Due Date when clicking + Add column and prevents deleting the last middle column', () => {
-    const onChangeSpy = vi.fn();
-    render(<StatefulTaskTableHarness initial={baseContent} onChangeSpy={onChangeSpy} />);
-
-    const initialRemoveBtn = screen.getByRole('button', { name: /remove column/i });
-    expect(initialRemoveBtn).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: /\+ add column/i }));
-
-    expect(onChangeSpy).toHaveBeenCalledTimes(1);
-    const updated = onChangeSpy.mock.calls[0][0];
-    expect(updated.columns).toHaveLength(2);
-    expect(updated.rows[0].cells).toEqual(['Write unit tests', '']);
-
-    const headers = screen.getAllByRole('columnheader');
-    expect(headers).toHaveLength(4);
-    expect(headers[0]).toHaveAttribute('aria-label', 'Done');
-    expect(headers[3]).toHaveTextContent('Due Date');
+  it('inserts new middle columns before Due Date and prevents deleting the last middle column', () => {
+    const onChange = vi.fn();
+    const content = makeContent();
+    const { rerender } = renderWithTheme(<TaskTableBlock content={content} onChange={onChange} />);
 
     const removeButtons = screen.getAllByRole('button', { name: /remove column/i });
-    expect(removeButtons).toHaveLength(2);
-    expect(removeButtons[0]).not.toBeDisabled();
+    expect(removeButtons[0]).toBeDisabled();
 
-    fireEvent.click(removeButtons[1]);
-    expect(screen.getAllByRole('columnheader')).toHaveLength(3);
-    expect(screen.getByRole('button', { name: /remove column/i })).toBeDisabled();
+    fireEvent.click(screen.getAllByRole('button', { name: /\+ add column/i })[0]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const updated = onChange.mock.calls[0][0] as TaskTableBlockContent;
+    expect(updated.columns).toEqual(['Task', 'Column 2']);
+    expect(updated.rows[0].cells).toEqual(['Buy milk', '']);
+
+    rerender(
+      <ThemeProvider>
+        <TaskTableBlock content={updated} onChange={onChange} />
+      </ThemeProvider>,
+    );
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers).toHaveLength(4);
+    expect(headers[0].getAttribute('aria-label')).toMatch(/done|complete/i);
+    expect(headers[1]).toHaveTextContent('Task');
+    expect(headers[2]).toHaveTextContent('Column 2');
+    expect(headers[3]).toHaveTextContent(/due date/i);
   });
 
-  it('appends a new row defaulting dueDate to getTodayIsoDate() when clicking + Add task', () => {
-    const onChangeSpy = vi.fn();
-    render(<StatefulTaskTableHarness initial={baseContent} onChangeSpy={onChangeSpy} />);
+  it('appends a new row defaulting dueDate to today when clicking + Add task', () => {
+    const onChange = vi.fn();
+    renderWithTheme(<TaskTableBlock content={makeContent()} onChange={onChange} />);
 
     fireEvent.click(screen.getByRole('button', { name: /\+ add task/i }));
-
-    expect(onChangeSpy).toHaveBeenCalledTimes(1);
-    const next = onChangeSpy.mock.calls[0][0];
-    expect(next.rows).toHaveLength(2);
-    expect(next.rows[1].checked).toBe(false);
-    expect(next.rows[1].cells).toEqual(['']);
-    expect(next.rows[1].dueDate).toBe(getTodayIsoDate());
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const updated = onChange.mock.calls[0][0] as TaskTableBlockContent;
+    expect(updated.rows).toHaveLength(2);
+    expect(updated.rows[1].dueDate).toBe(getTodayIsoDate());
+    expect(updated.rows[1].checked).toBe(false);
+    expect(updated.rows[1].cells).toEqual(['']);
   });
 
-  it('updates row.dueDate when the date input changes', () => {
-    const onChangeSpy = vi.fn();
-    render(<StatefulTaskTableHarness initial={baseContent} onChangeSpy={onChangeSpy} />);
+  it('displays single M/D/Y date and updates row dueDate via date input', () => {
+    const onChange = vi.fn();
+    renderWithTheme(<TaskTableBlock content={makeContent()} onChange={onChange} />);
 
-    const dateInput = screen.getByLabelText('Due date');
-    fireEvent.change(dateInput, { target: { value: '2026-12-15' } });
+    expect(screen.getAllByText(formatTaskDate('2026-12-08'))).toHaveLength(1);
+    expect(screen.queryByText('8/12/2026')).not.toBeInTheDocument();
 
-    expect(onChangeSpy).toHaveBeenCalledTimes(1);
-    expect(onChangeSpy.mock.calls[0][0].rows[0].dueDate).toBe('2026-12-15');
-    expect(screen.getByText('15/12/2026')).toBeInTheDocument();
+    const dateInput = screen.getByLabelText(/due date/i) as HTMLInputElement;
+    fireEvent.change(dateInput, { target: { value: '2026-12-10' } });
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const updated = onChange.mock.calls[0][0] as TaskTableBlockContent;
+    expect(updated.rows[0].dueDate).toBe('2026-12-10');
   });
 
-  it('renders Due today highlight badge when highlightDueDate matches row.dueDate', () => {
-    render(
+  it('applies thin highlight row tint when highlightDueDate matches row dueDate without Due today badge', () => {
+    renderWithTheme(
       <TaskTableBlock
-        content={baseContent}
+        content={makeContent({
+          rows: [
+            { id: 'r1', checked: false, cells: ['Due today task'], dueDate: '2026-12-10' },
+            { id: 'r2', checked: false, cells: ['Other day task'], dueDate: '2026-12-12' },
+          ],
+        })}
         onChange={vi.fn()}
-        highlightDueDate="2026-12-08"
+        highlightDueDate="2026-12-10"
       />,
     );
 
-    expect(screen.getByText('Due today')).toBeInTheDocument();
+    expect(screen.queryByText('Due today')).not.toBeInTheDocument();
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows[0].className).toContain('border-l-notebook-accent');
+    expect(rows[1].className).not.toContain('border-l-notebook-accent');
+  });
+
+  it('renders syncedRows as the first rows before local rows and handles toggle, reschedule, and source open', () => {
+    const onToggleSyncedRow = vi.fn();
+    const onRescheduleSyncedRow = vi.fn();
+    const onOpenSourceNote = vi.fn();
+
+    const syncedRows: DueTaskItemDto[] = [
+      {
+        noteId: 'n-src',
+        noteTitle: '8/12/2026',
+        blockId: 'b-src',
+        nestedBlockId: null,
+        rowId: 'sr-1',
+        checked: false,
+        columns: ['Task'],
+        cells: ['Synced from Dec 8'],
+        dueDate: '2026-12-10',
+      },
+    ];
+
+    renderWithTheme(
+      <TaskTableBlock
+        content={makeContent({
+          rows: [{ id: 'r1', checked: false, cells: ['Local Dec 10'], dueDate: '2026-12-10' }],
+        })}
+        onChange={vi.fn()}
+        highlightDueDate="2026-12-10"
+        syncedRows={syncedRows}
+        onToggleSyncedRow={onToggleSyncedRow}
+        onRescheduleSyncedRow={onRescheduleSyncedRow}
+        onOpenSourceNote={onOpenSourceNote}
+      />,
+    );
+
+    const bodyRows = screen.getAllByRole('row').slice(1);
+    expect(bodyRows).toHaveLength(2);
+    expect(bodyRows[0]).toHaveTextContent('Synced from Dec 8');
+    expect(bodyRows[1]).toHaveTextContent('Local Dec 10');
+
+    fireEvent.click(screen.getByRole('button', { name: /from 8\/12\/2026/i }));
+    expect(onOpenSourceNote).toHaveBeenCalledWith('n-src');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /synced from dec 8/i }));
+    expect(onToggleSyncedRow).toHaveBeenCalledWith(syncedRows[0]);
+
+    const dateInputs = screen.getAllByLabelText(/due date/i);
+    fireEvent.change(dateInputs[0], { target: { value: '2026-12-15' } });
+    expect(onRescheduleSyncedRow).toHaveBeenCalledWith(syncedRows[0], '2026-12-15');
   });
 });

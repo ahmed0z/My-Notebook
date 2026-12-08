@@ -1,38 +1,47 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDaySummaryDto,
   CalendarSummaryResponse,
+  DueTaskItemDto,
   NoteDto,
   formatDailyNoteTitle,
+  formatTaskDate,
   getTodayIsoDate,
 } from '@notebook/shared';
 import {
   Calendar as CalendarIcon,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
+  FilePlus2,
   FileText,
-  Plus,
   X,
 } from 'lucide-react';
 
-const STORAGE_KEY = 'notebook-calendar-collapsed';
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-
 export interface CalendarFilterBarProps {
   selectedDateIso: string | null;
+  isFilteringByDate?: boolean;
   onSelectDate: (isoDate: string | null) => void;
+  onClearFilter?: () => void;
   monthIso: string;
   onChangeMonth: (nextMonthIso: string) => void;
   summary: CalendarSummaryResponse | null;
+  tasks?: DueTaskItemDto[];
+  tasksLoading?: boolean;
+  onToggleTask?: (item: DueTaskItemDto) => void;
+  onOpenSourceNote?: (noteId: string) => void;
   existingDailyNote: NoteDto | null;
   onOpenDailyNote: (note: NoteDto) => void;
   onCreateDailyNote: (isoDate: string) => void;
   isCreatingDailyNote?: boolean;
+  onCollapsedChange?: (collapsed: boolean) => void;
 }
 
-function readCollapsedPreference(): boolean {
+const STORAGE_KEY = 'notebook-calendar-collapsed';
+const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+function readInitialCollapsed(): boolean {
   try {
     return localStorage.getItem(STORAGE_KEY) === 'true';
   } catch {
@@ -41,60 +50,72 @@ function readCollapsedPreference(): boolean {
 }
 
 function parseMonthIso(monthIso: string): { year: number; month: number } {
-  const match = /^(\d{4})-(\d{2})$/.exec(monthIso);
-  if (match) {
-    return { year: Number(match[1]), month: Number(match[2]) };
+  const [y, m] = monthIso.split('-').map(Number);
+  if (!y || !m || m < 1 || m > 12) {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1 };
   }
-  const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  return { year: y, month: m };
 }
 
-function shiftMonthIso(monthIso: string, delta: -1 | 1): string {
+function shiftMonthIso(monthIso: string, delta: number): string {
   const { year, month } = parseMonthIso(monthIso);
-  const nextMonth = month + delta;
-  if (nextMonth < 1) {
-    return `${String(year - 1).padStart(4, '0')}-12`;
-  }
-  if (nextMonth > 12) {
-    return `${String(year + 1).padStart(4, '0')}-01`;
-  }
-  return `${String(year).padStart(4, '0')}-${String(nextMonth).padStart(2, '0')}`;
+  const date = new Date(Date.UTC(year, month - 1 + delta, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 function formatMonthLabel(monthIso: string): string {
   const { year, month } = parseMonthIso(monthIso);
-  return new Date(year, month - 1, 1).toLocaleDateString('en-US', {
+  return new Intl.DateTimeFormat('en-US', {
     month: 'long',
     year: 'numeric',
-  });
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
+function toIsoDate(year: number, month: number, day: number): string {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 /**
- * Collapsible monthly calendar filter bar for HomePage, supporting day filtering,
- * task/daily-note summary dots, and opening or creating daily notes.
+ * Collapsible iOS-styled right-sidebar calendar with selected-day tasks on top.
  */
 export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
   selectedDateIso,
+  isFilteringByDate = false,
   onSelectDate,
+  onClearFilter,
   monthIso,
   onChangeMonth,
   summary,
+  tasks = [],
+  tasksLoading = false,
+  onToggleTask,
+  onOpenSourceNote,
   existingDailyNote,
   onOpenDailyNote,
   onCreateDailyNote,
   isCreatingDailyNote = false,
+  onCollapsedChange,
 }) => {
-  const [collapsed, setCollapsed] = useState<boolean>(readCollapsedPreference);
+  const [collapsed, setCollapsed] = useState<boolean>(readInitialCollapsed);
   const todayIso = getTodayIsoDate();
+  const activeDateIso = selectedDateIso ?? todayIso;
+
+  useEffect(() => {
+    onCollapsedChange?.(collapsed);
+  }, [collapsed, onCollapsedChange]);
 
   const toggleCollapsed = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, String(next));
-    } catch {
-      // ignore storage errors
-    }
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage write failures
+      }
+      return next;
+    });
   };
 
   const handleJumpToday = () => {
@@ -116,180 +137,254 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
   }, [summary]);
 
   const { year, month } = parseMonthIso(monthIso);
-  const firstWeekday = new Date(year, month - 1, 1).getDay();
-  const daysInMonth = new Date(year, month, 0).getDate();
+  const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
 
-  const formattedSelected = selectedDateIso ? formatDailyNoteTitle(selectedDateIso) : null;
+  const leadingBlanks = Array.from({ length: firstWeekday }, (_, i) => i);
+  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
+  const selectedDailyTitle = formatDailyNoteTitle(activeDateIso);
+  const selectedTaskTitle = formatTaskDate(activeDateIso);
 
   return (
     <section
-      aria-label="Calendar filter"
-      className="mx-auto mb-5 w-full max-w-2xl rounded-2xl border border-notebook-line bg-notebook-solid p-3 shadow-[var(--shadow)] backdrop-blur-[26px] saturate-[1.6]"
+      aria-label="Calendar"
+      className="rounded-2xl border border-notebook-line/80 bg-notebook-paper/90 backdrop-blur-md shadow-sm overflow-hidden transition-all"
     >
-      {/* Header bar */}
-      <div className="flex items-center justify-between gap-2">
+      {/* iOS Header Bar */}
+      <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-notebook-line/50">
         <div className="flex items-center gap-2 min-w-0">
-          <CalendarIcon className="h-4 w-4 shrink-0 text-notebook-accent" />
-          <span className="text-sm font-semibold text-notebook-ink">Calendar</span>
-          {collapsed && formattedSelected && (
-            <span className="inline-flex items-center rounded-full bg-notebook-accent/15 px-2.5 py-0.5 text-xs font-medium text-notebook-accent">
-              {formattedSelected}
+          <div className="w-7 h-7 rounded-xl bg-[var(--accent)]/12 text-[var(--accent)] flex items-center justify-center shrink-0">
+            <CalendarIcon className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-sm font-semibold tracking-tight text-notebook-ink block leading-tight">
+              Calendar
             </span>
-          )}
+            {collapsed && (
+              <span className="text-[11px] text-notebook-muted block truncate">
+                {selectedTaskTitle}
+                {tasks.length > 0 ? ` · ${tasks.length} task${tasks.length === 1 ? '' : 's'}` : ''}
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleJumpToday}
-            className="rounded-lg border border-notebook-line px-2.5 py-1 text-xs font-medium text-notebook-ink transition hover:bg-notebook-canvas"
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? 'Expand calendar' : 'Collapse calendar'}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
-          >
-            {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Expand calendar' : 'Collapse calendar'}
+          className="inline-flex items-center justify-center w-7 h-7 rounded-full text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition-colors shrink-0"
+        >
+          {collapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4 rotate-90" />}
+        </button>
       </div>
 
-      {/* Expanded calendar grid */}
       {!collapsed && (
-        <div className="mt-3 border-t border-notebook-line pt-3">
-          {/* Month navigation */}
-          <div className="mb-2 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => onChangeMonth(shiftMonthIso(monthIso, -1))}
-              aria-label="Previous month"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="text-sm font-semibold text-notebook-ink">
-              {formatMonthLabel(monthIso)}
-            </span>
-            <button
-              type="button"
-              onClick={() => onChangeMonth(shiftMonthIso(monthIso, 1))}
-              aria-label="Next month"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Weekday headers */}
-          <div className="grid grid-cols-7 gap-1 text-center">
-            {WEEKDAYS.map((weekday) => (
-              <div
-                key={weekday}
-                className="py-1 text-[11px] font-medium uppercase tracking-wide text-notebook-muted"
-              >
-                {weekday}
+        <div className="p-3.5 space-y-3.5">
+          {/* Selected Day Tasks on Top of Calendar */}
+          <div className="rounded-xl bg-notebook-soft/75 border border-notebook-line/60 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-notebook-muted">
+                  {activeDateIso === todayIso ? 'Today' : 'Selected Day'}
+                </p>
+                <p className="text-sm font-semibold text-notebook-ink tabular-nums">
+                  {selectedTaskTitle}
+                </p>
               </div>
-            ))}
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {existingDailyNote ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDailyNote(existingDailyNote)}
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 transition-opacity"
+                  >
+                    <FileText className="w-3 h-3" />
+                    <span>Open &quot;{selectedDailyTitle}&quot;</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isCreatingDailyNote}
+                    onClick={() => onCreateDailyNote(activeDateIso)}
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
+                  >
+                    <FilePlus2 className="w-3 h-3" />
+                    <span>
+                      {isCreatingDailyNote
+                        ? 'Creating...'
+                        : `Create "${selectedDailyTitle}"`}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {isFilteringByDate && (
+              <div className="flex items-center justify-between text-[11px] text-notebook-muted pt-0.5">
+                <span>Filtering notes by {selectedDailyTitle}</span>
+                <button
+                  type="button"
+                  onClick={() => (onClearFilter ? onClearFilter() : onSelectDate(null))}
+                  className="inline-flex items-center gap-0.5 font-medium text-[var(--accent)] hover:underline"
+                >
+                  <X className="w-3 h-3" />
+                  <span>Clear</span>
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+              {tasksLoading ? (
+                <p className="text-xs text-notebook-muted py-1">Loading tasks...</p>
+              ) : tasks.length === 0 ? (
+                <p className="text-xs text-notebook-muted py-1">No tasks due on {selectedTaskTitle}</p>
+              ) : (
+                tasks.map((task) => {
+                  const label = task.cells.filter(Boolean).join(' · ') || 'Untitled task';
+                  return (
+                    <div
+                      key={`${task.noteId}-${task.blockId}-${task.rowId}`}
+                      className="flex items-start gap-2 rounded-lg bg-notebook-paper/80 px-2.5 py-1.5 border border-notebook-line/50"
+                    >
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={task.checked}
+                        aria-label={label}
+                        onClick={() => onToggleTask?.(task)}
+                        className={`mt-0.5 w-[20px] h-[20px] rounded-full border-[1.5px] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
+                          task.checked
+                            ? 'bg-[var(--yellow)] border-[var(--yellow)]'
+                            : 'border-stone-600 dark:border-stone-400 bg-transparent'
+                        }`}
+                      >
+                        {task.checked && (
+                          <Check className="w-2.5 h-2.5 text-[#1c1c1e]" strokeWidth={3} />
+                        )}
+                      </button>
+
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`text-xs leading-snug break-words ${
+                            task.checked
+                              ? 'line-through opacity-60 text-notebook-muted'
+                              : 'text-notebook-ink font-medium'
+                          }`}
+                        >
+                          {label}
+                        </p>
+                        {onOpenSourceNote && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenSourceNote(task.noteId)}
+                            className="text-[10px] text-notebook-muted hover:text-[var(--accent)] transition-colors"
+                          >
+                            From {task.noteTitle}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
 
-          {/* Day cells */}
-          <div className="grid grid-cols-7 gap-1">
-            {Array.from({ length: firstWeekday }).map((_, index) => (
-              <div key={`empty-${index}`} aria-hidden="true" className="h-9" />
-            ))}
-            {Array.from({ length: daysInMonth }, (_, index) => {
-              const day = index + 1;
-              const isoDate = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-              const isSelected = selectedDateIso === isoDate;
-              const isToday = todayIso === isoDate;
-              const daySummary = summaryByDate.get(isoDate);
-              const hasDailyNote = daySummary?.hasDailyNote ?? false;
-              const hasDueTasks = (daySummary?.dueTaskCount ?? 0) > 0;
+          {/* iOS Calendar Grid */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-sm font-semibold text-notebook-ink tracking-tight">
+                {formatMonthLabel(monthIso)}
+              </span>
 
-              return (
+              <div className="flex items-center gap-1">
                 <button
-                  key={isoDate}
                   type="button"
-                  data-date={isoDate}
-                  aria-pressed={isSelected}
-                  title={formatDailyNoteTitle(isoDate)}
-                  onClick={() => onSelectDate(isoDate)}
-                  className={[
-                    'relative flex h-9 flex-col items-center justify-center rounded-lg text-xs font-medium transition',
-                    isSelected
-                      ? 'bg-notebook-accent text-[var(--on)] shadow-sm'
-                      : isToday
-                        ? 'border border-notebook-accent text-notebook-accent hover:bg-notebook-accent/10'
-                        : 'text-notebook-ink hover:bg-notebook-canvas',
-                  ].join(' ')}
+                  onClick={handleJumpToday}
+                  className="px-2 py-0.5 rounded-full text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors"
                 >
-                  <span>{day}</span>
-                  {(hasDailyNote || hasDueTasks) && (
-                    <span className="mt-0.5 flex items-center gap-0.5">
-                      {hasDailyNote && (
+                  Today
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeMonth(shiftMonthIso(monthIso, -1))}
+                  aria-label="Previous month"
+                  className="p-1 rounded-full text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeMonth(shiftMonthIso(monthIso, 1))}
+                  aria-label="Next month"
+                  className="p-1 rounded-full text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {WEEKDAYS.map((dayName, idx) => (
+                <div
+                  key={`${dayName}-${idx}`}
+                  className="text-[10px] font-semibold uppercase tracking-wider text-notebook-muted py-1"
+                >
+                  {dayName}
+                </div>
+              ))}
+
+              {leadingBlanks.map((blank) => (
+                <div key={`blank-${blank}`} className="h-9" />
+              ))}
+
+              {days.map((day) => {
+                const iso = toIsoDate(year, month, day);
+                const daySummary = summaryByDate.get(iso);
+                const isSelected = activeDateIso === iso;
+                const isToday = todayIso === iso;
+                const hasNote = Boolean(daySummary?.hasDailyNote);
+                const hasDueTasks = Boolean(daySummary && daySummary.dueTaskCount > 0);
+
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    onClick={() => onSelectDate(iso)}
+                    aria-pressed={isSelected}
+                    className="h-9 flex flex-col items-center justify-center rounded-full transition-colors group"
+                  >
+                    <span
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium tabular-nums transition-colors ${
+                        isSelected
+                          ? 'bg-[var(--accent)] text-white font-semibold shadow-sm'
+                          : isToday
+                            ? 'ring-1 ring-[var(--accent)] text-[var(--accent)] font-semibold group-hover:bg-notebook-soft'
+                            : 'text-notebook-ink group-hover:bg-notebook-soft'
+                      }`}
+                    >
+                      {day}
+                    </span>
+                    <span className="flex items-center gap-0.5 h-1.5 mt-0.5" aria-hidden="true">
+                      {hasNote && (
                         <span
-                          aria-hidden="true"
-                          className={`h-1 w-1 rounded-full ${
-                            isSelected ? 'bg-[var(--on)]' : 'bg-notebook-accent'
+                          className={`w-1 h-1 rounded-full ${
+                            isSelected ? 'bg-[var(--accent)]' : 'bg-notebook-muted/70'
                           }`}
                         />
                       )}
                       {hasDueTasks && (
-                        <span
-                          aria-hidden="true"
-                          className={`h-1 w-1 rounded-full ${
-                            isSelected ? 'bg-[var(--on)]/80' : 'bg-amber-500'
-                          }`}
-                        />
+                        <span className="w-1 h-1 rounded-full bg-amber-500" />
                       )}
                     </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Selected date action bar */}
-      {selectedDateIso && formattedSelected && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-notebook-line pt-2.5">
-          <span className="text-xs font-medium text-notebook-muted">
-            Selected: <strong className="text-notebook-ink">{formattedSelected}</strong>
-          </span>
-          <div className="flex items-center gap-2">
-            {existingDailyNote ? (
-              <button
-                type="button"
-                onClick={() => onOpenDailyNote(existingDailyNote)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-notebook-accent px-3 py-1.5 text-xs font-medium text-[var(--on)] transition hover:opacity-90"
-              >
-                <FileText className="h-3.5 w-3.5" />
-                {`Open "${formattedSelected}"`}
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={isCreatingDailyNote}
-                onClick={() => onCreateDailyNote(selectedDateIso)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-notebook-accent px-3 py-1.5 text-xs font-medium text-[var(--on)] transition hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {`Create "${formattedSelected}"`}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onSelectDate(null)}
-              className="inline-flex items-center gap-1 rounded-lg border border-notebook-line px-2.5 py-1.5 text-xs font-medium text-notebook-muted transition hover:bg-notebook-canvas hover:text-notebook-ink"
-            >
-              <X className="h-3.5 w-3.5" />
-              Clear
-            </button>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

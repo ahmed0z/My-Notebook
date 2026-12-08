@@ -144,9 +144,10 @@ describe('BlockEditorModal DueTasks integration', () => {
 
     await waitFor(() => {
       expect(ApiClient.getDueTasks).toHaveBeenCalledWith('2026-12-10');
-      expect(screen.getByText('Due on 10/12/2026')).toBeInTheDocument();
       expect(screen.getByText('External task')).toBeInTheDocument();
+      expect(screen.getByTestId('task-table-block')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Due on 10/12/2026')).not.toBeInTheDocument();
     expect(screen.queryByText('Self task should be excluded')).not.toBeInTheDocument();
 
     // Switch to 11/12/2026 while getDueTasks('2026-12-11') is still pending
@@ -164,9 +165,9 @@ describe('BlockEditorModal DueTasks integration', () => {
 
     await waitFor(() => {
       expect(ApiClient.getDueTasks).toHaveBeenCalledWith('2026-12-11');
-      expect(screen.getByText('Due on 11/12/2026')).toBeInTheDocument();
+      expect(screen.getByText('Day 11 block')).toBeInTheDocument();
     });
-    // Previous day's task must not flash under the new header while loading
+    // Previous day's task must not flash while loading the new daily note
     expect(screen.queryByText('External task')).not.toBeInTheDocument();
 
     resolveDay11Tasks([]);

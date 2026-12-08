@@ -25,7 +25,7 @@ export function isValidIsoDate(isoDate: string): boolean {
 }
 
 /**
- * Formats an ISO `'YYYY-MM-DD'` date string into `'D/M/YYYY'` without zero-padding.
+ * Formats an ISO `'YYYY-MM-DD'` date string into `'D/M/YYYY'` without zero-padding (daily note titles).
  */
 export function formatDailyNoteTitle(isoDate: string): string {
   const match = ISO_DATE_RE.exec(isoDate.trim());
@@ -36,6 +36,20 @@ export function formatDailyNoteTitle(isoDate: string): string {
   const month = Number(match[2]);
   const day = Number(match[3]);
   return `${day}/${month}/${year}`;
+}
+
+/**
+ * Formats an ISO `'YYYY-MM-DD'` date string into `'M/D/YYYY'` without zero-padding (task table dates).
+ */
+export function formatTaskDate(isoDate: string): string {
+  const match = ISO_DATE_RE.exec(isoDate.trim());
+  if (!match) {
+    return isoDate;
+  }
+  const year = match[1];
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  return `${month}/${day}/${year}`;
 }
 
 /**

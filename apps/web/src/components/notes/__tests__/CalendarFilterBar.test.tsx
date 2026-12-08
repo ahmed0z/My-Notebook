@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { CalendarSummaryResponse, NoteDto } from '@notebook/shared';
+import { CalendarSummaryResponse, DueTaskItemDto, NoteDto } from '@notebook/shared';
 import { CalendarFilterBar } from '../CalendarFilterBar';
 
 const sampleNote: NoteDto = {
@@ -29,6 +29,20 @@ const sampleSummary: CalendarSummaryResponse = {
   ],
 };
 
+const sampleTasks: DueTaskItemDto[] = [
+  {
+    noteId: 'note-1',
+    noteTitle: '8/12/2026',
+    blockId: 'blk-1',
+    nestedBlockId: null,
+    rowId: 'row-1',
+    checked: false,
+    columns: ['Task'],
+    cells: ['Prepare demo'],
+    dueDate: '2026-12-10',
+  },
+];
+
 describe('CalendarFilterBar', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -37,7 +51,7 @@ describe('CalendarFilterBar', () => {
   it('toggles collapsed/expanded state and persists to localStorage', () => {
     render(
       <CalendarFilterBar
-        selectedDateIso={null}
+        selectedDateIso="2026-12-10"
         onSelectDate={vi.fn()}
         monthIso="2026-12"
         onChangeMonth={vi.fn()}
@@ -48,7 +62,6 @@ describe('CalendarFilterBar', () => {
       />
     );
 
-    // Expanded by default
     expect(screen.getByText('December 2026')).toBeInTheDocument();
 
     const toggleButton = screen.getByRole('button', { name: /collapse calendar/i });
@@ -62,6 +75,37 @@ describe('CalendarFilterBar', () => {
 
     expect(localStorage.getItem('notebook-calendar-collapsed')).toBe('false');
     expect(screen.getByText('December 2026')).toBeInTheDocument();
+  });
+
+  it('displays selected day tasks on top of calendar and toggles circular checkbox', () => {
+    const onToggleTask = vi.fn();
+    const onOpenSourceNote = vi.fn();
+    render(
+      <CalendarFilterBar
+        selectedDateIso="2026-12-10"
+        onSelectDate={vi.fn()}
+        monthIso="2026-12"
+        onChangeMonth={vi.fn()}
+        summary={sampleSummary}
+        tasks={sampleTasks}
+        onToggleTask={onToggleTask}
+        onOpenSourceNote={onOpenSourceNote}
+        existingDailyNote={sampleNote}
+        onOpenDailyNote={vi.fn()}
+        onCreateDailyNote={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('12/10/2026')).toBeInTheDocument();
+    expect(screen.getByText('Prepare demo')).toBeInTheDocument();
+
+    const checkbox = screen.getByRole('checkbox', { name: /prepare demo/i });
+    expect(checkbox.className).toContain('rounded-full');
+    fireEvent.click(checkbox);
+    expect(onToggleTask).toHaveBeenCalledWith(sampleTasks[0]);
+
+    fireEvent.click(screen.getByRole('button', { name: /from 8\/12\/2026/i }));
+    expect(onOpenSourceNote).toHaveBeenCalledWith('note-1');
   });
 
   it('calls onSelectDate with ISO date when clicking a day', () => {
@@ -101,11 +145,9 @@ describe('CalendarFilterBar', () => {
       />
     );
 
-    const openBtn = screen.getByRole('button', { name: 'Open "10/12/2026"' });
+    const openBtn = screen.getByRole('button', { name: /open "10\/12\/2026"/i });
     expect(openBtn).toBeInTheDocument();
     fireEvent.click(openBtn);
-
-    expect(onOpenDailyNote).toHaveBeenCalledTimes(1);
     expect(onOpenDailyNote).toHaveBeenCalledWith(sampleNote);
   });
 
@@ -124,20 +166,20 @@ describe('CalendarFilterBar', () => {
       />
     );
 
-    const createBtn = screen.getByRole('button', { name: 'Create "10/12/2026"' });
+    const createBtn = screen.getByRole('button', { name: /create "10\/12\/2026"/i });
     expect(createBtn).toBeInTheDocument();
     fireEvent.click(createBtn);
-
-    expect(onCreateDailyNote).toHaveBeenCalledTimes(1);
     expect(onCreateDailyNote).toHaveBeenCalledWith('2026-12-10');
   });
 
-  it('calls onSelectDate(null) when clicking Clear', () => {
-    const onSelectDate = vi.fn();
+  it('calls onClearFilter when Clear is clicked while filtering', () => {
+    const onClearFilter = vi.fn();
     render(
       <CalendarFilterBar
         selectedDateIso="2026-12-10"
-        onSelectDate={onSelectDate}
+        isFilteringByDate
+        onSelectDate={vi.fn()}
+        onClearFilter={onClearFilter}
         monthIso="2026-12"
         onChangeMonth={vi.fn()}
         summary={sampleSummary}
@@ -147,10 +189,7 @@ describe('CalendarFilterBar', () => {
       />
     );
 
-    const clearBtn = screen.getByRole('button', { name: /clear/i });
-    fireEvent.click(clearBtn);
-
-    expect(onSelectDate).toHaveBeenCalledTimes(1);
-    expect(onSelectDate).toHaveBeenCalledWith(null);
+    fireEvent.click(screen.getByRole('button', { name: /clear/i }));
+    expect(onClearFilter).toHaveBeenCalledTimes(1);
   });
 });

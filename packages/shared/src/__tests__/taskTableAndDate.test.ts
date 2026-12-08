@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatDailyNoteTitle,
+  formatTaskDate,
   getTodayIsoDate,
   parseDailyNoteTitle,
   validateBlockContent,
 } from '../index.js';
 
 describe('dailyDate helpers', () => {
-  it('formats ISO date to D/M/YYYY without zero padding', () => {
+  it('formats ISO date to D/M/YYYY without zero padding for daily note titles', () => {
     expect(formatDailyNoteTitle('2026-12-08')).toBe('8/12/2026');
     expect(formatDailyNoteTitle('2026-01-15')).toBe('15/1/2026');
     expect(formatDailyNoteTitle('2026-02-03')).toBe('3/2/2026');
+  });
+
+  it('formats ISO date to M/D/YYYY without zero padding for task dates', () => {
+    expect(formatTaskDate('2026-12-08')).toBe('12/8/2026');
+    expect(formatTaskDate('2026-01-15')).toBe('1/15/2026');
+    expect(formatTaskDate('2026-02-03')).toBe('2/3/2026');
   });
 
   it('parses valid D/M/YYYY titles with optional whitespace and rejects invalid dates', () => {

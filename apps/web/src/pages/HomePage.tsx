@@ -3,6 +3,7 @@ import {
   NoteDto,
   SpaceDto,
   CalendarSummaryResponse,
+  DueTaskItemDto,
   formatDailyNoteTitle,
   getTodayIsoDate,
   parseDailyNoteTitle,
@@ -62,11 +63,15 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [internalLoading, setInternalLoading] = useState(true);
   const [searchResults, setSearchResults] = useState<NoteDto[] | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
-  const [selectedDateIso, setSelectedDateIso] = useState<string | null>(null);
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(() => getTodayIsoDate());
+  const [isFilteringByDate, setIsFilteringByDate] = useState(false);
   const [calendarMonthIso, setCalendarMonthIso] = useState<string>(() => getTodayIsoDate().slice(0, 7));
   const [calendarSummary, setCalendarSummary] = useState<CalendarSummaryResponse | null>(null);
+  const [sidebarTasks, setSidebarTasks] = useState<DueTaskItemDto[]>([]);
+  const [sidebarTasksLoading, setSidebarTasksLoading] = useState(false);
   const [dueTaskNoteIds, setDueTaskNoteIds] = useState<Set<string>>(() => new Set());
   const [isCreatingDailyNote, setIsCreatingDailyNote] = useState(false);
+  const [isCalendarCollapsed, setIsCalendarCollapsed] = useState(false);
 
   const isControlled = externalNotes !== undefined;
   const notes = isControlled ? externalNotes : internalNotes;
@@ -109,26 +114,91 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   useEffect(() => {
     if (!selectedDateIso) {
+      setSidebarTasks([]);
       setDueTaskNoteIds(new Set());
       return;
     }
     let cancelled = false;
+    setSidebarTasksLoading(true);
     ApiClient.getDueTasks(selectedDateIso)
       .then((items) => {
         if (!cancelled) {
+          setSidebarTasks(items);
           setDueTaskNoteIds(new Set(items.map((item) => item.noteId)));
         }
       })
       .catch((err) => {
         console.error('Failed to load due tasks', err);
         if (!cancelled) {
+          setSidebarTasks([]);
           setDueTaskNoteIds(new Set());
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSidebarTasksLoading(false);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [selectedDateIso]);
+  }, [selectedDateIso, notes]);
+
+  const handleSelectCalendarDate = useCallback((isoDate: string | null) => {
+    if (!isoDate) {
+      setSelectedDateIso(getTodayIsoDate());
+      setIsFilteringByDate(false);
+      return;
+    }
+    setSelectedDateIso(isoDate);
+    setIsFilteringByDate(true);
+  }, []);
+
+  const handleClearDateFilter = useCallback(() => {
+    setIsFilteringByDate(false);
+  }, []);
+
+  const handleToggleSidebarTask = useCallback(async (item: DueTaskItemDto) => {
+    const nextChecked = !item.checked;
+    setSidebarTasks((prev) =>
+      prev.map((t) =>
+        t.noteId === item.noteId && t.blockId === item.blockId && t.rowId === item.rowId
+          ? { ...t, checked: nextChecked }
+          : t
+      )
+    );
+    try {
+      await ApiClient.patchTaskRow(item.noteId, item.blockId, item.rowId, {
+        checked: nextChecked,
+      });
+    } catch (err) {
+      console.error('Failed to toggle sidebar task', err);
+      setSidebarTasks((prev) =>
+        prev.map((t) =>
+          t.noteId === item.noteId && t.blockId === item.blockId && t.rowId === item.rowId
+            ? { ...t, checked: item.checked }
+            : t
+        )
+      );
+    }
+  }, []);
+
+  const handleOpenSidebarSourceNote = useCallback(
+    async (noteId: string) => {
+      const existing = notes.find((n) => n.id === noteId);
+      if (existing) {
+        onSelectNote(existing);
+        return;
+      }
+      try {
+        const fetched = await ApiClient.getNote(noteId);
+        onSelectNote(fetched);
+      } catch (err) {
+        console.error('Failed to open source note', err);
+      }
+    },
+    [notes, onSelectNote]
+  );
 
   const handleSearch = useCallback(async (q: string) => {
     const trimmed = q.trim();
@@ -294,7 +364,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, [notes, selectedDateIso]);
 
   const filteredNotes = useMemo(() => {
-    if (!selectedDateIso) {
+    if (!isFilteringByDate || !selectedDateIso) {
       return spaceFilteredNotes;
     }
     return spaceFilteredNotes.filter((n) => {
@@ -312,7 +382,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         toLocalIsoDate(n.updatedAt) === selectedDateIso
       );
     });
-  }, [spaceFilteredNotes, selectedDateIso, dueTaskNoteIds]);
+  }, [spaceFilteredNotes, isFilteringByDate, selectedDateIso, dueTaskNoteIds]);
 
   return (
     <div className="min-h-screen bg-notebook-canvas [background-image:var(--glow)] bg-fixed pb-20 text-notebook-ink transition-colors">
@@ -327,73 +397,91 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1160px] px-4 pb-12 pt-2 sm:px-6 sm:pt-3 lg:px-8">
-        <QuickCaptureBar onCreate={handleCreate} />
-        <CalendarFilterBar
-          selectedDateIso={selectedDateIso}
-          onSelectDate={setSelectedDateIso}
-          monthIso={calendarMonthIso}
-          onChangeMonth={setCalendarMonthIso}
-          summary={calendarSummary}
-          existingDailyNote={existingDailyNote}
-          onOpenDailyNote={onSelectNote}
-          onCreateDailyNote={handleCreateDailyNote}
-          isCreatingDailyNote={isCreatingDailyNote}
-        />
+      <main className="mx-auto w-full max-w-[1360px] px-4 pb-12 pt-2 sm:px-6 sm:pt-3 lg:px-8">
+        <div
+          className={`lg:grid lg:items-start lg:gap-6 ${
+            isCalendarCollapsed
+              ? 'lg:grid-cols-[minmax(0,1fr)_220px]'
+              : 'lg:grid-cols-[minmax(0,1fr)_320px]'
+          }`}
+        >
+          <div className="min-w-0">
+            <QuickCaptureBar onCreate={handleCreate} />
 
-        {loading || searchLoading ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-20 text-notebook-muted">
-            <Loader2 className="w-6 h-6 animate-spin" />
-            <span className="text-xs">{searchLoading ? 'Searching notes...' : 'Loading notes...'}</span>
+            {loading || searchLoading ? (
+              <div className="flex flex-col items-center justify-center gap-2 py-20 text-notebook-muted">
+                <Loader2 className="w-6 h-6 animate-spin" />
+                <span className="text-xs">{searchLoading ? 'Searching notes...' : 'Loading notes...'}</span>
+              </div>
+            ) : searchResults !== null ? (
+              searchResults.length === 0 ? (
+                <div className="py-24 text-center" role="status">
+                  <p className="text-sm text-notebook-muted">No matching notes found</p>
+                </div>
+              ) : (
+                <section aria-labelledby="notes-heading" className="space-y-5">
+                  <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
+                    Search results
+                  </h2>
+                  <NoteGrid
+                    notes={searchResults}
+                    onSelectNote={onSelectNote}
+                    onPinToggle={handlePinToggle}
+                    onArchiveToggle={handleArchiveToggle}
+                    onColorChange={handleColorChange}
+                    onDeleteNote={handleDelete}
+                    spaces={spaces}
+                    onMoveNote={onMoveNote}
+                  />
+                </section>
+              )
+            ) : (
+              <section aria-labelledby="notes-heading" className="space-y-5">
+                <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
+                  My notes
+                </h2>
+                <NoteGrid
+                  notes={filteredNotes}
+                  onSelectNote={onSelectNote}
+                  onPinToggle={handlePinToggle}
+                  onArchiveToggle={handleArchiveToggle}
+                  onColorChange={handleColorChange}
+                  onDeleteNote={handleDelete}
+                  spaces={spaces}
+                  onMoveNote={onMoveNote}
+                  emptyMessage={
+                    isFilteringByDate && selectedDateIso
+                      ? `No notes for ${formatDailyNoteTitle(selectedDateIso)}`
+                      : activeSpace
+                        ? `No notes in "${activeSpace.name}" yet`
+                        : undefined
+                  }
+                />
+              </section>
+            )}
           </div>
-        ) : searchResults !== null ? (
-          searchResults.length === 0 ? (
-            <div className="py-24 text-center" role="status">
-              <p className="text-sm text-notebook-muted">No matching notes found</p>
-            </div>
-          ) : (
-            <section aria-labelledby="notes-heading" className="space-y-5">
-              <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
-                Search results
-              </h2>
-              <NoteGrid
-                notes={searchResults}
-                onSelectNote={onSelectNote}
-                onPinToggle={handlePinToggle}
-                onArchiveToggle={handleArchiveToggle}
-                onColorChange={handleColorChange}
-                onDeleteNote={handleDelete}
-                spaces={spaces}
-                onMoveNote={onMoveNote}
-              />
-            </section>
-          )
-        ) : (
-          <>
-            <section aria-labelledby="notes-heading" className="space-y-5">
-              <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
-                My notes
-              </h2>
-              <NoteGrid
-                notes={filteredNotes}
-                onSelectNote={onSelectNote}
-                onPinToggle={handlePinToggle}
-                onArchiveToggle={handleArchiveToggle}
-                onColorChange={handleColorChange}
-                onDeleteNote={handleDelete}
-                spaces={spaces}
-                onMoveNote={onMoveNote}
-                emptyMessage={
-                  selectedDateIso
-                    ? `No notes for ${formatDailyNoteTitle(selectedDateIso)}`
-                    : activeSpace
-                      ? `No notes in "${activeSpace.name}" yet`
-                      : undefined
-                }
-              />
-            </section>
-          </>
-        )}
+
+          <aside className="mt-6 lg:mt-0 lg:sticky lg:top-20" aria-label="Calendar sidebar">
+            <CalendarFilterBar
+              selectedDateIso={selectedDateIso}
+              isFilteringByDate={isFilteringByDate}
+              onSelectDate={handleSelectCalendarDate}
+              onClearFilter={handleClearDateFilter}
+              monthIso={calendarMonthIso}
+              onChangeMonth={setCalendarMonthIso}
+              summary={calendarSummary}
+              tasks={sidebarTasks}
+              tasksLoading={sidebarTasksLoading}
+              onToggleTask={handleToggleSidebarTask}
+              onOpenSourceNote={handleOpenSidebarSourceNote}
+              existingDailyNote={existingDailyNote}
+              onOpenDailyNote={onSelectNote}
+              onCreateDailyNote={handleCreateDailyNote}
+              isCreatingDailyNote={isCreatingDailyNote}
+              onCollapsedChange={setIsCalendarCollapsed}
+            />
+          </aside>
+        </div>
       </main>
     </div>
   );

@@ -25,7 +25,6 @@ import { ImageBlock } from './blocks/ImageBlock';
 import { ToggleBlock } from './blocks/ToggleBlock';
 import { ColumnsBlock } from './blocks/ColumnsBlock';
 import { BacklinksPanel } from './BacklinksPanel';
-import { DueTasksPanel } from './DueTasksPanel';
 import { EditorToolbar } from './EditorToolbar';
 import { FormattingBar } from './FormattingBar';
 import {
@@ -900,6 +899,33 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         }
         return item.dueDate === targetDailyIso ? [...prev, item] : prev;
       });
+    }
+  };
+
+  const handleEditSyncedRowCells = async (item: DueTaskItemDto, nextCells: string[]) => {
+    const targetNoteId = note.id;
+    const targetDailyIso = dailyIsoDate;
+
+    setDueTasks((prev) =>
+      prev.map((t) => (isSameDueTask(t, item) ? { ...t, cells: nextCells } : t))
+    );
+
+    try {
+      await ApiClient.patchTaskRow(item.noteId, item.blockId, item.rowId, {
+        cells: nextCells,
+      });
+    } catch (err) {
+      console.error('Failed to update synced task cells', err);
+      if (
+        !isComponentMountedRef.current ||
+        currentNoteIdRef.current !== targetNoteId ||
+        dailyIsoDateRef.current !== targetDailyIso
+      ) {
+        return;
+      }
+      setDueTasks((prev) =>
+        prev.map((t) => (isSameDueTask(t, item) ? { ...t, cells: item.cells } : t))
+      );
     }
   };
 
@@ -3189,15 +3215,19 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                     </div>
                   </div>
 
-                  {dailyIsoDate && (
-                    <DueTasksPanel
-                      dailyDateIso={dailyIsoDate}
-                      items={dueTasks}
-                      isLoading={isDueTasksLoading}
-                      onToggleTask={handleToggleSyncedTask}
-                      onRescheduleTask={handleRescheduleSyncedTask}
-                      onOpenSourceNote={handleOpenNote}
-                    />
+                  {dailyIsoDate && !blocks.some((b) => b.type === 'task_table') && dueTasks.length > 0 && (
+                    <div className="mb-3">
+                      <TaskTableBlock
+                        content={{ columns: ['Task'], rows: [] }}
+                        onChange={() => undefined}
+                        highlightDueDate={dailyIsoDate}
+                        syncedRows={dueTasks}
+                        onToggleSyncedRow={handleToggleSyncedTask}
+                        onRescheduleSyncedRow={handleRescheduleSyncedTask}
+                        onEditSyncedRowCells={handleEditSyncedRowCells}
+                        onOpenSourceNote={handleOpenNote}
+                      />
+                    </div>
                   )}
 
                   {loading ? (
@@ -3391,6 +3421,15 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                             content={parsedContent}
                             onChange={(updated) => handleBlockChange(block.id, updated)}
                             highlightDueDate={dailyIsoDate}
+                            syncedRows={
+                              blocks.find((b) => b.type === 'task_table')?.id === block.id
+                                ? dueTasks
+                                : undefined
+                            }
+                            onToggleSyncedRow={handleToggleSyncedTask}
+                            onRescheduleSyncedRow={handleRescheduleSyncedTask}
+                            onEditSyncedRowCells={handleEditSyncedRowCells}
+                            onOpenSourceNote={handleOpenNote}
                           />
                         )}
                         {block.type === 'image' && (
