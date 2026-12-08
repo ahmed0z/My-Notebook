@@ -38,10 +38,10 @@ function createRowId(): string {
   return `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-const DEFAULT_MIDDLE_COL_WIDTH = 200;
+const DEFAULT_MIDDLE_COL_WIDTH = 160;
 const MIN_COL_WIDTH = 96;
 const MAX_COL_WIDTH = 560;
-const DUE_DATE_COL_WIDTH = 104;
+const DUE_DATE_COL_WIDTH = 92;
 const CHECKBOX_COL_WIDTH = 42;
 const CELL_BORDER_CLASS = 'border-b border-r border-stone-200/90 dark:border-notebook-line';
 const HEADER_BG_CLASS = 'bg-notebook-soft';
@@ -83,7 +83,12 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
   const columns = content?.columns?.length ? content.columns : ['Task'];
   const rows = Array.isArray(content?.rows) ? content.rows : [];
+  const fitToWidth = Boolean(content?.fitToWidth);
   const columnWidths = columns.map((_, idx) => content?.columnWidths?.[idx] ?? DEFAULT_MIDDLE_COL_WIDTH);
+  const totalColWidth =
+    CHECKBOX_COL_WIDTH +
+    columnWidths.reduce((sum, w) => sum + w, 0) +
+    DUE_DATE_COL_WIDTH;
 
   const emitUpdate = useCallback(
     (nextColumns: string[], nextRows: TaskTableRow[], nextWidths?: number[]) => {
@@ -484,12 +489,25 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
             setHoveredRow(null);
             setHoveredCol(null);
           }}
-          className="relative inline-block min-w-full pt-1.5 pl-4 pr-5 pb-1.5"
+          className={`relative inline-block pt-1.5 pl-4 pr-5 pb-1.5 ${
+            fitToWidth ? 'min-w-full' : ''
+          }`}
         >
           {/* Table Box + Right outside-edge + bar */}
           <div className="flex items-stretch">
-            <div className="relative flex-1 rounded-[10px] border border-notebook-line bg-notebook-solid">
-              <table className="w-full border-separate border-spacing-0 text-sm">
+            <div
+              className={`relative rounded-[10px] border border-notebook-line bg-notebook-solid ${
+                fitToWidth ? 'flex-1' : ''
+              }`}
+            >
+              <table
+                className="border-separate border-spacing-0 table-fixed text-sm"
+                style={
+                  fitToWidth
+                    ? { width: '100%', minWidth: `${totalColWidth}px` }
+                    : { width: `${totalColWidth}px` }
+                }
+              >
                 <colgroup>
                   <col style={{ width: `${CHECKBOX_COL_WIDTH}px` }} />
                   {columns.map((_, ci) => (
@@ -536,6 +554,10 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                 onMouseDown={(e) => e.stopPropagation()}
                                 onClick={(e) => {
                                   e.stopPropagation();
+                                  setSelectedRange({
+                                    start: { row: -1, col: colIndex },
+                                    end: { row: Math.max(-1, rows.length - 1), col: colIndex },
+                                  });
                                   setActiveMenu(
                                     activeMenu?.type === 'col' && activeMenu.index === colIndex
                                       ? null
@@ -587,7 +609,8 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
                     <th
                       scope="col"
-                      className={`w-[104px] whitespace-nowrap px-2.5 py-2 text-left text-xs font-semibold text-notebook-ink ${HEADER_BG_CLASS} border-b border-stone-200/90 dark:border-notebook-line rounded-tr-[9px]`}
+                      style={{ width: `${DUE_DATE_COL_WIDTH}px` }}
+                      className={`w-[92px] whitespace-nowrap px-2 py-2 text-left text-xs font-semibold text-notebook-ink ${HEADER_BG_CLASS} border-b border-stone-200/90 dark:border-notebook-line rounded-tr-[9px]`}
                     >
                       Due Date
                     </th>
@@ -652,7 +675,8 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                         })}
 
                         <td
-                          className={`w-[104px] whitespace-nowrap px-2 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
+                          style={{ width: `${DUE_DATE_COL_WIDTH}px` }}
+                          className={`w-[92px] whitespace-nowrap px-2 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
                             isHighlighted ? 'bg-notebook-accent/5' : ''
                           }`}
                         >
@@ -732,6 +756,10 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                 onMouseDown={(e) => e.stopPropagation()}
                                 onClick={(e) => {
                                   e.stopPropagation();
+                                  setSelectedRange({
+                                    start: { row: rowIndex, col: 0 },
+                                    end: { row: rowIndex, col: Math.max(0, columns.length - 1) },
+                                  });
                                   setActiveMenu(
                                     activeMenu?.type === 'row' && activeMenu.index === rowIndex
                                       ? null
@@ -799,7 +827,8 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
                         <td
                           onMouseEnter={() => setHoveredRow(rowIndex)}
-                          className={`w-[104px] whitespace-nowrap px-2 py-1.5 align-middle ${
+                          style={{ width: `${DUE_DATE_COL_WIDTH}px` }}
+                          className={`w-[92px] whitespace-nowrap px-2 py-1.5 align-middle ${
                             isLastRow
                               ? 'border-b-0 rounded-br-[9px]'
                               : 'border-b border-stone-200/90 dark:border-notebook-line'
@@ -837,7 +866,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
               onClick={() => handleInsertColumnAt(columns.length)}
               aria-label="Add column"
               title="Add column"
-              className="w-4 ml-1 shrink-0 rounded-full border border-notebook-line bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 group-hover/task-table:opacity-100 hover:opacity-100 focus-visible:opacity-100 transition-all"
+              className="w-4 ml-1 shrink-0 rounded-full border border-notebook-line bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all"
             >
               <Plus className="w-3 h-3" />
             </button>
@@ -850,7 +879,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
               onClick={handleAddRow}
               aria-label="Add row"
               title="Add row"
-              className="flex-1 h-4 rounded-full border border-notebook-line bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 group-hover/task-table:opacity-100 hover:opacity-100 focus-visible:opacity-100 transition-all"
+              className="flex-1 h-4 rounded-full border border-notebook-line bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all"
             >
               <Plus className="w-3 h-3" />
             </button>

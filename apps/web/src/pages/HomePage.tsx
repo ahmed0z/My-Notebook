@@ -464,8 +464,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           <aside
-            className={`mt-6 lg:mt-0 lg:sticky lg:top-16 ${
-              isCalendarCollapsed ? '' : 'lg:h-[calc(100vh-5.5rem)]'
+            className={`mt-6 lg:mt-0 lg:sticky lg:top-20 lg:self-start ${
+              isCalendarCollapsed ? '' : 'lg:h-[calc(100vh-6rem)]'
             }`}
             aria-label="Calendar sidebar"
           >

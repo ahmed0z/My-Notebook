@@ -38,7 +38,7 @@ describe('TaskTableBlock', () => {
     expect(headers[0].getAttribute('aria-label')).toMatch(/done|complete/i);
     expect(headers[1]).toHaveTextContent('Task');
     expect(headers[2]).toHaveTextContent(/due date/i);
-    expect(headers[2].className).toContain('w-[104px]');
+    expect(headers[2].className).toContain('w-[92px]');
 
     const checkbox = screen.getByRole('checkbox', { name: /buy milk/i });
     expect(checkbox.className).toContain('rounded-full');
@@ -218,5 +218,36 @@ describe('TaskTableBlock', () => {
     });
 
     expect(setData).toHaveBeenCalledWith('text/plain', 'Buy milk\tAlex\nPay rent\tSam');
+  });
+
+  it('selects the entire row or column when clicking the row or column pill handle', () => {
+    renderWithTheme(
+      <TaskTableBlock
+        content={makeContent({
+          columns: ['Task', 'Owner'],
+          rows: [
+            { id: 'r1', checked: false, cells: ['Buy milk', 'Alex'], dueDate: '2026-12-08' },
+            { id: 'r2', checked: false, cells: ['Pay rent', 'Sam'], dueDate: '2026-12-09' },
+          ],
+        })}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const row1Cell = screen.getByText('Buy milk').closest('td')!;
+    fireEvent.mouseEnter(row1Cell);
+    fireEvent.click(screen.getByRole('button', { name: /row options/i }));
+
+    const setData = vi.fn();
+    fireEvent.copy(screen.getByTestId('task-table-block'), { clipboardData: { setData } });
+    expect(setData).toHaveBeenCalledWith('text/plain', 'Buy milk\tAlex');
+
+    const col2Header = screen.getByText('Owner').closest('th')!;
+    fireEvent.mouseEnter(col2Header);
+    fireEvent.click(screen.getByRole('button', { name: /column options/i }));
+
+    const setDataCol = vi.fn();
+    fireEvent.copy(screen.getByTestId('task-table-block'), { clipboardData: { setData: setDataCol } });
+    expect(setDataCol).toHaveBeenCalledWith('text/plain', 'Owner\nAlex\nSam');
   });
 });
