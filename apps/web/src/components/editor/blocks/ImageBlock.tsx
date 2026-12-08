@@ -108,7 +108,7 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
           onDrop={handleDrop}
           className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-2xl transition-all ${
             isDragging
-              ? 'border-[var(--accent)] bg-notebook-accent/10'
+              ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)]'
               : 'border-notebook-line bg-notebook-soft hover:border-notebook-muted'
           }`}
         >

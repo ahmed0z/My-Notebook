@@ -305,7 +305,7 @@ export const TextBlock: React.FC<TextBlockProps> = ({
                 e.stopPropagation();
                 handleLinkClick(title);
               }}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-sm font-medium text-notebook-accent underline decoration-notebook-accent/35 underline-offset-[3px] hover:decoration-notebook-accent transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-sm font-medium text-notebook-accent underline decoration-[color-mix(in_srgb,var(--accent)_40%,transparent)] underline-offset-[3px] hover:decoration-notebook-accent transition cursor-pointer"
               title={`Open note "${title}"`}
             >
               <span>[[{title}]]</span>

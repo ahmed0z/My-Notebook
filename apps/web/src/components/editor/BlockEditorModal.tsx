@@ -3474,7 +3474,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         style={{ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties}
         className={`animate-note-enter absolute inset-0 z-30 m-auto pointer-events-auto flex flex-col overflow-hidden note-glass-body transition-[width,height,max-width,border-radius,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
           isMaxOrEmbedded
-            ? 'w-full h-full max-w-none rounded-none md:w-[calc(100%-1.5rem)] md:h-[calc(100%-1.5rem)] md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)]'
+            ? 'w-full h-full max-w-none rounded-none md:w-[calc(100%-0.75rem)] md:h-[calc(100%-0.75rem)] md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)]'
             : 'h-[90vh] w-[calc(100%-1.5rem)] max-w-4xl rounded-2xl border border-notebook-line shadow-2xl'
         } ${isLightDarkBg ? 'dark' : ''}`}
       >

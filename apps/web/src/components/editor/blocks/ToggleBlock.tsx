@@ -274,7 +274,7 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
       }}
       className={`w-full rounded-xl border border-notebook-line px-3.5 py-1 transition-colors ${
         isDragOver
-          ? 'ring-2 ring-[var(--accent)]/70 bg-notebook-accent/10'
+          ? 'ring-2 ring-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)]'
           : ''
       }`}
     >
@@ -311,7 +311,7 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
         {isDragOver && (
           <span
             data-testid="toggle-drop-indicator"
-            className="px-2 py-0.5 text-xs font-medium rounded-full bg-notebook-accent/15 text-notebook-accent shrink-0"
+            className="px-2 py-0.5 text-xs font-medium rounded-full bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-notebook-accent shrink-0"
           >
             Drop inside
           </span>

@@ -191,8 +191,8 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
               onMouseEnter={() => setSelectedIndex(idx)}
               className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-[11px] text-left transition-colors ${
                 isSelected
-                  ? 'bg-notebook-accent/15 text-notebook-ink'
-                  : 'text-notebook-ink/90 hover:bg-notebook-accent/10'
+                  ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_35%,transparent)] text-notebook-ink'
+                  : 'text-notebook-ink/90 hover:bg-[var(--soft)]'
               }`}
             >
               <div className="w-7 h-7 rounded-lg bg-notebook-soft flex items-center justify-center flex-shrink-0 text-[var(--accent)]">

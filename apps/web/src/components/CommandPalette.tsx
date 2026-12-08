@@ -223,7 +223,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     onClick={item.action}
                     onMouseEnter={() => setActiveIndex(idx)}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-left text-sm text-notebook-ink transition ${
-                      isActive ? 'bg-notebook-accent/15' : 'hover:bg-notebook-accent/15'
+                      isActive
+                        ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
+                        : 'hover:bg-[var(--soft)]'
                     }`}
                   >
                     <span className="text-notebook-muted">{item.icon}</span>
