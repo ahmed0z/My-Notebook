@@ -250,6 +250,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const [isFormattingBarOpen, setIsFormattingBarOpen] = useState(false);
   const [note, setNote] = useState<NoteDto>(initialNote);
   const dailyIsoDate = parseDailyNoteTitle(note.title);
+  const dailyIsoDateRef = useRef<string | null>(dailyIsoDate);
+  dailyIsoDateRef.current = dailyIsoDate;
   const [dueTasks, setDueTasks] = useState<DueTaskItemDto[]>([]);
   const [isDueTasksLoading, setIsDueTasksLoading] = useState(false);
   const hasInitialBlocks = Array.isArray(initialNote.blocks) && initialNote.blocks.length > 0;
@@ -776,11 +778,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     hasPendingUndoSyncRef.current = false;
     activeStructuralOpsRef.current = 0;
 
-    currentNoteIdRef.current = targetId;
-
     if (onOpenNote) {
-      onOpenNote(targetId);
+      await onOpenNote(targetId);
     } else {
+      currentNoteIdRef.current = targetId;
       setLinkedNoteId(targetId);
       try {
         setLoading(true);
@@ -811,6 +812,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     }
 
     let isActive = true;
+    setDueTasks([]);
     setIsDueTasksLoading(true);
     ApiClient.getDueTasks(dailyIsoDate)
       .then((items) => {
@@ -842,8 +844,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
 
   const handleToggleSyncedTask = async (item: DueTaskItemDto) => {
     const nextChecked = !item.checked;
-    const prevTasks = dueTasks;
     const targetNoteId = note.id;
+    const targetDailyIso = dailyIsoDate;
 
     setDueTasks((prev) =>
       prev.map((t) => (isSameDueTask(t, item) ? { ...t, checked: nextChecked } : t))
@@ -855,18 +857,25 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       });
     } catch (err) {
       console.error('Failed to toggle due task', err);
-      if (currentNoteIdRef.current === targetNoteId) {
-        setDueTasks(prevTasks);
+      if (
+        !isComponentMountedRef.current ||
+        currentNoteIdRef.current !== targetNoteId ||
+        dailyIsoDateRef.current !== targetDailyIso
+      ) {
+        return;
       }
+      setDueTasks((prev) =>
+        prev.map((t) => (isSameDueTask(t, item) ? { ...t, checked: item.checked } : t))
+      );
     }
   };
 
   const handleRescheduleSyncedTask = async (item: DueTaskItemDto, nextDueDate: string) => {
-    const prevTasks = dueTasks;
     const targetNoteId = note.id;
+    const targetDailyIso = dailyIsoDate;
 
     setDueTasks((prev) =>
-      nextDueDate !== dailyIsoDate
+      nextDueDate !== targetDailyIso
         ? prev.filter((t) => !isSameDueTask(t, item))
         : prev.map((t) => (isSameDueTask(t, item) ? { ...t, dueDate: nextDueDate } : t))
     );
@@ -877,9 +886,20 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       });
     } catch (err) {
       console.error('Failed to reschedule due task', err);
-      if (currentNoteIdRef.current === targetNoteId) {
-        setDueTasks(prevTasks);
+      if (
+        !isComponentMountedRef.current ||
+        currentNoteIdRef.current !== targetNoteId ||
+        dailyIsoDateRef.current !== targetDailyIso
+      ) {
+        return;
       }
+      setDueTasks((prev) => {
+        const exists = prev.some((t) => isSameDueTask(t, item));
+        if (exists) {
+          return prev.map((t) => (isSameDueTask(t, item) ? { ...t, dueDate: item.dueDate } : t));
+        }
+        return item.dueDate === targetDailyIso ? [...prev, item] : prev;
+      });
     }
   };
 
