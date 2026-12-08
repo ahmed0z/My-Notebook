@@ -20,6 +20,7 @@ export interface ColumnsBlockProps {
   onDropExternalBlock?: (column: 'left' | 'right', sourceBlockId: string, insertIndex: number, targetToggleId?: string) => void;
   onDropNestedExternalBlock?: (column: 'left' | 'right', source: NestedBlock, insertIndex: number, targetToggleId?: string) => void;
   onClearOuterDragIndicators?: () => void;
+  highlightDueDate?: string | null;
 }
 
 function clampColumnRatio(ratio: unknown): number {
@@ -39,6 +40,7 @@ export const ColumnsBlock: React.FC<ColumnsBlockProps> = ({
   onDropExternalBlock,
   onDropNestedExternalBlock,
   onClearOuterDragIndicators,
+  highlightDueDate,
 }) => {
   const safeContent: ColumnsBlockContent = {
     leftRatio: clampColumnRatio(content?.leftRatio),
@@ -228,6 +230,7 @@ export const ColumnsBlock: React.FC<ColumnsBlockProps> = ({
           }
           onClearOuterDragIndicators={onClearOuterDragIndicators}
           emptyPlaceholder="Empty left column"
+          highlightDueDate={highlightDueDate}
         />
       </div>
 
@@ -278,6 +281,7 @@ export const ColumnsBlock: React.FC<ColumnsBlockProps> = ({
           }
           onClearOuterDragIndicators={onClearOuterDragIndicators}
           emptyPlaceholder="Empty right column"
+          highlightDueDate={highlightDueDate}
         />
       </div>
     </div>

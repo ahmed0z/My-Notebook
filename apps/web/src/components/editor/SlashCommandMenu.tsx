@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Type, Heading1, Heading2, Heading3, CheckSquare, Table, Image as ImageIcon, ChevronRight, Columns2 } from 'lucide-react';
+import { Type, Heading1, Heading2, Heading3, CheckSquare, Table, ListTodo, Image as ImageIcon, ChevronRight, Columns2 } from 'lucide-react';
 import { BlockType } from '@notebook/shared';
 
 export interface SlashCommandOption {
@@ -64,6 +64,14 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
     description: 'Add a simple structured table.',
     icon: <Table className="w-4 h-4 text-[var(--accent)]" />,
     keywords: ['table', 'grid', 'columns', 'rows']
+  },
+  {
+    id: 'task_table',
+    type: 'task_table',
+    title: 'Task Table',
+    description: 'Checklist table with due dates',
+    icon: <ListTodo className="w-4 h-4 text-[var(--accent)]" />,
+    keywords: ['task', 'todo', 'table', 'due', 'task table']
   },
   {
     id: 'image',

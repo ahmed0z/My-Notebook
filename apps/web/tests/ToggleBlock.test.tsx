@@ -594,7 +594,7 @@ describe('ToggleBlock (Web)', () => {
     expect(within(menu).getByRole('button', { name: /heading 2/i })).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /heading 3/i })).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /to-do list/i })).toBeInTheDocument();
-    expect(within(menu).getByRole('button', { name: /table/i })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: /^table$/i })).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /image/i })).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /^toggle$/i })).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /duplicate/i })).toBeInTheDocument();

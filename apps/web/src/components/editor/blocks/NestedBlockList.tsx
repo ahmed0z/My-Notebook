@@ -6,17 +6,20 @@ import {
   TextBlockContent,
   ChecklistBlockContent,
   TableBlockContent,
+  TaskTableBlockContent,
   ImageBlockContent,
   ToggleBlockContent,
   NoteDto,
   BlockType,
   HistoryCommitMode,
   MAX_BLOCK_DEPTH,
+  getTodayIsoDate,
 } from '@notebook/shared';
 import { GripVertical } from 'lucide-react';
 import { TextBlock } from './TextBlock';
 import { ChecklistBlock } from './ChecklistBlock';
 import { TableBlock } from './TableBlock';
+import { TaskTableBlock } from './TaskTableBlock';
 import { ImageBlock } from './ImageBlock';
 import { ToggleBlock } from './ToggleBlock';
 import { SlashCommandOption } from '../SlashCommandMenu';
@@ -53,9 +56,13 @@ export interface NestedBlockListProps {
   onDropNestedExternalBlock?: (source: NestedBlock, insertIndex: number, targetToggleId?: string) => void;
   onClearOuterDragIndicators?: () => void;
   emptyPlaceholder?: string;
+  highlightDueDate?: string | null;
 }
 
-export function createDefaultNestedBlock(type: NestedBlockType): NestedBlock {
+export function createDefaultNestedBlock(
+  type: NestedBlockType,
+  highlightDueDate?: string | null,
+): NestedBlock {
   const id = generateBlockId();
   switch (type) {
     case 'text':
@@ -78,6 +85,24 @@ export function createDefaultNestedBlock(type: NestedBlockType): NestedBlock {
           fitToWidth: false,
         },
       };
+    case 'task_table':
+      return {
+        id,
+        type,
+        content: {
+          columns: ['Task'],
+          rows: [
+            {
+              id: generateBlockId(),
+              checked: false,
+              cells: [''],
+              dueDate: highlightDueDate ?? getTodayIsoDate(),
+            },
+          ],
+          hasHeaderRow: true,
+          fitToWidth: false,
+        },
+      };
     case 'image':
       return { id, type, content: { url: '', caption: '' } };
     case 'toggle':
@@ -95,6 +120,7 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
   onDropExternalBlock,
   onDropNestedExternalBlock,
   onClearOuterDragIndicators,
+  highlightDueDate,
 }) => {
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -152,7 +178,7 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
     }
     if (option.type === 'columns') return;
     if (option.type === 'toggle' && !canAddToggle) return;
-    const replacement = createDefaultNestedBlock(option.type as NestedBlockType);
+    const replacement = createDefaultNestedBlock(option.type as NestedBlockType, highlightDueDate);
     onChange(blocks.map((block) => (block.id === blockId ? replacement : block)));
   };
 
@@ -590,6 +616,13 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
                   onChange={(updated) => handleUpdateBlock(block.id, updated)}
                 />
               )}
+              {block.type === 'task_table' && (
+                <TaskTableBlock
+                  content={block.content as TaskTableBlockContent}
+                  onChange={(updated) => handleUpdateBlock(block.id, updated)}
+                  highlightDueDate={highlightDueDate}
+                />
+              )}
               {block.type === 'image' && (
                 <ImageBlock
                   content={block.content as ImageBlockContent}
@@ -624,6 +657,7 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
                     setDragOverIndex(null);
                     onClearOuterDragIndicators?.();
                   }}
+                  highlightDueDate={highlightDueDate}
                 />
               )}
             </div>

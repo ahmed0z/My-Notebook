@@ -1,5 +1,5 @@
 import React from 'react';
-import { Type, CheckSquare, Table, Image as ImageIcon, ChevronRight, Check, Loader2, RotateCw } from 'lucide-react';
+import { Type, CheckSquare, Table, ListTodo, Image as ImageIcon, ChevronRight, Check, Loader2, RotateCw } from 'lucide-react';
 import { BlockType } from '@notebook/shared';
 
 export interface EditorToolbarProps {
@@ -51,6 +51,16 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       >
         <Table className="w-3.5 h-3.5 text-[var(--accent)]" />
         <span>Table</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onAddBlock('task_table')}
+        title="Add task table"
+        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
+      >
+        <ListTodo className="w-3.5 h-3.5 text-[var(--accent)]" />
+        <span>Task Table</span>
       </button>
 
       <button

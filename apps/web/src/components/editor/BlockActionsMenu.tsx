@@ -7,6 +7,7 @@ import {
   Heading3,
   CheckSquare,
   Table,
+  ListTodo,
   Image as ImageIcon,
   ChevronRight,
   Copy,
@@ -207,6 +208,17 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
           >
             <Table className="w-3.5 h-3.5 text-stone-500 shrink-0" />
             <span>Table</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onTurnInto('task_table');
+              onClose();
+            }}
+            className={itemClass}
+          >
+            <ListTodo className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <span>Task Table</span>
           </button>
           <button
             type="button"

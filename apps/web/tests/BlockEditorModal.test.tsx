@@ -237,7 +237,7 @@ describe('BlockEditorModal', () => {
     expect(await screen.findByPlaceholderText(/to-do/i)).toBeInTheDocument();
 
     // Click Table
-    const tableBtn = screen.getByRole('button', { name: /table/i });
+    const tableBtn = screen.getByRole('button', { name: /^table$/i });
     fireEvent.click(tableBtn);
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expect(screen.queryByText('Column 1')).not.toBeInTheDocument();
@@ -473,7 +473,7 @@ describe('BlockEditorModal', () => {
     expect(within(menu).getByRole('button', { name: /heading 1/i })).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /heading 2/i })).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /to-do list/i })).toBeInTheDocument();
-    expect(within(menu).getByRole('button', { name: /table/i })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: /^table$/i })).toBeInTheDocument();
 
     // 4. Menu contains actions & Delete block inside
     expect(within(menu).getByRole('button', { name: /duplicate/i })).toBeInTheDocument();

@@ -12,11 +12,14 @@ import {
   NoteSnapshot,
   NoteSnapshotBlock,
   toNoteSnapshot,
+  getTodayIsoDate,
+  parseDailyNoteTitle,
 } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { TextBlock } from './blocks/TextBlock';
 import { ChecklistBlock } from './blocks/ChecklistBlock';
 import { TableBlock } from './blocks/TableBlock';
+import { TaskTableBlock } from './blocks/TaskTableBlock';
 import { ImageBlock } from './blocks/ImageBlock';
 import { ToggleBlock } from './blocks/ToggleBlock';
 import { ColumnsBlock } from './blocks/ColumnsBlock';
@@ -39,7 +42,7 @@ import { useSettings } from '../../context/SettingsContext';
 import { NoteActionsMenu } from './NoteActionsMenu';
 import { BlockActionsMenu } from './BlockActionsMenu';
 import { DropIndicatorLine } from './DropIndicatorLine';
-import { convertBlockContent, copyBlockContentToClipboard, extractBlockText, cloneBlockContentWithFreshIds } from './utils/blockActions';
+import { generateBlockId, convertBlockContent, copyBlockContentToClipboard, extractBlockText, cloneBlockContentWithFreshIds } from './utils/blockActions';
 import { parseClipboardTableData } from './utils/clipboardTableParser';
 import {
   setActiveDrag,
@@ -97,6 +100,11 @@ function countChecklistItems(type: BlockType | NestedBlockType, rawContent: unkn
     const items = Array.isArray(parsed?.items) ? parsed.items : [];
     const done = items.filter((i: any) => Boolean(i?.checked)).length;
     return { done, total: items.length };
+  }
+  if (type === 'task_table') {
+    const rows = Array.isArray(parsed?.rows) ? parsed.rows : [];
+    const done = rows.filter((r: any) => Boolean(r?.checked)).length;
+    return { done, total: rows.length };
   }
   if (type === 'toggle' && Array.isArray(parsed?.children)) {
     return parsed.children.reduce(
@@ -239,6 +247,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const formatting = useFormatting();
   const [isFormattingBarOpen, setIsFormattingBarOpen] = useState(false);
   const [note, setNote] = useState<NoteDto>(initialNote);
+  const dailyIsoDate = parseDailyNoteTitle(note.title);
   const hasInitialBlocks = Array.isArray(initialNote.blocks) && initialNote.blocks.length > 0;
   const [blocks, setBlocks] = useState<BlockDto[]>(() => (hasInitialBlocks ? initialNote.blocks! : []));
   const [allNotes, setAllNotes] = useState<NoteDto[]>(propNotes || []);
@@ -911,6 +920,17 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         fitToWidth: extraContent?.fitToWidth ?? false,
         ...(extraContent?.columnWidths ? { columnWidths: extraContent.columnWidths } : {}),
         ...(extraContent?.rowHeights ? { rowHeights: extraContent.rowHeights } : {})
+      });
+    } else if (type === 'task_table') {
+      const defaultDueDate = dailyIsoDate ?? getTodayIsoDate();
+      initialContentJson = JSON.stringify({
+        columns: Array.isArray(extraContent?.columns) && extraContent.columns.length ? extraContent.columns : ['Task'],
+        rows: Array.isArray(extraContent?.rows)
+          ? extraContent.rows
+          : [{ id: generateBlockId(), checked: false, cells: [''], dueDate: defaultDueDate }],
+        hasHeaderRow: extraContent?.hasHeaderRow ?? true,
+        fitToWidth: extraContent?.fitToWidth ?? false,
+        ...(extraContent?.columnWidths ? { columnWidths: extraContent.columnWidths } : {}),
       });
     } else if (type === 'image') {
       initialContentJson = JSON.stringify({
@@ -2693,6 +2713,16 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       void handleConvertBlock(blockId, 'checklist', undefined, emptyChecklistContent, true);
       return;
     }
+    if (option.type === 'task_table') {
+      const dueDate = dailyIsoDate ?? getTodayIsoDate();
+      void handleConvertBlock(blockId, 'task_table', undefined, {
+        columns: ['Task'],
+        rows: [{ id: generateBlockId(), checked: false, cells: [''], dueDate }],
+        hasHeaderRow: true,
+        fitToWidth: false,
+      });
+      return;
+    }
     if (
       option.type === 'table' ||
       option.type === 'image'
@@ -3092,6 +3122,12 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                       columns: Array.isArray(parsedContent.columns) && parsedContent.columns.length ? parsedContent.columns : ['', ''],
                       rows: Array.isArray(parsedContent.rows) ? parsedContent.rows : [['', '']]
                     };
+                  } else if (block.type === 'task_table') {
+                    parsedContent = {
+                      ...parsedContent,
+                      columns: Array.isArray(parsedContent.columns) && parsedContent.columns.length ? parsedContent.columns : ['Task'],
+                      rows: Array.isArray(parsedContent.rows) ? parsedContent.rows : []
+                    };
                   } else if (block.type === 'image') {
                     parsedContent = { url: parsedContent.url || '', caption: parsedContent.caption || '' };
                   } else if (block.type === 'toggle') {
@@ -3235,6 +3271,13 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                             onChange={(updated) => handleBlockChange(block.id, updated)}
                           />
                         )}
+                        {block.type === 'task_table' && (
+                          <TaskTableBlock
+                            content={parsedContent}
+                            onChange={(updated) => handleBlockChange(block.id, updated)}
+                            highlightDueDate={dailyIsoDate}
+                          />
+                        )}
                         {block.type === 'image' && (
                           <ImageBlock
                             content={parsedContent}
@@ -3264,6 +3307,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                               handleMoveNestedBlockIntoNested(source, targetToggleId ?? block.id, 'children', insertIndex)
                             }
                             onClearOuterDragIndicators={clearOuterDragIndicators}
+                            highlightDueDate={dailyIsoDate}
                           />
                         )}
                         {block.type === 'columns' && (
@@ -3280,6 +3324,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                             noteId={note.id}
                             onOpenNote={handleOpenNote}
                             notes={allNotes}
+                            highlightDueDate={dailyIsoDate}
                             onDropExternalBlock={(column, sourceBlockId, insertIndex, targetToggleId) =>
                               handleMoveTopLevelBlockIntoNested(
                                 sourceBlockId,

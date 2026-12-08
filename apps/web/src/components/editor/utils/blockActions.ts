@@ -3,6 +3,7 @@ import {
   NestedBlock,
   NestedBlockType,
   NestedBlockContent,
+  getTodayIsoDate,
 } from '@notebook/shared';
 
 export function generateBlockId(): string {
@@ -35,6 +36,16 @@ export function extractBlockText(type: BlockType | NestedBlockType, rawContent: 
     const cols = parsed?.columns || [];
     const rows = parsed?.rows || [];
     return [cols.join(' | '), ...rows.map((r: any[]) => r.join(' | '))].join('\n');
+  }
+  if (type === 'task_table') {
+    const cols = parsed?.columns || [];
+    const rows = parsed?.rows || [];
+    return [
+      cols.join(' | '),
+      ...rows.map((r: any) => (Array.isArray(r?.cells) ? r.cells.join(' | ') : '')),
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
   if (type === 'image') {
     return parsed?.caption || '';
@@ -99,6 +110,32 @@ export function convertBlockContent(
       fitToWidth: false,
     };
   }
+  if (targetType === 'task_table') {
+    const lines = extractedText.split('\n').filter((l: string) => l.trim().length > 0);
+    const dueDate = getTodayIsoDate();
+    const rows =
+      lines.length > 0
+        ? lines.map((l: string) => ({
+            id: generateBlockId(),
+            checked: false,
+            cells: [l],
+            dueDate,
+          }))
+        : [
+            {
+              id: generateBlockId(),
+              checked: false,
+              cells: [''],
+              dueDate,
+            },
+          ];
+    return {
+      columns: ['Task'],
+      rows,
+      hasHeaderRow: true,
+      fitToWidth: false,
+    };
+  }
   if (targetType === 'image') {
     return { url: '', caption: extractedText };
   }
@@ -127,6 +164,16 @@ export function formatBlockContentForClipboard(
     const cols = parsed?.columns || [];
     const rows = parsed?.rows || [];
     return [cols.join('\t'), ...rows.map((r: any[]) => r.join('\t'))].join('\n');
+  }
+  if (type === 'task_table') {
+    const cols = parsed?.columns || [];
+    const rows = parsed?.rows || [];
+    return [
+      [...cols, 'Due Date'].join('\t'),
+      ...rows.map((r: any) =>
+        `${r?.checked ? '[x]' : '[ ]'} ${(Array.isArray(r?.cells) ? r.cells : []).join('\t')}\t${r?.dueDate || ''}`
+      ),
+    ].join('\n');
   }
   if (type === 'image') {
     return parsed?.url || parsed?.caption || '';
@@ -188,6 +235,28 @@ export function cloneBlockContentWithFreshIds(
       ...parsed,
       columns: Array.isArray(parsed.columns) ? [...parsed.columns] : ['', ''],
       rows: Array.isArray(parsed.rows) ? parsed.rows.map((r: any[]) => [...r]) : [['', '']],
+    };
+  }
+
+  if (type === 'task_table') {
+    const rows = Array.isArray(parsed.rows)
+      ? parsed.rows.map((r: any) => ({
+          ...r,
+          id: generateBlockId(),
+          cells: Array.isArray(r.cells) ? [...r.cells] : [''],
+        }))
+      : [
+          {
+            id: generateBlockId(),
+            checked: false,
+            cells: [''],
+            dueDate: getTodayIsoDate(),
+          },
+        ];
+    return {
+      ...parsed,
+      columns: Array.isArray(parsed.columns) && parsed.columns.length ? [...parsed.columns] : ['Task'],
+      rows,
     };
   }
 

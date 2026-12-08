@@ -169,6 +169,29 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                     </div>
                   );
                 }
+                if (b.type === 'task_table') {
+                  const rows = Array.isArray(parsed.rows) ? parsed.rows : [];
+                  return (
+                    <div key={b.id} className="space-y-1.5">
+                      {rows.slice(0, 2).map((row: any) => (
+                        <div key={row.id} className="chk flex items-center gap-2 text-xs text-stone-700 dark:text-stone-200">
+                          <span
+                            className={`ck flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] text-[10px] font-bold transition-colors ${
+                              row.checked
+                                ? 'on border-[var(--yellow)] bg-[var(--yellow)] text-[#1c1c1e]'
+                                : 'border-stone-600 dark:border-stone-400 bg-transparent text-transparent'
+                            }`}
+                          >
+                            {row.checked ? '✓' : ''}
+                          </span>
+                          <span className={`line-clamp-1 flex-1 ${row.checked ? 'line-through text-stone-800 dark:text-stone-200' : ''}`}>
+                            {row.cells?.[0] || 'Task'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                }
                 if (b.type === 'image') {
                   return (
                     <div key={b.id} className="w-full h-24 rounded-lg overflow-hidden bg-stone-100 dark:bg-stone-800 flex items-center justify-center my-1">
@@ -193,6 +216,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                     if (nb.type === 'text') return <span className="line-clamp-2">{c.text || '...'}</span>;
                     if (nb.type === 'checklist') return <span className="line-clamp-1">{c.items?.[0]?.text || 'Checklist'}</span>;
                     if (nb.type === 'table') return <span className="italic">Table</span>;
+                    if (nb.type === 'task_table') return <span className="italic">Task Table</span>;
                     if (nb.type === 'image') return <span className="italic">Image</span>;
                     if (nb.type === 'toggle') return <span className="line-clamp-1">{c.title || 'Toggle'}</span>;
                     return null;

@@ -27,6 +27,7 @@ export interface ToggleBlockProps {
   onDropExternalBlock?: (sourceBlockId: string, insertIndex: number, targetToggleId?: string) => void;
   onDropNestedExternalBlock?: (source: NestedBlock, insertIndex: number, targetToggleId?: string) => void;
   onClearOuterDragIndicators?: () => void;
+  highlightDueDate?: string | null;
 }
 
 export const ToggleBlock: React.FC<ToggleBlockProps> = ({
@@ -40,6 +41,7 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
   onDropExternalBlock,
   onDropNestedExternalBlock,
   onClearOuterDragIndicators,
+  highlightDueDate,
 }) => {
   const safeContent: ToggleBlockContent = {
     title: content?.title ?? '',
@@ -331,6 +333,7 @@ export const ToggleBlock: React.FC<ToggleBlockProps> = ({
             onDropNestedExternalBlock={onDropNestedExternalBlock}
             onClearOuterDragIndicators={onClearOuterDragIndicators}
             emptyPlaceholder="Empty toggle. Add a block below."
+            highlightDueDate={highlightDueDate}
           />
         </div>
       )}
