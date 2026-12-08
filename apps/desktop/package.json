@@ -1,6 +1,6 @@
 {
   "name": "@notebook/desktop",
-  "version": "0.1.4-beta",
+  "version": "0.1.4",
   "private": true,
   "description": "NoteBook desktop application powered by Electrobun",
   "scripts": {
