@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -17,6 +18,7 @@ public static class BlockValidator {
         "none", "gray", "red", "yellow", "green", "blue", "purple"
     };
     private static readonly Regex CellCoordKeyRegex = new(@"\A(-1|0|[1-9][0-9]*),(0|[1-9][0-9]*)\z", RegexOptions.Compiled);
+    private static readonly Regex IsoDateRegex = new(@"\A\d{4}-\d{2}-\d{2}\z", RegexOptions.Compiled);
 
     public static (bool IsValid, string? Error) Validate(string type, string contentJson) {
         if (string.IsNullOrWhiteSpace(contentJson)) {
@@ -48,6 +50,7 @@ public static class BlockValidator {
         return normalizedType switch {
             "text" => ValidateText(root),
             "table" => ValidateTable(root),
+            "task_table" => ValidateTaskTable(root),
             "checklist" => ValidateChecklist(root),
             "image" => ValidateImage(root),
             "toggle" => ValidateToggle(root, depth),
@@ -168,6 +171,117 @@ public static class BlockValidator {
             var bgResult = ValidateCellBackgrounds(cellBgProp, rowCellLengths.Count, expectedCols);
             if (!bgResult.IsValid) {
                 return bgResult;
+            }
+        }
+
+        return (true, null);
+    }
+
+    private static (bool IsValid, string? Error) ValidateTaskTable(JsonElement root) {
+        if (!root.TryGetProperty("columns", out var colsProp) ||
+            colsProp.ValueKind != JsonValueKind.Array ||
+            colsProp.GetArrayLength() == 0) {
+            return (false, "Task table block requires a non-empty 'columns' array");
+        }
+
+        foreach (var col in colsProp.EnumerateArray()) {
+            if (col.ValueKind != JsonValueKind.String) {
+                return (false, "Task table columns must be strings");
+            }
+        }
+
+        if (!root.TryGetProperty("rows", out var rowsProp) || rowsProp.ValueKind != JsonValueKind.Array) {
+            return (false, "Task table block requires a 'rows' array");
+        }
+
+        int expectedCols = colsProp.GetArrayLength();
+        int ri = 0;
+        foreach (var row in rowsProp.EnumerateArray()) {
+            if (row.ValueKind != JsonValueKind.Object) {
+                return (false, "Each task table row must be a JSON object");
+            }
+
+            if (!row.TryGetProperty("id", out var idProp) ||
+                idProp.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(idProp.GetString())) {
+                return (false, "Task table row 'id' must be a non-empty string");
+            }
+
+            if (!row.TryGetProperty("checked", out var checkedProp) ||
+                (checkedProp.ValueKind != JsonValueKind.True && checkedProp.ValueKind != JsonValueKind.False)) {
+                return (false, "Task table row 'checked' must be a boolean");
+            }
+
+            if (!row.TryGetProperty("cells", out var cellsProp) || cellsProp.ValueKind != JsonValueKind.Array) {
+                return (false, "Task table row 'cells' must be an array");
+            }
+
+            if (cellsProp.GetArrayLength() != expectedCols) {
+                return (false, $"Task table row cells length ({cellsProp.GetArrayLength()}) does not match columns length ({expectedCols})");
+            }
+
+            var cellLengths = new int[expectedCols];
+            int ci = 0;
+            foreach (var cell in cellsProp.EnumerateArray()) {
+                if (cell.ValueKind != JsonValueKind.String) {
+                    return (false, "Task table cell values must be strings");
+                }
+                cellLengths[ci++] = cell.GetString()!.Length;
+            }
+
+            if (!row.TryGetProperty("dueDate", out var dueDateProp) || dueDateProp.ValueKind != JsonValueKind.String) {
+                return (false, "Task table row 'dueDate' must be a valid YYYY-MM-DD date");
+            }
+
+            var dueDate = dueDateProp.GetString()!;
+            if (!IsoDateRegex.IsMatch(dueDate) ||
+                !DateOnly.TryParseExact(dueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) {
+                return (false, "Task table row 'dueDate' must be a valid YYYY-MM-DD date");
+            }
+
+            if (row.TryGetProperty("cellRuns", out var cellRunsProp) && cellRunsProp.ValueKind != JsonValueKind.Null) {
+                if (cellRunsProp.ValueKind != JsonValueKind.Array) {
+                    return (false, "Task table row 'cellRuns' must be an array");
+                }
+                if (cellRunsProp.GetArrayLength() != expectedCols) {
+                    return (false, $"Task table row cellRuns length ({cellRunsProp.GetArrayLength()}) does not match columns length ({expectedCols})");
+                }
+
+                int runColIdx = 0;
+                foreach (var cellEntry in cellRunsProp.EnumerateArray()) {
+                    if (cellEntry.ValueKind != JsonValueKind.Null) {
+                        var cellRunResult = ValidateRuns(cellEntry, cellLengths[runColIdx], $"Task table row[{ri}].cellRuns[{runColIdx}]");
+                        if (!cellRunResult.IsValid) {
+                            return cellRunResult;
+                        }
+                    }
+                    runColIdx++;
+                }
+            }
+
+            ri++;
+        }
+
+        if (root.TryGetProperty("columnWidths", out var colWidthsProp) && colWidthsProp.ValueKind != JsonValueKind.Null) {
+            if (colWidthsProp.ValueKind != JsonValueKind.Array) {
+                return (false, "Task table 'columnWidths' must be an array");
+            }
+            foreach (var wProp in colWidthsProp.EnumerateArray()) {
+                if (wProp.ValueKind != JsonValueKind.Number ||
+                    !wProp.TryGetDouble(out var w) ||
+                    !double.IsFinite(w) ||
+                    w <= 0) {
+                    return (false, "Task table column widths must be positive numbers");
+                }
+            }
+        }
+
+        foreach (var flag in new[] { "hasHeaderRow", "fitToWidth" }) {
+            if (root.TryGetProperty(flag, out var flagProp) &&
+                flagProp.ValueKind != JsonValueKind.Null &&
+                flagProp.ValueKind != JsonValueKind.True &&
+                flagProp.ValueKind != JsonValueKind.False) {
+                return (false, $"Task table '{flag}' must be a boolean");
             }
         }
 
