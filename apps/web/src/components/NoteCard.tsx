@@ -219,8 +219,8 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         )}
       </div>
 
-      {(currentSpace || relativeUpdated || note.isPinned) && (
-        <div className="foot mt-3 flex items-center gap-1.5 text-[12.5px] text-stone-700 dark:text-stone-300">
+      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-black/10 pt-1.5 dark:border-white/15">
+        <div className="foot flex min-w-0 flex-1 items-center gap-1.5 text-[11px] text-stone-700 dark:text-stone-300">
           {currentSpace && (
             <>
               <i
@@ -233,14 +233,9 @@ export const NoteCard: React.FC<NoteCardProps> = ({
           )}
           {currentSpace && relativeUpdated && <span aria-hidden="true">·</span>}
           {relativeUpdated && <span className="shrink-0">{relativeUpdated}</span>}
-          {note.isPinned && (
-            <Pin className="pin ml-auto h-[15px] w-[15px] shrink-0 text-[var(--accent)]" aria-hidden="true" />
-          )}
         </div>
-      )}
 
-      <div className="mt-2 flex items-center justify-between border-t border-black/10 pt-2 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 dark:border-white/15">
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
           <div className="relative">
             <button
               type="button"
@@ -250,7 +245,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                 e.stopPropagation();
                 setShowColorPicker(!showColorPicker);
               }}
-              className="flex h-10 w-10 items-center justify-center rounded-lg text-stone-700 transition hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-200 dark:hover:bg-white/10 dark:hover:text-white"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-stone-700 transition hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-200 dark:hover:bg-white/10 dark:hover:text-white"
             >
               <Palette className="w-3.5 h-3.5" />
             </button>
@@ -263,7 +258,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                     setShowColorPicker(false);
                   }}
                 />
-                <div className="absolute bottom-11 left-0 z-50">
+                <div className="absolute bottom-8 left-0 z-50">
                   <ColorPicker
                     currentColor={note.color}
                     onSelectColor={(hex) => {
@@ -286,7 +281,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                   e.stopPropagation();
                   setShowSpacePicker(!showSpacePicker);
                 }}
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-stone-700 transition hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-200 dark:hover:bg-white/10 dark:hover:text-white"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-stone-700 transition hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-200 dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <FolderInput className="w-3.5 h-3.5" />
               </button>
@@ -301,7 +296,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                   />
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute bottom-11 left-0 z-50 w-48 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl shadow-lg p-1.5 text-xs text-stone-800 dark:text-stone-200 max-h-56 overflow-y-auto"
+                    className="absolute bottom-8 left-0 z-50 w-48 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl shadow-lg p-1.5 text-xs text-stone-800 dark:text-stone-200 max-h-56 overflow-y-auto"
                   >
                     <div className="px-2 py-1 font-semibold text-stone-400 dark:text-stone-500 uppercase text-[10px] tracking-wider">
                       Move to space
@@ -339,9 +334,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
               )}
             </div>
           )}
-        </div>
 
-        <div className="flex items-center gap-1">
           <button
             type="button"
             title={note.isArchived ? 'Unarchive' : 'Archive'}
@@ -350,7 +343,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
               e.stopPropagation();
               onArchiveToggle(note);
             }}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-stone-700 transition hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-200 dark:hover:bg-white/10 dark:hover:text-white"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-stone-700 transition hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-200 dark:hover:bg-white/10 dark:hover:text-white"
           >
             <Archive className="w-3.5 h-3.5" />
           </button>
@@ -365,7 +358,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                   onDelete(note);
                 }
               }}
-              className="flex h-10 w-10 items-center justify-center rounded-lg text-stone-700 transition hover:bg-red-50 hover:text-red-600 focus-visible:opacity-100 dark:text-stone-200 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-stone-700 transition hover:bg-red-50 hover:text-red-600 focus-visible:opacity-100 dark:text-stone-200 dark:hover:bg-red-950/40 dark:hover:text-red-400"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>

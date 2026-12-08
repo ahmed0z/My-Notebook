@@ -248,7 +248,7 @@ export const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
   );
 
   return (
-    <div className="space-y-1.5 w-full">
+    <div className="pt-1.5 space-y-1.5 w-full">
       {items.map((it, idx) => (
         <ChecklistItemRow
           key={it.id}

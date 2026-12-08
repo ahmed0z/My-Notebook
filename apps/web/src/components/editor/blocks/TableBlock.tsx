@@ -1498,7 +1498,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
       onPaste={handlePaste}
       onCopy={handleContainerCopy}
       onCut={handleContainerCut}
-      className="relative w-full my-0.5 group/table select-none"
+      className="relative w-full my-0 group/table select-none"
     >
       {/* Horizontal scroll container */}
       <div className="w-full overflow-x-auto custom-scrollbar">
@@ -1507,7 +1507,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
             setHoveredRow(null);
             setHoveredCol(null);
           }}
-          className={`relative inline-block pt-3 pl-4 pr-5 pb-1.5 ${
+          className={`relative inline-block pt-1.5 pl-4 pr-5 pb-1.5 ${
             fitToWidth ? 'min-w-full' : ''
           }`}
         >
