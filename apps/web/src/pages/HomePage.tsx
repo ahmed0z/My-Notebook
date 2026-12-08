@@ -1,11 +1,30 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { NoteDto, SpaceDto } from '@notebook/shared';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  NoteDto,
+  SpaceDto,
+  CalendarSummaryResponse,
+  formatDailyNoteTitle,
+  getTodayIsoDate,
+  parseDailyNoteTitle,
+} from '@notebook/shared';
 import { ApiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { NoteGrid } from '../components/NoteGrid';
 import { QuickCaptureBar } from '../components/QuickCaptureBar';
+import { CalendarFilterBar } from '../components/notes/CalendarFilterBar';
 import { Header } from '../components/Header';
 import { Loader2 } from 'lucide-react';
+
+function toLocalIsoDate(timestamp: string): string | null {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 export interface HomePageProps {
   onSelectNote: (note: NoteDto) => void;
@@ -43,6 +62,11 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [internalLoading, setInternalLoading] = useState(true);
   const [searchResults, setSearchResults] = useState<NoteDto[] | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [selectedDateIso, setSelectedDateIso] = useState<string | null>(null);
+  const [calendarMonthIso, setCalendarMonthIso] = useState<string>(() => getTodayIsoDate().slice(0, 7));
+  const [calendarSummary, setCalendarSummary] = useState<CalendarSummaryResponse | null>(null);
+  const [dueTaskNoteIds, setDueTaskNoteIds] = useState<Set<string>>(() => new Set());
+  const [isCreatingDailyNote, setIsCreatingDailyNote] = useState(false);
 
   const isControlled = externalNotes !== undefined;
   const notes = isControlled ? externalNotes : internalNotes;
@@ -69,6 +93,42 @@ export const HomePage: React.FC<HomePageProps> = ({
       loadNotes();
     }
   }, [isControlled, loadNotes]);
+
+  const loadCalendarSummary = useCallback(async (monthIso: string) => {
+    try {
+      const summary = await ApiClient.getCalendarSummary(monthIso);
+      setCalendarSummary(summary);
+    } catch (err) {
+      console.error('Failed to load calendar summary', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCalendarSummary(calendarMonthIso);
+  }, [calendarMonthIso, notes, loadCalendarSummary]);
+
+  useEffect(() => {
+    if (!selectedDateIso) {
+      setDueTaskNoteIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    ApiClient.getDueTasks(selectedDateIso)
+      .then((items) => {
+        if (!cancelled) {
+          setDueTaskNoteIds(new Set(items.map((item) => item.noteId)));
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load due tasks', err);
+        if (!cancelled) {
+          setDueTaskNoteIds(new Set());
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDateIso]);
 
   const handleSearch = useCallback(async (q: string) => {
     const trimmed = q.trim();
@@ -179,8 +239,80 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
   };
 
+  const handleCreateDailyNote = async (isoDate: string) => {
+    if (isCreatingDailyNote) {
+      return;
+    }
+    try {
+      setIsCreatingDailyNote(true);
+      const title = formatDailyNoteTitle(isoDate);
+      const newNote = await ApiClient.createNote(title, undefined, activeSpaceId);
+      const taskTableContent = {
+        columns: ['Task'],
+        rows: [
+          {
+            id: crypto.randomUUID(),
+            checked: false,
+            cells: [''],
+            dueDate: isoDate,
+          },
+        ],
+      };
+      const createdBlock = await ApiClient.addBlock(
+        newNote.id,
+        'task_table',
+        JSON.stringify(taskTableContent),
+        0
+      );
+      const noteWithBlock: NoteDto = {
+        ...newNote,
+        blocks: [createdBlock],
+      };
+      if (!isControlled) {
+        setInternalNotes((prev) => [noteWithBlock, ...prev]);
+      }
+      if (onNoteCreated) {
+        onNoteCreated(noteWithBlock);
+      }
+      await loadCalendarSummary(calendarMonthIso);
+      onSelectNote(noteWithBlock);
+    } catch (err) {
+      console.error('Failed to create daily note', err);
+    } finally {
+      setIsCreatingDailyNote(false);
+    }
+  };
+
   const activeSpace = activeSpaceId ? spaces.find(s => s.id === activeSpaceId) : null;
-  const filteredNotes = activeSpaceId ? notes.filter(n => n.spaceId === activeSpaceId) : notes;
+  const spaceFilteredNotes = activeSpaceId ? notes.filter(n => n.spaceId === activeSpaceId) : notes;
+
+  const existingDailyNote = useMemo(() => {
+    if (!selectedDateIso) {
+      return null;
+    }
+    return notes.find((n) => !n.isArchived && parseDailyNoteTitle(n.title) === selectedDateIso) ?? null;
+  }, [notes, selectedDateIso]);
+
+  const filteredNotes = useMemo(() => {
+    if (!selectedDateIso) {
+      return spaceFilteredNotes;
+    }
+    return spaceFilteredNotes.filter((n) => {
+      if (n.isArchived) {
+        return false;
+      }
+      if (parseDailyNoteTitle(n.title) === selectedDateIso) {
+        return true;
+      }
+      if (dueTaskNoteIds.has(n.id)) {
+        return true;
+      }
+      return (
+        toLocalIsoDate(n.createdAt) === selectedDateIso ||
+        toLocalIsoDate(n.updatedAt) === selectedDateIso
+      );
+    });
+  }, [spaceFilteredNotes, selectedDateIso, dueTaskNoteIds]);
 
   return (
     <div className="min-h-screen bg-notebook-canvas [background-image:var(--glow)] bg-fixed pb-20 text-notebook-ink transition-colors">
@@ -197,6 +329,17 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[1160px] px-4 pb-12 pt-2 sm:px-6 sm:pt-3 lg:px-8">
         <QuickCaptureBar onCreate={handleCreate} />
+        <CalendarFilterBar
+          selectedDateIso={selectedDateIso}
+          onSelectDate={setSelectedDateIso}
+          monthIso={calendarMonthIso}
+          onChangeMonth={setCalendarMonthIso}
+          summary={calendarSummary}
+          existingDailyNote={existingDailyNote}
+          onOpenDailyNote={onSelectNote}
+          onCreateDailyNote={handleCreateDailyNote}
+          isCreatingDailyNote={isCreatingDailyNote}
+        />
 
         {loading || searchLoading ? (
           <div className="flex flex-col items-center justify-center gap-2 py-20 text-notebook-muted">
@@ -240,7 +383,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                 onDeleteNote={handleDelete}
                 spaces={spaces}
                 onMoveNote={onMoveNote}
-                emptyMessage={activeSpace ? `No notes in "${activeSpace.name}" yet` : undefined}
+                emptyMessage={
+                  selectedDateIso
+                    ? `No notes for ${formatDailyNoteTitle(selectedDateIso)}`
+                    : activeSpace
+                      ? `No notes in "${activeSpace.name}" yet`
+                      : undefined
+                }
               />
             </section>
           </>
