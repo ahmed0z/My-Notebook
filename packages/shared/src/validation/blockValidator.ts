@@ -1,5 +1,6 @@
 import { BlockType } from '../types/block.js';
 import { BG_COLOR_OPTIONS, TEXT_COLOR_OPTIONS } from '../formatting/colors.js';
+import { isValidIsoDate } from '../utils/dailyDate.js';
 
 export const MAX_BLOCK_DEPTH = 10;
 export const MIN_COLUMNS_LEFT_RATIO = 0.2;
@@ -76,6 +77,97 @@ export function validateCellBackgrounds(
     }
   }
 
+  return { valid: true };
+}
+
+/**
+ * Validates the content payload of a `task_table` block.
+ */
+export function validateTaskTableBlock(
+  c: Record<string, unknown>
+): { valid: boolean; error?: string } {
+  if (!Array.isArray(c.columns) || c.columns.length === 0) {
+    return { valid: false, error: 'Task table block requires a non-empty columns array' };
+  }
+  for (const col of c.columns) {
+    if (typeof col !== 'string') {
+      return { valid: false, error: 'Task table columns must be strings' };
+    }
+  }
+  if (!Array.isArray(c.rows)) {
+    return { valid: false, error: 'Task table block requires rows array' };
+  }
+  const expectedColCount = c.columns.length;
+  for (let ri = 0; ri < c.rows.length; ri++) {
+    const row = c.rows[ri];
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      return { valid: false, error: 'Each task table row must be a non-null object' };
+    }
+    const r = row as Record<string, unknown>;
+    if (typeof r.id !== 'string' || r.id.trim().length === 0) {
+      return { valid: false, error: 'Task table row id must be a non-empty string' };
+    }
+    if (typeof r.checked !== 'boolean') {
+      return { valid: false, error: 'Task table row checked must be a boolean' };
+    }
+    if (!Array.isArray(r.cells)) {
+      return { valid: false, error: 'Task table row cells must be an array' };
+    }
+    if (r.cells.length !== expectedColCount) {
+      return {
+        valid: false,
+        error: `Task table row cells length (${r.cells.length}) does not match columns length (${expectedColCount})`,
+      };
+    }
+    for (const cell of r.cells) {
+      if (typeof cell !== 'string') {
+        return { valid: false, error: 'Task table cell values must be strings' };
+      }
+    }
+    if (typeof r.dueDate !== 'string' || !isValidIsoDate(r.dueDate)) {
+      return { valid: false, error: 'Task table row dueDate must be a valid YYYY-MM-DD date' };
+    }
+    if (r.cellRuns !== undefined) {
+      if (!Array.isArray(r.cellRuns)) {
+        return { valid: false, error: 'Task table row cellRuns must be an array' };
+      }
+      if (r.cellRuns.length !== expectedColCount) {
+        return {
+          valid: false,
+          error: `Task table row cellRuns length (${r.cellRuns.length}) does not match columns length (${expectedColCount})`,
+        };
+      }
+      for (let ci = 0; ci < expectedColCount; ci++) {
+        const entry = r.cellRuns[ci];
+        if (entry === null || entry === undefined) {
+          continue;
+        }
+        const cellRunsRes = validateRuns(
+          entry,
+          (r.cells[ci] as string).length,
+          `Task table row[${ri}].cellRuns[${ci}]`
+        );
+        if (!cellRunsRes.valid) {
+          return cellRunsRes;
+        }
+      }
+    }
+  }
+  if (c.columnWidths !== undefined) {
+    if (!Array.isArray(c.columnWidths)) {
+      return { valid: false, error: 'Task table columnWidths must be an array' };
+    }
+    for (const w of c.columnWidths) {
+      if (typeof w !== 'number' || !Number.isFinite(w) || w <= 0) {
+        return { valid: false, error: 'Task table column widths must be positive numbers' };
+      }
+    }
+  }
+  for (const flag of ['hasHeaderRow', 'fitToWidth'] as const) {
+    if (c[flag] !== undefined && typeof c[flag] !== 'boolean') {
+      return { valid: false, error: `Task table ${flag} must be a boolean` };
+    }
+  }
   return { valid: true };
 }
 
@@ -280,6 +372,10 @@ export function validateBlockContent(
       }
     }
     return { valid: true };
+  }
+
+  if (type === 'task_table') {
+    return validateTaskTableBlock(c);
   }
 
   if (type === 'image') {

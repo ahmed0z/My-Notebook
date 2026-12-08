@@ -34,7 +34,7 @@ export interface StyleRun extends InlineStyle {
   end: number;
 }
 
-export type BlockType = 'text' | 'checklist' | 'table' | 'image' | 'toggle' | 'columns';
+export type BlockType = 'text' | 'checklist' | 'table' | 'task_table' | 'image' | 'toggle' | 'columns';
 
 export type NestedBlockType = Exclude<BlockType, 'columns'>;
 
@@ -68,6 +68,22 @@ export interface TableBlockContent {
   cellBackgrounds?: Record<string, BgColorToken>;
 }
 
+export interface TaskTableRow {
+  id: string;
+  checked: boolean;
+  cells: string[];
+  dueDate: string;
+  cellRuns?: (StyleRun[] | undefined)[];
+}
+
+export interface TaskTableBlockContent {
+  columns: string[];
+  rows: TaskTableRow[];
+  columnWidths?: number[];
+  hasHeaderRow?: boolean;
+  fitToWidth?: boolean;
+}
+
 export interface ToggleBlockContent {
   title: string;
   isOpen: boolean;
@@ -78,6 +94,7 @@ export type NestedBlockContent =
   | TextBlockContent
   | ChecklistBlockContent
   | TableBlockContent
+  | TaskTableBlockContent
   | ImageBlockContent
   | ToggleBlockContent;
 
