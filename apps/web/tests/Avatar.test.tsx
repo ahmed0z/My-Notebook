@@ -4,36 +4,23 @@ import { describe, it, expect } from 'vitest';
 import { Avatar, GEOMETRIC_AVATAR_PRESETS } from '../src/components/Avatar';
 
 describe('Avatar', () => {
-  it('exports 12 geometric avatar presets with shape:<id> values', () => {
-    expect(GEOMETRIC_AVATAR_PRESETS).toHaveLength(12);
+  it('exports 5 human, animal, and fruit avatar presets with shape:<id> values', () => {
+    expect(GEOMETRIC_AVATAR_PRESETS).toHaveLength(5);
     const ids = GEOMETRIC_AVATAR_PRESETS.map((p) => p.id);
-    expect(ids).toEqual([
-      'orb',
-      'prism',
-      'wave',
-      'hex',
-      'arch',
-      'grid',
-      'ring',
-      'kite',
-      'aurora',
-      'cube',
-      'bloom',
-      'crest',
-    ]);
+    expect(ids).toEqual(['person', 'cat', 'fox', 'apple', 'lemon']);
     for (const preset of GEOMETRIC_AVATAR_PRESETS) {
       expect(preset.value).toBe(`shape:${preset.id}`);
       expect(preset.label.length).toBeGreaterThan(0);
     }
   });
 
-  it('renders an svg with data-testid="avatar-shape-orb" when avatarUrl="shape:orb"', () => {
-    render(<Avatar avatarUrl="shape:orb" username="alice" />);
-    const svg = screen.getByTestId('avatar-shape-orb');
+  it('renders an svg with data-testid="avatar-shape-person" when avatarUrl="shape:person"', () => {
+    render(<Avatar avatarUrl="shape:person" username="alice" />);
+    const svg = screen.getByTestId('avatar-shape-person');
     expect(svg.tagName.toLowerCase()).toBe('svg');
   });
 
-  it('renders distinct svg elements for all 12 geometric shape presets', () => {
+  it('renders distinct svg elements for all 5 shape presets', () => {
     for (const preset of GEOMETRIC_AVATAR_PRESETS) {
       const { unmount } = render(<Avatar avatarUrl={preset.value} username="alice" />);
       const svg = screen.getByTestId(`avatar-shape-${preset.id}`);

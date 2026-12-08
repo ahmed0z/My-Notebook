@@ -119,10 +119,10 @@ describe('SettingsPage', () => {
     expect(localStorage.getItem('notebook_default_view')).toBe('compact');
   });
 
-  it('renders 12 geometric shape avatar preset buttons instead of emoji presets', () => {
+  it('renders 5 human, animal, and fruit avatar preset buttons instead of emoji presets', () => {
     render(<SettingsPage onBack={vi.fn()} />);
 
-    const expectedIds = ['orb', 'prism', 'wave', 'hex', 'arch', 'grid', 'ring', 'kite', 'aurora', 'cube', 'bloom', 'crest'];
+    const expectedIds = ['person', 'cat', 'fox', 'apple', 'lemon'];
     for (const id of expectedIds) {
       const btn = screen.getByTestId(`avatar-preset-${id}`);
       expect(btn).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe('SettingsPage', () => {
       token: 'new-token-123',
       username: 'alice_updated',
       email: 'alice_new@example.com',
-      avatarUrl: 'shape:orb',
+      avatarUrl: 'shape:person',
     });
 
     render(<SettingsPage onBack={vi.fn()} />);
@@ -147,9 +147,9 @@ describe('SettingsPage', () => {
     const usernameInput = screen.getByRole('textbox', { name: 'Username' }) as HTMLInputElement;
     expect(usernameInput.value).toBe('alice_admin');
 
-    // Select geometric shape avatar
-    const orbBtn = screen.getByTestId('avatar-preset-orb');
-    fireEvent.click(orbBtn);
+    // Select avatar preset
+    const personBtn = screen.getByTestId('avatar-preset-person');
+    fireEvent.click(personBtn);
 
     // Change username and email
     fireEvent.change(usernameInput, { target: { value: 'alice_updated' } });
@@ -160,7 +160,7 @@ describe('SettingsPage', () => {
     await waitFor(() => {
       expect(updateProfileSpy).toHaveBeenCalledWith({
         username: 'alice_updated',
-        avatarUrl: 'shape:orb',
+        avatarUrl: 'shape:person',
         email: 'alice_new@example.com',
       });
       expect(screen.getByTestId('profile-message')).toHaveTextContent(/profile updated successfully/i);

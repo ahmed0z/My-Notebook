@@ -7,18 +7,11 @@ export interface GeometricAvatarPreset {
 }
 
 export const GEOMETRIC_AVATAR_PRESETS: GeometricAvatarPreset[] = [
-  { id: 'orb', value: 'shape:orb', label: 'Orb' },
-  { id: 'prism', value: 'shape:prism', label: 'Prism' },
-  { id: 'wave', value: 'shape:wave', label: 'Wave' },
-  { id: 'hex', value: 'shape:hex', label: 'Hex' },
-  { id: 'arch', value: 'shape:arch', label: 'Arch' },
-  { id: 'grid', value: 'shape:grid', label: 'Grid' },
-  { id: 'ring', value: 'shape:ring', label: 'Ring' },
-  { id: 'kite', value: 'shape:kite', label: 'Kite' },
-  { id: 'aurora', value: 'shape:aurora', label: 'Aurora' },
-  { id: 'cube', value: 'shape:cube', label: 'Cube' },
-  { id: 'bloom', value: 'shape:bloom', label: 'Bloom' },
-  { id: 'crest', value: 'shape:crest', label: 'Crest' },
+  { id: 'person', value: 'shape:person', label: 'Person' },
+  { id: 'cat', value: 'shape:cat', label: 'Cat' },
+  { id: 'fox', value: 'shape:fox', label: 'Fox' },
+  { id: 'apple', value: 'shape:apple', label: 'Apple' },
+  { id: 'lemon', value: 'shape:lemon', label: 'Lemon' },
 ];
 
 const SHAPE_IDS = new Set(GEOMETRIC_AVATAR_PRESETS.map((preset) => preset.id));
@@ -54,175 +47,91 @@ function getShapeId(value: string): string | null {
 
 function renderShapeContent(shapeId: string, uid: string): React.ReactNode {
   const gradId = `${uid}-${shapeId}-grad`;
-  const accentId = `${uid}-${shapeId}-accent`;
 
   switch (shapeId) {
-    case 'orb':
-      return (
-        <>
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#6366F1" />
-              <stop offset="100%" stopColor="#06B6D4" />
-            </linearGradient>
-            <radialGradient id={accentId} cx="35%" cy="30%" r="60%">
-              <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.1" />
-            </radialGradient>
-          </defs>
-          <rect width="40" height="40" fill={`url(#${gradId})`} />
-          <circle cx="20" cy="20" r="11" fill={`url(#${accentId})`} />
-          <circle cx="25" cy="24" r="5" fill="#FFFFFF" fillOpacity="0.28" />
-        </>
-      );
-    case 'prism':
-      return (
-        <>
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#F59E0B" />
-              <stop offset="100%" stopColor="#EF4444" />
-            </linearGradient>
-          </defs>
-          <rect width="40" height="40" fill={`url(#${gradId})`} />
-          <polygon points="20,6 34,31 6,31" fill="#FEF3C7" fillOpacity="0.9" />
-          <polygon points="20,6 34,31 20,31" fill="#FDE68A" fillOpacity="0.55" />
-        </>
-      );
-    case 'wave':
-      return (
-        <>
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#0F766E" />
-              <stop offset="100%" stopColor="#2DD4BF" />
-            </linearGradient>
-          </defs>
-          <rect width="40" height="40" fill={`url(#${gradId})`} />
-          <path d="M0 24C8 17 14 29 22 22C29 16 34 25 40 20V40H0V24Z" fill="#CCFBF1" fillOpacity="0.7" />
-          <path d="M0 30C9 24 16 34 25 28C32 24 36 30 40 27V40H0V30Z" fill="#FFFFFF" fillOpacity="0.45" />
-        </>
-      );
-    case 'hex':
+    case 'person':
       return (
         <>
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor="#3B82F6" />
-              <stop offset="100%" stopColor="#8B5CF6" />
+              <stop offset="100%" stopColor="#6366F1" />
             </linearGradient>
           </defs>
           <rect width="40" height="40" fill={`url(#${gradId})`} />
-          <polygon points="20,7 31,13.5 31,26.5 20,33 9,26.5 9,13.5" fill="#EDE9FE" fillOpacity="0.9" />
-          <polygon points="20,13 26,16.5 26,23.5 20,27 14,23.5 14,16.5" fill="#6366F1" fillOpacity="0.8" />
+          <circle cx="20" cy="14.5" r="6" fill="#EFF6FF" />
+          <path d="M9 36C9 28.82 13.925 23.5 20 23.5C26.075 23.5 31 28.82 31 36" fill="#DBEAFE" />
         </>
       );
-    case 'arch':
-      return (
-        <>
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#D97706" />
-              <stop offset="100%" stopColor="#92400E" />
-            </linearGradient>
-          </defs>
-          <rect width="40" height="40" fill={`url(#${gradId})`} />
-          <path d="M10 35V20C10 14.477 14.477 10 20 10C25.523 10 30 14.477 30 20V35H24V20C24 17.791 22.209 16 20 16C17.791 16 16 17.791 16 20V35H10Z" fill="#FEF3C7" />
-          <circle cx="20" cy="24" r="3" fill="#FDE68A" />
-        </>
-      );
-    case 'grid':
-      return (
-        <>
-          <rect width="40" height="40" fill="#1E293B" />
-          <rect x="6" y="6" width="12" height="12" rx="3" fill="#38BDF8" />
-          <rect x="22" y="6" width="12" height="12" rx="3" fill="#818CF8" />
-          <rect x="6" y="22" width="12" height="12" rx="3" fill="#34D399" />
-          <rect x="22" y="22" width="12" height="12" rx="3" fill="#FBBF24" />
-        </>
-      );
-    case 'ring':
-      return (
-        <>
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#EC4899" />
-              <stop offset="100%" stopColor="#F43F5E" />
-            </linearGradient>
-          </defs>
-          <rect width="40" height="40" fill={`url(#${gradId})`} />
-          <circle cx="20" cy="20" r="11" stroke="#FCE7F3" strokeWidth="4.5" fill="none" />
-          <circle cx="20" cy="20" r="4" fill="#FFFFFF" />
-        </>
-      );
-    case 'kite':
-      return (
-        <>
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#10B981" />
-              <stop offset="100%" stopColor="#0284C7" />
-            </linearGradient>
-          </defs>
-          <rect width="40" height="40" fill={`url(#${gradId})`} />
-          <polygon points="20,6 33,20 20,34 7,20" fill="#ECFDF5" fillOpacity="0.92" />
-          <polygon points="20,6 33,20 20,20" fill="#A7F3D0" />
-        </>
-      );
-    case 'aurora':
-      return (
-        <>
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="40" x2="40" y2="0" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#312E81" />
-              <stop offset="50%" stopColor="#7C3AED" />
-              <stop offset="100%" stopColor="#10B981" />
-            </linearGradient>
-          </defs>
-          <rect width="40" height="40" fill={`url(#${gradId})`} />
-          <path d="M-2 26C8 14 18 28 28 14C33 8 38 11 42 14V40H-2V26Z" fill="#6EE7B7" fillOpacity="0.45" />
-          <circle cx="29" cy="11" r="3" fill="#FDE68A" />
-        </>
-      );
-    case 'cube':
-      return (
-        <>
-          <rect width="40" height="40" fill="#292524" />
-          <polygon points="20,7 32,14 20,21 8,14" fill="#FBBF24" />
-          <polygon points="8,14 20,21 20,34 8,27" fill="#D97706" />
-          <polygon points="32,14 20,21 20,34 32,27" fill="#F59E0B" />
-        </>
-      );
-    case 'bloom':
+    case 'cat':
       return (
         <>
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor="#FB7185" />
-              <stop offset="100%" stopColor="#C084FC" />
+              <stop offset="100%" stopColor="#F472B6" />
             </linearGradient>
           </defs>
           <rect width="40" height="40" fill={`url(#${gradId})`} />
-          <circle cx="20" cy="13" r="6" fill="#FFF1F2" fillOpacity="0.85" />
-          <circle cx="27" cy="20" r="6" fill="#FFF1F2" fillOpacity="0.75" />
-          <circle cx="20" cy="27" r="6" fill="#FFF1F2" fillOpacity="0.85" />
-          <circle cx="13" cy="20" r="6" fill="#FFF1F2" fillOpacity="0.75" />
-          <circle cx="20" cy="20" r="4" fill="#FDE047" />
+          <polygon points="10,19 12,9 18,14" fill="#FFF1F2" />
+          <polygon points="30,19 28,9 22,14" fill="#FFF1F2" />
+          <ellipse cx="20" cy="22.5" rx="10.5" ry="9" fill="#FFF1F2" />
+          <circle cx="16.2" cy="21" r="1.4" fill="#1F2937" />
+          <circle cx="23.8" cy="21" r="1.4" fill="#1F2937" />
+          <polygon points="20,24.8 18.4,23 21.6,23" fill="#FB7185" />
+          <path d="M17.5 26.2C18.4 27.2 19.6 27.2 20 26.2C20.4 27.2 21.6 27.2 22.5 26.2" stroke="#1F2937" strokeWidth="1.2" strokeLinecap="round" fill="none" />
         </>
       );
-    case 'crest':
+    case 'fox':
+      return (
+        <>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#1E293B" />
+              <stop offset="100%" stopColor="#0F766E" />
+            </linearGradient>
+          </defs>
+          <rect width="40" height="40" fill={`url(#${gradId})`} />
+          <polygon points="10,20 11,9 18,15" fill="#F97316" />
+          <polygon points="30,20 29,9 22,15" fill="#F97316" />
+          <path d="M10 20L20 32L30 20L25 14H15L10 20Z" fill="#FB923C" />
+          <path d="M10 20L20 32L17 22L10 20Z" fill="#FFF7ED" />
+          <path d="M30 20L20 32L23 22L30 20Z" fill="#FFF7ED" />
+          <circle cx="16.5" cy="20.5" r="1.3" fill="#1C1917" />
+          <circle cx="23.5" cy="20.5" r="1.3" fill="#1C1917" />
+          <circle cx="20" cy="30" r="1.8" fill="#1C1917" />
+        </>
+      );
+    case 'apple':
+      return (
+        <>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#10B981" />
+              <stop offset="100%" stopColor="#0D9488" />
+            </linearGradient>
+          </defs>
+          <rect width="40" height="40" fill={`url(#${gradId})`} />
+          <path d="M20 12.5C20 9.5 22 7.5 24.5 7" stroke="#FEF3C7" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+          <path d="M20.5 11C22.5 8 26.5 8 27.5 10.5C25 12 22 12 20.5 11Z" fill="#A7F3D0" />
+          <path d="M20 14.5C17.2 12.5 11.5 13.5 11.5 20.5C11.5 27.5 16 32.5 19.2 32.5C19.8 32.5 20 32.1 20 32.1C20 32.1 20.2 32.5 20.8 32.5C24 32.5 28.5 27.5 28.5 20.5C28.5 13.5 22.8 12.5 20 14.5Z" fill="#EF4444" />
+          <path d="M15 17.5C14.2 19 14.2 21.5 14.8 23" stroke="#FCA5A5" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+        </>
+      );
+    case 'lemon':
     default:
       return (
         <>
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#0EA5E9" />
-              <stop offset="100%" stopColor="#1D4ED8" />
+              <stop offset="0%" stopColor="#7C3AED" />
+              <stop offset="100%" stopColor="#4F46E5" />
             </linearGradient>
           </defs>
           <rect width="40" height="40" fill={`url(#${gradId})`} />
-          <path d="M9 11H31V21C31 27.5 25.5 32 20 34C14.5 32 9 27.5 9 21V11Z" fill="#EFF6FF" fillOpacity="0.9" />
-          <path d="M20 14L25 22H15L20 14Z" fill="#2563EB" />
+          <path d="M24 12C26.5 8.5 30 9 30.5 11.5C28.5 13 25.5 13 24 12Z" fill="#6EE7B7" />
+          <path d="M11 26C9.5 23.5 11.5 17 16.5 13.5C21.5 10 27.5 10.5 29.5 13.5C31.5 16.5 28.5 23 23.5 26.5C18.5 30 12.5 28.5 11 26Z" fill="#FDE047" />
+          <path d="M15.5 17.5C17 16 19 15 21 14.8" stroke="#FEF9C3" strokeWidth="1.6" strokeLinecap="round" fill="none" />
         </>
       );
   }

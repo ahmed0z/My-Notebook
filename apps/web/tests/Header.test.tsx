@@ -61,12 +61,12 @@ describe('Header', () => {
       <Header
         onSearch={vi.fn()}
         username="alice"
-        avatarUrl="shape:orb"
+        avatarUrl="shape:person"
         onLogout={vi.fn()}
       />
     );
 
-    const svg = screen.getByTestId('avatar-shape-orb');
+    const svg = screen.getByTestId('avatar-shape-person');
     expect(svg.tagName.toLowerCase()).toBe('svg');
   });
 
