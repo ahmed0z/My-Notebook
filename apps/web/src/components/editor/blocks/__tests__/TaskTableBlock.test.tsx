@@ -93,7 +93,7 @@ describe('TaskTableBlock', () => {
     const onChange = vi.fn();
     renderWithTheme(<TaskTableBlock content={makeContent()} onChange={onChange} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /add row/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^add row$/i }));
     expect(onChange).toHaveBeenCalledTimes(1);
     const updated = onChange.mock.calls[0][0] as TaskTableBlockContent;
     expect(updated.rows).toHaveLength(2);

@@ -7,7 +7,7 @@ import {
   formatDailyNoteTitle,
   getTodayIsoDate,
 } from '@notebook/shared';
-import { Calendar, Check, ExternalLink, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
+import { Calendar, Check, ExternalLink, GripVertical, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
 import { CellNavDirection, TableCell, TableCellHandle } from './TableCell';
 import { ColumnActionMenu, RowActionMenu, TableOptionsMenu } from './TableContextMenus';
@@ -39,8 +39,8 @@ function createRowId(): string {
 }
 
 const DEFAULT_MIDDLE_COL_WIDTH = 240;
-const MIN_COL_WIDTH = 64;
-const MAX_COL_WIDTH = 560;
+const MIN_COL_WIDTH = 60;
+const MAX_COL_WIDTH = 800;
 const DEFAULT_DUE_DATE_COL_WIDTH = 124;
 const DEFAULT_CHECKBOX_COL_WIDTH = 52;
 const CELL_BORDER_CLASS = 'border-b border-r border-notebook-line';
@@ -48,9 +48,9 @@ const HEADER_BG_CLASS = 'bg-notebook-soft';
 const SELECTED_CELL_FILL = 'bg-[#2383E2]/12 dark:bg-[#2383E2]/20';
 
 type ActiveMenu =
-  | { type: 'row'; index: number }
-  | { type: 'col'; index: number }
-  | { type: 'table' }
+  | { type: 'row'; index: number; top: number; left: number }
+  | { type: 'col'; index: number; top: number; left: number }
+  | { type: 'options'; top: number; left: number }
   | null;
 
 /**
@@ -121,6 +121,18 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
     return () => {
       window.removeEventListener('mouseup', handleDocMouseUp);
       document.removeEventListener('mousedown', handleDocMouseDown);
+    };
+  }, []);
+
+  const getRelativeAnchor = useCallback((el: HTMLElement): { top: number; left: number } => {
+    const containerRect = containerRef.current?.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    if (!containerRect) {
+      return { top: 0, left: 0 };
+    }
+    return {
+      top: Math.round(elRect.bottom - containerRect.top + 4),
+      left: Math.round(elRect.left - containerRect.left),
     };
   }, []);
 
@@ -559,47 +571,6 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                       aria-label="Done"
                       className={`relative px-2 py-2 text-center font-medium text-notebook-muted ${HEADER_BG_CLASS} ${CELL_BORDER_CLASS} rounded-tl-[9px]`}
                     >
-                      <button
-                        type="button"
-                        aria-label="Task table options"
-                        title="Table options"
-                        onMouseDown={(e) => e.stopPropagation()}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveMenu(activeMenu?.type === 'table' ? null : { type: 'table' });
-                        }}
-                        className="absolute -top-2 -left-2 z-30 flex items-center justify-center w-5 h-5 rounded-full bg-notebook-solid border border-notebook-line shadow-sm text-notebook-muted hover:text-notebook-ink opacity-0 group-hover/task-table:opacity-100 focus:opacity-100 transition-opacity"
-                      >
-                        <MoreHorizontal className="w-3 h-3" />
-                      </button>
-                      {activeMenu?.type === 'table' && (
-                        <TableOptionsMenu
-                          hasHeaderRow={true}
-                          hasHeaderColumn={false}
-                          fitToWidth={fitToWidth}
-                          onToggleHeaderRow={() => undefined}
-                          onToggleHeaderColumn={() => undefined}
-                          onToggleFitToWidth={() => {
-                            onChange({ ...content, fitToWidth: !fitToWidth });
-                            setActiveMenu(null);
-                          }}
-                          onCopyTable={() => {
-                            const tsv = serializeSelectedOrFullTsv();
-                            if (navigator.clipboard?.writeText) {
-                              void navigator.clipboard.writeText(tsv).catch(() => undefined);
-                            }
-                            setActiveMenu(null);
-                          }}
-                          onClearTable={() => {
-                            emitUpdate(
-                              columns,
-                              rows.map((r) => ({ ...r, cells: columns.map(() => ''), cellRuns: undefined })),
-                            );
-                            setActiveMenu(null);
-                          }}
-                          onClose={() => setActiveMenu(null)}
-                        />
-                      )}
                       <span className="sr-only">Done</span>
                       <div
                         role="separator"
@@ -640,53 +611,38 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           } ${isSelected ? SELECTED_CELL_FILL : ''}`}
                         >
                           {showColPill && (
-                            <div className="relative">
-                              <button
-                                type="button"
-                                aria-label="Column options"
-                                title="Click for column options"
-                                onMouseDown={(e) => e.stopPropagation()}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedRange({
-                                    start: { row: -1, col: colIndex },
-                                    end: { row: Math.max(-1, rows.length - 1), col: colIndex },
-                                  });
-                                  setActiveMenu(
-                                    activeMenu?.type === 'col' && activeMenu.index === colIndex
-                                      ? null
-                                      : { type: 'col', index: colIndex },
-                                  );
-                                }}
-                                className={`group/col-handle absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+                            <button
+                              type="button"
+                              aria-label="Column options"
+                              title="Click for column options"
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const pos = getRelativeAnchor(e.currentTarget);
+                                setSelectedRange({
+                                  start: { row: -1, col: colIndex },
+                                  end: { row: Math.max(-1, rows.length - 1), col: colIndex },
+                                });
+                                setActiveMenu(
                                   activeMenu?.type === 'col' && activeMenu.index === colIndex
-                                    ? 'h-3 w-4 rounded-[3px] opacity-100'
-                                    : 'h-1.5 w-3 hover:h-3 hover:w-4 hover:rounded-[3px] opacity-100'
+                                    ? null
+                                    : { type: 'col', index: colIndex, top: pos.top, left: pos.left },
+                                );
+                              }}
+                              className={`group/col-handle absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+                                activeMenu?.type === 'col' && activeMenu.index === colIndex
+                                  ? 'h-3 w-4 rounded-[3px] opacity-100'
+                                  : 'h-1.5 w-3 hover:h-3 hover:w-4 hover:rounded-[3px] opacity-100'
+                              }`}
+                            >
+                              <MoreHorizontal
+                                className={`w-2.5 h-2.5 transition-opacity duration-150 ${
+                                  activeMenu?.type === 'col' && activeMenu.index === colIndex
+                                    ? 'opacity-100'
+                                    : 'opacity-0 group-hover/col-handle:opacity-100'
                                 }`}
-                              >
-                                <MoreHorizontal
-                                  className={`w-2.5 h-2.5 transition-opacity duration-150 ${
-                                    activeMenu?.type === 'col' && activeMenu.index === colIndex
-                                      ? 'opacity-100'
-                                      : 'opacity-0 group-hover/col-handle:opacity-100'
-                                  }`}
-                                />
-                              </button>
-                              {activeMenu?.type === 'col' && activeMenu.index === colIndex && (
-                                <ColumnActionMenu
-                                  colIndex={colIndex}
-                                  canDelete={columns.length > 1}
-                                  onInsertLeft={() => handleInsertColumnAt(colIndex)}
-                                  onInsertRight={() => handleInsertColumnAt(colIndex + 1)}
-                                  onDuplicate={() => handleDuplicateColumn(colIndex)}
-                                  onSortAsc={() => handleSortColumn(colIndex, 'asc')}
-                                  onSortDesc={() => handleSortColumn(colIndex, 'desc')}
-                                  onClear={() => handleClearColumn(colIndex)}
-                                  onDelete={() => handleRemoveColumn(colIndex)}
-                                  onClose={() => setActiveMenu(null)}
-                                />
-                              )}
-                            </div>
+                              />
+                            </button>
                           )}
 
                           <TableCell
@@ -728,6 +684,34 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                       className={`relative w-[124px] whitespace-nowrap px-2.5 py-2 text-center text-xs font-semibold text-notebook-ink ${HEADER_BG_CLASS} border-b border-stone-200/90 dark:border-notebook-line rounded-tr-[9px]`}
                     >
                       Due Date
+                      <div
+                        className={`absolute right-1 top-1 z-30 flex items-center transition-opacity duration-150 ${
+                          activeMenu?.type === 'options'
+                            ? 'opacity-100'
+                            : 'opacity-0 group-hover/task-table:opacity-100 focus-within:opacity-100'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          aria-label="Options"
+                          title="Table options"
+                          aria-haspopup="menu"
+                          aria-expanded={activeMenu?.type === 'options'}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const pos = getRelativeAnchor(e.currentTarget);
+                            setActiveMenu((prev) =>
+                              prev?.type === 'options'
+                                ? null
+                                : { type: 'options', top: pos.top, left: pos.left },
+                            );
+                          }}
+                          className="p-1 rounded text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                        >
+                          <SlidersHorizontal className="w-3 h-3" />
+                        </button>
+                      </div>
                       <div
                         role="separator"
                         aria-orientation="vertical"
@@ -882,51 +866,38 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           } ${isHighlighted ? 'border-l-2 border-l-notebook-accent' : ''}`}
                         >
                           {showRowPill && (
-                            <>
-                              <button
-                                type="button"
-                                aria-label="Row options"
-                                title="Click for row options"
-                                onMouseDown={(e) => e.stopPropagation()}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedRange({
-                                    start: { row: rowIndex, col: 0 },
-                                    end: { row: rowIndex, col: Math.max(0, columns.length - 1) },
-                                  });
-                                  setActiveMenu(
-                                    activeMenu?.type === 'row' && activeMenu.index === rowIndex
-                                      ? null
-                                      : { type: 'row', index: rowIndex },
-                                  );
-                                }}
-                                className={`group/row-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+                            <button
+                              type="button"
+                              aria-label="Row options"
+                              title="Click for row options"
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const pos = getRelativeAnchor(e.currentTarget);
+                                setSelectedRange({
+                                  start: { row: rowIndex, col: 0 },
+                                  end: { row: rowIndex, col: Math.max(0, columns.length - 1) },
+                                });
+                                setActiveMenu(
                                   activeMenu?.type === 'row' && activeMenu.index === rowIndex
-                                    ? 'w-3 h-4 rounded-[3px] opacity-100'
-                                    : 'w-1.5 h-3 hover:w-3 hover:h-4 hover:rounded-[3px] opacity-100'
+                                    ? null
+                                    : { type: 'row', index: rowIndex, top: pos.top, left: pos.left },
+                                );
+                              }}
+                              className={`group/row-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+                                activeMenu?.type === 'row' && activeMenu.index === rowIndex
+                                  ? 'w-3 h-4 rounded-[3px] opacity-100'
+                                  : 'w-1.5 h-3 hover:w-3 hover:h-4 hover:rounded-[3px] opacity-100'
+                              }`}
+                            >
+                              <GripVertical
+                                className={`w-2.5 h-2.5 transition-opacity duration-150 ${
+                                  activeMenu?.type === 'row' && activeMenu.index === rowIndex
+                                    ? 'opacity-100'
+                                    : 'opacity-0 group-hover/row-handle:opacity-100'
                                 }`}
-                              >
-                                <GripVertical
-                                  className={`w-2.5 h-2.5 transition-opacity duration-150 ${
-                                    activeMenu?.type === 'row' && activeMenu.index === rowIndex
-                                      ? 'opacity-100'
-                                      : 'opacity-0 group-hover/row-handle:opacity-100'
-                                  }`}
-                                />
-                              </button>
-                              {activeMenu?.type === 'row' && activeMenu.index === rowIndex && (
-                                <RowActionMenu
-                                  rowIndex={rowIndex}
-                                  canDelete={rows.length > 0}
-                                  onInsertAbove={() => handleInsertRowAt(rowIndex)}
-                                  onInsertBelow={() => handleInsertRowAt(rowIndex + 1)}
-                                  onDuplicate={() => handleDuplicateRow(rowIndex)}
-                                  onClear={() => handleClearRow(rowIndex)}
-                                  onDelete={() => handleDeleteRowAt(rowIndex)}
-                                  onClose={() => setActiveMenu(null)}
-                                />
-                              )}
-                            </>
+                              />
+                            </button>
                           )}
 
                           {renderCircularCheckbox(row.checked, primaryLabel, () =>
@@ -1019,20 +990,115 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
             </button>
           </div>
 
-          {/* Bottom outside-edge + bar (Add row, matching TableBlock) */}
-          <div className="flex items-center mt-1 pr-5">
+          {/* Bottom outside-edge + bar (Add row) + Corner + (Add row and column) */}
+          <div className="flex items-center mt-1">
             <button
               type="button"
               onClick={handleAddRow}
               aria-label="Add row"
               title="Add row"
-              className="flex-1 h-4 rounded-full border border-notebook-line bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all"
+              className="flex-1 h-4 min-w-0 rounded-full border border-notebook-line bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all"
+            >
+              <Plus className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const nextColumns = [...columns, `Column ${columns.length + 1}`];
+                const nextWidths = [...columnWidths, DEFAULT_MIDDLE_COL_WIDTH];
+                const nextRows = [
+                  ...rows.map((r) => ({ ...r, cells: [...r.cells, ''] })),
+                  {
+                    id: createRowId(),
+                    checked: false,
+                    cells: nextColumns.map(() => ''),
+                    dueDate: highlightDueDate ?? getTodayIsoDate(),
+                  },
+                ];
+                emitUpdate(nextColumns, nextRows, nextWidths);
+              }}
+              aria-label="Add row and column"
+              title="Add row and column"
+              className="w-4 h-4 ml-1 shrink-0 rounded-full border border-notebook-line bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all"
             >
               <Plus className="w-3 h-3" />
             </button>
           </div>
         </div>
       </div>
+
+      {/* Floating contextual menus rendered outside overflow-x-auto to avoid clipping */}
+      {activeMenu?.type === 'options' && (
+        <div
+          className="absolute z-50"
+          style={{ top: `${activeMenu.top}px`, left: `${Math.max(0, activeMenu.left - 176)}px` }}
+        >
+          <TableOptionsMenu
+            hasHeaderRow={true}
+            hasHeaderColumn={false}
+            fitToWidth={fitToWidth}
+            onToggleHeaderRow={() => undefined}
+            onToggleHeaderColumn={() => undefined}
+            onToggleFitToWidth={() => {
+              onChange({ ...content, fitToWidth: !fitToWidth });
+              setActiveMenu(null);
+            }}
+            onCopyTable={() => {
+              const tsv = serializeSelectedOrFullTsv();
+              if (navigator.clipboard?.writeText) {
+                void navigator.clipboard.writeText(tsv).catch(() => undefined);
+              }
+              setActiveMenu(null);
+            }}
+            onClearTable={() => {
+              emitUpdate(
+                columns,
+                rows.map((r) => ({ ...r, cells: columns.map(() => ''), cellRuns: undefined })),
+              );
+              setActiveMenu(null);
+            }}
+            onClose={() => setActiveMenu(null)}
+          />
+        </div>
+      )}
+
+      {activeMenu?.type === 'row' && (
+        <div
+          className="absolute z-50"
+          style={{ top: `${activeMenu.top}px`, left: `${activeMenu.left}px` }}
+        >
+          <RowActionMenu
+            rowIndex={activeMenu.index}
+            canDelete={rows.length > 0}
+            onInsertAbove={() => handleInsertRowAt(activeMenu.index)}
+            onInsertBelow={() => handleInsertRowAt(activeMenu.index + 1)}
+            onDuplicate={() => handleDuplicateRow(activeMenu.index)}
+            onClear={() => handleClearRow(activeMenu.index)}
+            onDelete={() => handleDeleteRowAt(activeMenu.index)}
+            onClose={() => setActiveMenu(null)}
+          />
+        </div>
+      )}
+
+      {activeMenu?.type === 'col' && (
+        <div
+          className="absolute z-50"
+          style={{ top: `${activeMenu.top}px`, left: `${activeMenu.left}px` }}
+        >
+          <ColumnActionMenu
+            colIndex={activeMenu.index}
+            canDelete={columns.length > 1}
+            onInsertLeft={() => handleInsertColumnAt(activeMenu.index)}
+            onInsertRight={() => handleInsertColumnAt(activeMenu.index + 1)}
+            onDuplicate={() => handleDuplicateColumn(activeMenu.index)}
+            onSortAsc={() => handleSortColumn(activeMenu.index, 'asc')}
+            onSortDesc={() => handleSortColumn(activeMenu.index, 'desc')}
+            onClear={() => handleClearColumn(activeMenu.index)}
+            onDelete={() => handleRemoveColumn(activeMenu.index)}
+            onClose={() => setActiveMenu(null)}
+          />
+        </div>
+      )}
     </div>
   );
 };
