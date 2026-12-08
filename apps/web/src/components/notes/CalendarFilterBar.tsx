@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDaySummaryDto,
   CalendarSummaryResponse,
   DueTaskItemDto,
   NoteDto,
   formatDailyNoteTitle,
-  formatTaskDate,
   getTodayIsoDate,
 } from '@notebook/shared';
 import {
@@ -36,6 +35,7 @@ export interface CalendarFilterBarProps {
   onCreateDailyNote: (isoDate: string) => void;
   isCreatingDailyNote?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
+  isNoteOpen?: boolean;
 }
 
 const STORAGE_KEY = 'notebook-calendar-collapsed';
@@ -78,7 +78,7 @@ function toIsoDate(year: number, month: number, day: number): string {
 }
 
 /**
- * Collapsible iOS-styled right-sidebar calendar with selected-day tasks on top.
+ * Collapsible Apple Calendar glassy right-sidebar with selected-day tasks on top.
  */
 export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
   selectedDateIso,
@@ -97,10 +97,19 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
   onCreateDailyNote,
   isCreatingDailyNote = false,
   onCollapsedChange,
+  isNoteOpen = false,
 }) => {
   const [collapsed, setCollapsed] = useState<boolean>(readInitialCollapsed);
+  const prevNoteOpenRef = useRef(isNoteOpen);
   const todayIso = getTodayIsoDate();
   const activeDateIso = selectedDateIso ?? todayIso;
+
+  useEffect(() => {
+    if (isNoteOpen && !prevNoteOpenRef.current) {
+      setCollapsed(true);
+    }
+    prevNoteOpenRef.current = isNoteOpen;
+  }, [isNoteOpen]);
 
   useEffect(() => {
     onCollapsedChange?.(collapsed);
@@ -144,17 +153,18 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
   const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
   const selectedDailyTitle = formatDailyNoteTitle(activeDateIso);
-  const selectedTaskTitle = formatTaskDate(activeDateIso);
 
   return (
     <section
       aria-label="Calendar"
-      className="rounded-2xl border border-notebook-line/80 bg-notebook-paper/90 backdrop-blur-md shadow-sm overflow-hidden transition-all"
+      className={`rounded-[24px] border border-white/55 dark:border-white/10 bg-white/70 dark:bg-zinc-900/65 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.45)] overflow-hidden transition-all flex flex-col ${
+        collapsed ? '' : 'lg:h-full'
+      }`}
     >
-      {/* iOS Header Bar */}
-      <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-notebook-line/50">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-xl bg-[var(--accent)]/12 text-[var(--accent)] flex items-center justify-center shrink-0">
+      {/* Apple Glassy Header */}
+      <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-black/5 dark:border-white/10 bg-white/30 dark:bg-white/[0.02]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-red-500/12 text-red-500 dark:text-red-400 flex items-center justify-center shrink-0 shadow-inner">
             <CalendarIcon className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -162,8 +172,8 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
               Calendar
             </span>
             {collapsed && (
-              <span className="text-[11px] text-notebook-muted block truncate">
-                {selectedTaskTitle}
+              <span className="text-[11px] text-notebook-muted block truncate tabular-nums">
+                {selectedDailyTitle}
                 {tasks.length > 0 ? ` · ${tasks.length} task${tasks.length === 1 ? '' : 's'}` : ''}
               </span>
             )}
@@ -175,23 +185,23 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
           onClick={toggleCollapsed}
           aria-expanded={!collapsed}
           aria-label={collapsed ? 'Expand calendar' : 'Collapse calendar'}
-          className="inline-flex items-center justify-center w-7 h-7 rounded-full text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition-colors shrink-0"
+          className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-black/5 dark:bg-white/10 text-notebook-muted hover:text-notebook-ink transition-colors shrink-0"
         >
           {collapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4 rotate-90" />}
         </button>
       </div>
 
       {!collapsed && (
-        <div className="p-3.5 space-y-3.5">
+        <div className="p-4 flex flex-col gap-4 flex-1 min-h-0">
           {/* Selected Day Tasks on Top of Calendar */}
-          <div className="rounded-xl bg-notebook-soft/75 border border-notebook-line/60 p-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+          <div className="rounded-2xl bg-white/55 dark:bg-white/[0.04] border border-black/5 dark:border-white/10 p-3.5 flex flex-col gap-2.5 flex-1 min-h-[160px] shadow-sm">
+            <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-notebook-muted">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-red-500 dark:text-red-400">
                   {activeDateIso === todayIso ? 'Today' : 'Selected Day'}
                 </p>
-                <p className="text-sm font-semibold text-notebook-ink tabular-nums">
-                  {selectedTaskTitle}
+                <p className="text-base font-semibold text-notebook-ink tabular-nums">
+                  {selectedDailyTitle}
                 </p>
               </div>
 
@@ -200,7 +210,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenDailyNote(existingDailyNote)}
-                    className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 transition-opacity"
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
                   >
                     <FileText className="w-3 h-3" />
                     <span>Open &quot;{selectedDailyTitle}&quot;</span>
@@ -210,7 +220,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                     type="button"
                     disabled={isCreatingDailyNote}
                     onClick={() => onCreateDailyNote(activeDateIso)}
-                    className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50 transition-opacity"
                   >
                     <FilePlus2 className="w-3 h-3" />
                     <span>
@@ -224,7 +234,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
             </div>
 
             {isFilteringByDate && (
-              <div className="flex items-center justify-between text-[11px] text-notebook-muted pt-0.5">
+              <div className="flex items-center justify-between text-[11px] text-notebook-muted pt-0.5 shrink-0">
                 <span>Filtering notes by {selectedDailyTitle}</span>
                 <button
                   type="button"
@@ -237,18 +247,18 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
               </div>
             )}
 
-            <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+            <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-0.5">
               {tasksLoading ? (
                 <p className="text-xs text-notebook-muted py-1">Loading tasks...</p>
               ) : tasks.length === 0 ? (
-                <p className="text-xs text-notebook-muted py-1">No tasks due on {selectedTaskTitle}</p>
+                <p className="text-xs text-notebook-muted py-1">No tasks due on {selectedDailyTitle}</p>
               ) : (
                 tasks.map((task) => {
                   const label = task.cells.filter(Boolean).join(' · ') || 'Untitled task';
                   return (
                     <div
                       key={`${task.noteId}-${task.blockId}-${task.rowId}`}
-                      className="flex items-start gap-2 rounded-lg bg-notebook-paper/80 px-2.5 py-1.5 border border-notebook-line/50"
+                      className="flex items-start gap-2 rounded-xl bg-white/70 dark:bg-white/[0.05] px-2.5 py-2 border border-black/5 dark:border-white/10"
                     >
                       <button
                         type="button"
@@ -294,8 +304,8 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
             </div>
           </div>
 
-          {/* iOS Calendar Grid */}
-          <div className="space-y-2.5">
+          {/* Apple Calendar Glassy Grid */}
+          <div className="space-y-2.5 shrink-0 pt-1">
             <div className="flex items-center justify-between gap-2 px-1">
               <span className="text-sm font-semibold text-notebook-ink tracking-tight">
                 {formatMonthLabel(monthIso)}
@@ -305,7 +315,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                 <button
                   type="button"
                   onClick={handleJumpToday}
-                  className="px-2 py-0.5 rounded-full text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors"
+                  className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-red-500 dark:text-red-400 hover:bg-red-500/10 transition-colors"
                 >
                   Today
                 </button>
@@ -313,7 +323,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                   type="button"
                   onClick={() => onChangeMonth(shiftMonthIso(monthIso, -1))}
                   aria-label="Previous month"
-                  className="p-1 rounded-full text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition-colors"
+                  className="p-1 rounded-full text-notebook-muted hover:text-notebook-ink hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -321,7 +331,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                   type="button"
                   onClick={() => onChangeMonth(shiftMonthIso(monthIso, 1))}
                   aria-label="Next month"
-                  className="p-1 rounded-full text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition-colors"
+                  className="p-1 rounded-full text-notebook-muted hover:text-notebook-ink hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -359,12 +369,12 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                     className="h-9 flex flex-col items-center justify-center rounded-full transition-colors group"
                   >
                     <span
-                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium tabular-nums transition-colors ${
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium tabular-nums transition-all ${
                         isSelected
-                          ? 'bg-[var(--accent)] text-white font-semibold shadow-sm'
+                          ? 'bg-red-500 text-white font-semibold shadow-sm'
                           : isToday
-                            ? 'ring-1 ring-[var(--accent)] text-[var(--accent)] font-semibold group-hover:bg-notebook-soft'
-                            : 'text-notebook-ink group-hover:bg-notebook-soft'
+                            ? 'ring-1 ring-red-500/70 text-red-500 dark:text-red-400 font-semibold group-hover:bg-black/5 dark:group-hover:bg-white/10'
+                            : 'text-notebook-ink group-hover:bg-black/5 dark:group-hover:bg-white/10'
                       }`}
                     >
                       {day}
@@ -373,7 +383,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                       {hasNote && (
                         <span
                           className={`w-1 h-1 rounded-full ${
-                            isSelected ? 'bg-[var(--accent)]' : 'bg-notebook-muted/70'
+                            isSelected ? 'bg-red-500' : 'bg-notebook-muted/70'
                           }`}
                         />
                       )}

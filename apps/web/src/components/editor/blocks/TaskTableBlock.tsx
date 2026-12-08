@@ -1,15 +1,24 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DueTaskItemDto,
   StyleRun,
   TaskTableBlockContent,
   TaskTableRow,
-  formatTaskDate,
+  formatDailyNoteTitle,
   getTodayIsoDate,
 } from '@notebook/shared';
-import { Calendar, Check, ExternalLink, Plus, Trash2, X } from 'lucide-react';
+import { Calendar, Check, ExternalLink, GripHorizontal, GripVertical, Plus } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
 import { CellNavDirection, TableCell, TableCellHandle } from './TableCell';
+import { ColumnActionMenu, RowActionMenu } from './TableContextMenus';
+import {
+  CellCoord,
+  CellRange,
+  computeSelectionBoxShadow,
+  isCellInRange,
+  normalizeRange,
+  serializeRangeToTsv,
+} from './tableUtils';
 
 export interface TaskTableBlockProps {
   content: TaskTableBlockContent;
@@ -32,13 +41,21 @@ function createRowId(): string {
 const DEFAULT_MIDDLE_COL_WIDTH = 200;
 const MIN_COL_WIDTH = 96;
 const MAX_COL_WIDTH = 560;
+const DUE_DATE_COL_WIDTH = 104;
+const CHECKBOX_COL_WIDTH = 42;
 const CELL_BORDER_CLASS = 'border-b border-r border-stone-200/90 dark:border-notebook-line';
 const HEADER_BG_CLASS = 'bg-notebook-soft';
+const SELECTED_CELL_FILL = 'bg-sky-500/10 dark:bg-sky-400/15';
+
+type ActiveMenu =
+  | { type: 'row'; index: number }
+  | { type: 'col'; index: number }
+  | null;
 
 /**
- * Interactive task table block styled and behaving like TableBlock,
- * with ChecklistBlock circular checkboxes in column 0, resizable rich TableCell
- * middle columns, and a single M/D/Y date picker in the last column.
+ * Task table block matching TableBlock's interaction model (pill handles, outside + bars,
+ * column resizing, multi-cell selection & TSV Excel copy), with circular to-do checkboxes
+ * in column 0 and a compact D/M/Y date picker in the last column.
  */
 export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
   content,
@@ -53,8 +70,16 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
+  const containerRef = useRef<HTMLDivElement>(null);
   const cellRefs = useRef<Map<string, TableCellHandle>>(new Map());
   const resizeStateRef = useRef<{ colIndex: number; startX: number; startWidth: number } | null>(null);
+  const dragSelectingRef = useRef(false);
+  const dragStartRef = useRef<CellCoord | null>(null);
+
+  const [selectedRange, setSelectedRange] = useState<CellRange | null>(null);
+  const [hoveredRow, setHoveredRow] = useState<number | null>(null);
+  const [hoveredCol, setHoveredCol] = useState<number | null>(null);
+  const [activeMenu, setActiveMenu] = useState<ActiveMenu>(null);
 
   const columns = content?.columns?.length ? content.columns : ['Task'];
   const rows = Array.isArray(content?.rows) ? content.rows : [];
@@ -71,6 +96,24 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
     },
     [content, onChange],
   );
+
+  useEffect(() => {
+    const handleDocMouseUp = () => {
+      dragSelectingRef.current = false;
+    };
+    const handleDocMouseDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setSelectedRange(null);
+        setActiveMenu(null);
+      }
+    };
+    window.addEventListener('mouseup', handleDocMouseUp);
+    document.addEventListener('mousedown', handleDocMouseDown);
+    return () => {
+      window.removeEventListener('mouseup', handleDocMouseUp);
+      document.removeEventListener('mousedown', handleDocMouseDown);
+    };
+  }, []);
 
   const registerCellRef = useCallback((rowIdx: number, colIdx: number, handle: TableCellHandle | null) => {
     const key = `${rowIdx},${colIdx}`;
@@ -117,6 +160,81 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
     [columns.length, rows.length],
   );
 
+  const handleCellMouseDown = (e: React.MouseEvent, rowIndex: number, colIndex: number) => {
+    if (e.button !== 0) return;
+    const coord: CellCoord = { row: rowIndex, col: colIndex };
+    if (e.shiftKey && dragStartRef.current) {
+      setSelectedRange({ start: dragStartRef.current, end: coord });
+      return;
+    }
+    dragStartRef.current = coord;
+    dragSelectingRef.current = true;
+    setSelectedRange(null);
+  };
+
+  const handleCellMouseEnter = (rowIndex: number, colIndex: number) => {
+    if (rowIndex >= 0) {
+      setHoveredRow(rowIndex);
+    }
+    setHoveredCol(colIndex);
+    if (!dragSelectingRef.current || !dragStartRef.current) return;
+    if (dragStartRef.current.row !== rowIndex || dragStartRef.current.col !== colIndex) {
+      setSelectedRange({ start: dragStartRef.current, end: { row: rowIndex, col: colIndex } });
+    }
+  };
+
+  const serializeSelectedOrFullTsv = useCallback((): string => {
+    const rowMatrix = rows.map((r) => columns.map((_, ci) => r.cells[ci] ?? ''));
+    if (selectedRange) {
+      return serializeRangeToTsv(columns, rowMatrix, selectedRange);
+    }
+    const allRange: CellRange = {
+      start: { row: -1, col: 0 },
+      end: { row: Math.max(-1, rows.length - 1), col: columns.length - 1 },
+    };
+    return serializeRangeToTsv(columns, rowMatrix, allRange);
+  }, [columns, rows, selectedRange]);
+
+  const handleContainerCopy = (e: React.ClipboardEvent) => {
+    if (!selectedRange) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const tsv = serializeSelectedOrFullTsv();
+    e.clipboardData.setData('text/plain', tsv);
+  };
+
+  const handleContainerKeyDown = (e: React.KeyboardEvent) => {
+    if (!selectedRange) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setSelectedRange(null);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+      e.preventDefault();
+      e.stopPropagation();
+      const tsv = serializeSelectedOrFullTsv();
+      if (navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(tsv).catch(() => undefined);
+      }
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      e.stopPropagation();
+      const { minR, maxR, minC, maxC } = normalizeRange(selectedRange);
+      const nextRows = rows.map((row, rIdx) => {
+        if (rIdx < minR || rIdx > maxR) return row;
+        return {
+          ...row,
+          cells: row.cells.map((cell, cIdx) => (cIdx >= minC && cIdx <= maxC ? '' : cell)),
+        };
+      });
+      emitUpdate(columns, nextRows);
+    }
+  };
+
   const handleToggleRow = (rowId: string) => {
     const nextRows = rows.map((row) =>
       row.id === rowId ? { ...row, checked: !row.checked } : row,
@@ -129,15 +247,116 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
     emitUpdate(nextColumns, rows);
   };
 
-  const handleAddColumn = () => {
-    const nextColumns = [...columns, `Column ${columns.length + 1}`];
-    const nextWidths = [...columnWidths, DEFAULT_MIDDLE_COL_WIDTH];
+  const makeEmptyRow = (dueDate = highlightDueDate ?? getTodayIsoDate()): TaskTableRow => ({
+    id: createRowId(),
+    checked: false,
+    cells: columns.map(() => ''),
+    dueDate,
+  });
+
+  const handleAddRow = () => {
+    emitUpdate(columns, [...rows, makeEmptyRow()]);
+  };
+
+  const handleInsertRowAt = (index: number) => {
+    const nextRows = [...rows.slice(0, index), makeEmptyRow(), ...rows.slice(index)];
+    emitUpdate(columns, nextRows);
+    setActiveMenu(null);
+  };
+
+  const handleDuplicateRow = (rowIndex: number) => {
+    const source = rows[rowIndex];
+    if (!source) return;
+    const copy: TaskTableRow = {
+      ...source,
+      id: createRowId(),
+      cells: [...source.cells],
+    };
+    const nextRows = [...rows.slice(0, rowIndex + 1), copy, ...rows.slice(rowIndex + 1)];
+    emitUpdate(columns, nextRows);
+    setActiveMenu(null);
+  };
+
+  const handleClearRow = (rowIndex: number) => {
+    const nextRows = rows.map((row, idx) =>
+      idx === rowIndex ? { ...row, cells: columns.map(() => ''), cellRuns: undefined } : row,
+    );
+    emitUpdate(columns, nextRows);
+    setActiveMenu(null);
+  };
+
+  const handleDeleteRowAt = (rowIndex: number) => {
+    emitUpdate(
+      columns,
+      rows.filter((_, idx) => idx !== rowIndex),
+    );
+    setActiveMenu(null);
+  };
+
+  const handleInsertColumnAt = (colIndex: number) => {
+    const nextColumns = [
+      ...columns.slice(0, colIndex),
+      `Column ${columns.length + 1}`,
+      ...columns.slice(colIndex),
+    ];
+    const nextWidths = [
+      ...columnWidths.slice(0, colIndex),
+      DEFAULT_MIDDLE_COL_WIDTH,
+      ...columnWidths.slice(colIndex),
+    ];
     const nextRows = rows.map((row) => ({
       ...row,
-      cells: [...row.cells, ''],
-      ...(row.cellRuns ? { cellRuns: [...row.cellRuns, undefined] } : {}),
+      cells: [...row.cells.slice(0, colIndex), '', ...row.cells.slice(colIndex)],
+      ...(row.cellRuns
+        ? {
+            cellRuns: [
+              ...row.cellRuns.slice(0, colIndex),
+              undefined,
+              ...row.cellRuns.slice(colIndex),
+            ],
+          }
+        : {}),
     }));
     emitUpdate(nextColumns, nextRows, nextWidths);
+    setActiveMenu(null);
+  };
+
+  const handleDuplicateColumn = (colIndex: number) => {
+    const nextColumns = [
+      ...columns.slice(0, colIndex + 1),
+      `${columns[colIndex]} copy`,
+      ...columns.slice(colIndex + 1),
+    ];
+    const nextWidths = [
+      ...columnWidths.slice(0, colIndex + 1),
+      columnWidths[colIndex],
+      ...columnWidths.slice(colIndex + 1),
+    ];
+    const nextRows = rows.map((row) => ({
+      ...row,
+      cells: [...row.cells.slice(0, colIndex + 1), row.cells[colIndex] ?? '', ...row.cells.slice(colIndex + 1)],
+    }));
+    emitUpdate(nextColumns, nextRows, nextWidths);
+    setActiveMenu(null);
+  };
+
+  const handleSortColumn = (colIndex: number, dir: 'asc' | 'desc') => {
+    const sorted = [...rows].sort((a, b) => {
+      const av = (a.cells[colIndex] ?? '').toLowerCase();
+      const bv = (b.cells[colIndex] ?? '').toLowerCase();
+      return dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+    });
+    emitUpdate(columns, sorted);
+    setActiveMenu(null);
+  };
+
+  const handleClearColumn = (colIndex: number) => {
+    const nextRows = rows.map((row) => ({
+      ...row,
+      cells: row.cells.map((c, idx) => (idx === colIndex ? '' : c)),
+    }));
+    emitUpdate(columns, nextRows);
+    setActiveMenu(null);
   };
 
   const handleRemoveColumn = (colIndex: number) => {
@@ -152,6 +371,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
         : {}),
     }));
     emitUpdate(nextColumns, nextRows, nextWidths);
+    setActiveMenu(null);
   };
 
   const handleCellChange = (rowId: string, colIndex: number, value: string, runs?: StyleRun[]) => {
@@ -181,23 +401,6 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
       row.id === rowId ? { ...row, dueDate: nextDueDate } : row,
     );
     emitUpdate(columns, nextRows);
-  };
-
-  const handleAddTask = () => {
-    const newRow: TaskTableRow = {
-      id: createRowId(),
-      checked: false,
-      cells: columns.map(() => ''),
-      dueDate: highlightDueDate ?? getTodayIsoDate(),
-    };
-    emitUpdate(columns, [...rows, newRow]);
-  };
-
-  const handleDeleteRow = (rowId: string) => {
-    emitUpdate(
-      columns,
-      rows.filter((row) => row.id !== rowId),
-    );
   };
 
   const handleStartColumnResize = (e: React.PointerEvent<HTMLDivElement>, colIndex: number) => {
@@ -237,7 +440,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
         return;
       }
     } catch {
-      // Fallback to focus/click when browser blocks programmatic showPicker
+      // Fallback to focus/click
     }
     input.focus();
     input.click();
@@ -267,286 +470,392 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
   );
 
   return (
-    <div className="group/task-table relative my-1" data-testid="task-table-block">
-      <div className="relative overflow-x-auto rounded-xl border border-stone-200/90 dark:border-notebook-line bg-notebook-card/60">
-        <table className="w-full border-separate border-spacing-0 text-sm">
-          <thead>
-            <tr>
-              <th
-                scope="col"
-                aria-label="Done"
-                className={`w-11 px-2 py-2 text-center font-medium text-notebook-muted ${HEADER_BG_CLASS} ${CELL_BORDER_CLASS} rounded-tl-xl`}
-              >
-                <span className="sr-only">Done</span>
-              </th>
+    <div
+      ref={containerRef}
+      tabIndex={0}
+      onCopy={handleContainerCopy}
+      onKeyDown={handleContainerKeyDown}
+      className="group/task-table relative w-full my-0 outline-none select-none"
+      data-testid="task-table-block"
+    >
+      <div className="w-full overflow-x-auto custom-scrollbar">
+        <div
+          onMouseLeave={() => {
+            setHoveredRow(null);
+            setHoveredCol(null);
+          }}
+          className="relative inline-block min-w-full pt-1.5 pl-4 pr-5 pb-1.5"
+        >
+          {/* Table Box + Right outside-edge + bar */}
+          <div className="flex items-stretch">
+            <div className="relative flex-1 rounded-[10px] border border-notebook-line bg-notebook-solid">
+              <table className="w-full border-separate border-spacing-0 text-sm">
+                <colgroup>
+                  <col style={{ width: `${CHECKBOX_COL_WIDTH}px` }} />
+                  {columns.map((_, ci) => (
+                    <col key={ci} style={{ width: `${columnWidths[ci]}px` }} />
+                  ))}
+                  <col style={{ width: `${DUE_DATE_COL_WIDTH}px` }} />
+                </colgroup>
 
-              {columns.map((col, colIndex) => (
-                <th
-                  key={`col-${colIndex}`}
-                  scope="col"
-                  style={{ width: `${columnWidths[colIndex]}px`, minWidth: `${MIN_COL_WIDTH}px` }}
-                  className={`relative px-2.5 py-1.5 text-left font-medium ${HEADER_BG_CLASS} ${CELL_BORDER_CLASS} group/col`}
-                >
-                  <div className="flex items-center gap-1">
-                    <div className="flex-1 min-w-0">
-                      <TableCell
-                        ref={(h) => registerCellRef(-1, colIndex, h)}
-                        value={col}
-                        rowIndex={-1}
-                        colIndex={colIndex}
-                        isHeaderCell
-                        isDark={isDark}
-                        onChange={(val) => handleColumnNameChange(colIndex, val)}
-                        onNavigate={handleNavigateCell}
-                        onEscapeToSelect={() => undefined}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveColumn(colIndex)}
-                      disabled={columns.length <= 1}
-                      aria-label={`Remove column ${col || colIndex + 1}`}
-                      title={columns.length <= 1 ? 'Keep at least one column' : 'Remove column'}
-                      className="p-0.5 rounded text-notebook-muted hover:text-red-500 disabled:opacity-25 disabled:pointer-events-none opacity-0 group-hover/col:opacity-100 focus:opacity-100 transition-opacity"
+                <thead>
+                  <tr>
+                    <th
+                      scope="col"
+                      aria-label="Done"
+                      className={`px-2 py-2 text-center font-medium text-notebook-muted ${HEADER_BG_CLASS} ${CELL_BORDER_CLASS} rounded-tl-[9px]`}
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div
-                    role="separator"
-                    aria-orientation="vertical"
-                    onPointerDown={(e) => handleStartColumnResize(e, colIndex)}
-                    className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-[var(--accent)]/40 transition-colors"
-                  />
-                </th>
-              ))}
+                      <span className="sr-only">Done</span>
+                    </th>
 
-              <th
-                scope="col"
-                className={`w-[152px] px-3 py-2 text-left text-xs font-semibold text-notebook-ink ${HEADER_BG_CLASS} border-b border-stone-200/90 dark:border-notebook-line rounded-tr-xl`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span>Due Date</span>
-                  <button
-                    type="button"
-                    onClick={handleAddColumn}
-                    aria-label="+ Add column"
-                    title="Add column before Due Date"
-                    className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-notebook-muted hover:text-notebook-ink hover:bg-notebook-card transition-colors"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Col</span>
-                  </button>
-                </div>
-              </th>
-            </tr>
-          </thead>
+                    {columns.map((col, colIndex) => {
+                      const isSelected = isCellInRange(-1, colIndex, selectedRange);
+                      const boxShadow = computeSelectionBoxShadow(-1, colIndex, selectedRange);
+                      const showColPill =
+                        hoveredCol === colIndex ||
+                        (activeMenu?.type === 'col' && activeMenu.index === colIndex);
 
-          <tbody>
-            {syncedRows.map((item) => {
-              const isHighlighted = Boolean(highlightDueDate && item.dueDate === highlightDueDate);
-              const primaryLabel = item.cells.filter(Boolean).join(' ') || item.noteTitle;
-              const rowTextClass = item.checked ? 'line-through opacity-60 text-notebook-muted' : 'text-notebook-ink';
-
-              return (
-                <tr
-                  key={`synced-${item.noteId}-${item.blockId}-${item.rowId}`}
-                  data-synced-row="true"
-                  className={`group/row transition-colors ${
-                    isHighlighted
-                      ? 'bg-notebook-accent/8 border-l-2 border-l-notebook-accent'
-                      : 'hover:bg-notebook-soft/50'
-                  }`}
-                >
-                  <td
-                    className={`px-2 py-2 text-center align-middle ${CELL_BORDER_CLASS} ${
-                      isHighlighted ? 'border-l-2 border-l-notebook-accent' : ''
-                    }`}
-                  >
-                    {renderCircularCheckbox(item.checked, primaryLabel, () =>
-                      onToggleSyncedRow?.(item),
-                    )}
-                  </td>
-
-                  {columns.map((_, colIndex) => {
-                    const cellVal = item.cells[colIndex] ?? '';
-                    return (
-                      <td
-                        key={`synced-${item.rowId}-c-${colIndex}`}
-                        className={`px-2.5 py-1.5 align-middle ${CELL_BORDER_CLASS} ${rowTextClass}`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex-1 min-w-0">
-                            {onEditSyncedRowCells ? (
-                              <TableCell
-                                value={cellVal}
-                                rowIndex={0}
-                                colIndex={colIndex}
-                                isDark={isDark}
-                                onChange={(val) => {
-                                  const nextCells = columns.map((_, idx) =>
-                                    idx === colIndex ? val : (item.cells[idx] ?? ''),
+                      return (
+                        <th
+                          key={`col-${colIndex}`}
+                          scope="col"
+                          data-row-index={-1}
+                          data-col-index={colIndex}
+                          style={boxShadow ? { boxShadow } : undefined}
+                          onMouseDown={(e) => handleCellMouseDown(e, -1, colIndex)}
+                          onMouseEnter={() => handleCellMouseEnter(-1, colIndex)}
+                          className={`relative px-2.5 py-1.5 text-left font-medium ${HEADER_BG_CLASS} ${CELL_BORDER_CLASS} ${
+                            isSelected ? SELECTED_CELL_FILL : ''
+                          }`}
+                        >
+                          {showColPill && (
+                            <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 z-30">
+                              <button
+                                type="button"
+                                aria-label="Column options"
+                                onMouseDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveMenu(
+                                    activeMenu?.type === 'col' && activeMenu.index === colIndex
+                                      ? null
+                                      : { type: 'col', index: colIndex },
                                   );
-                                  onEditSyncedRowCells(item, nextCells);
                                 }}
-                                onNavigate={() => undefined}
-                                onEscapeToSelect={() => undefined}
+                                className="flex items-center justify-center w-6 h-3.5 rounded-full bg-notebook-solid border border-notebook-line shadow-sm text-notebook-muted hover:text-notebook-ink"
+                              >
+                                <GripHorizontal className="w-3 h-3" />
+                              </button>
+                              {activeMenu?.type === 'col' && activeMenu.index === colIndex && (
+                                <ColumnActionMenu
+                                  colIndex={colIndex}
+                                  canDelete={columns.length > 1}
+                                  onInsertLeft={() => handleInsertColumnAt(colIndex)}
+                                  onInsertRight={() => handleInsertColumnAt(colIndex + 1)}
+                                  onDuplicate={() => handleDuplicateColumn(colIndex)}
+                                  onSortAsc={() => handleSortColumn(colIndex, 'asc')}
+                                  onSortDesc={() => handleSortColumn(colIndex, 'desc')}
+                                  onClear={() => handleClearColumn(colIndex)}
+                                  onDelete={() => handleRemoveColumn(colIndex)}
+                                  onClose={() => setActiveMenu(null)}
+                                />
+                              )}
+                            </div>
+                          )}
+
+                          <TableCell
+                            ref={(h) => registerCellRef(-1, colIndex, h)}
+                            value={col}
+                            rowIndex={-1}
+                            colIndex={colIndex}
+                            isHeaderCell
+                            isDark={isDark}
+                            onChange={(val) => handleColumnNameChange(colIndex, val)}
+                            onNavigate={handleNavigateCell}
+                            onEscapeToSelect={() => undefined}
+                          />
+
+                          <div
+                            role="separator"
+                            aria-orientation="vertical"
+                            onPointerDown={(e) => handleStartColumnResize(e, colIndex)}
+                            className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-[#2383E2]/50 transition-colors"
+                          />
+                        </th>
+                      );
+                    })}
+
+                    <th
+                      scope="col"
+                      className={`w-[104px] whitespace-nowrap px-2.5 py-2 text-left text-xs font-semibold text-notebook-ink ${HEADER_BG_CLASS} border-b border-stone-200/90 dark:border-notebook-line rounded-tr-[9px]`}
+                    >
+                      Due Date
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {syncedRows.map((item) => {
+                    const isHighlighted = Boolean(highlightDueDate && item.dueDate === highlightDueDate);
+                    const primaryLabel = item.cells.filter(Boolean).join(' ') || item.noteTitle;
+                    const rowTextClass = item.checked
+                      ? 'line-through opacity-60 text-notebook-muted'
+                      : 'text-notebook-ink';
+
+                    return (
+                      <tr
+                        key={`synced-${item.noteId}-${item.blockId}-${item.rowId}`}
+                        data-synced-row="true"
+                        className={`group/row transition-colors ${
+                          isHighlighted
+                            ? 'bg-notebook-accent/8 border-l-2 border-l-notebook-accent'
+                            : 'hover:bg-notebook-soft/50'
+                        }`}
+                      >
+                        <td
+                          className={`px-2 py-2 text-center align-middle ${CELL_BORDER_CLASS} ${
+                            isHighlighted ? 'border-l-2 border-l-notebook-accent' : ''
+                          }`}
+                        >
+                          {renderCircularCheckbox(item.checked, primaryLabel, () =>
+                            onToggleSyncedRow?.(item),
+                          )}
+                        </td>
+
+                        {columns.map((_, colIndex) => {
+                          const cellVal = item.cells[colIndex] ?? '';
+                          return (
+                            <td
+                              key={`synced-${item.rowId}-c-${colIndex}`}
+                              className={`px-2.5 py-1.5 align-middle ${CELL_BORDER_CLASS} ${rowTextClass}`}
+                            >
+                              {onEditSyncedRowCells ? (
+                                <TableCell
+                                  value={cellVal}
+                                  rowIndex={0}
+                                  colIndex={colIndex}
+                                  isDark={isDark}
+                                  onChange={(val) => {
+                                    const nextCells = columns.map((_, idx) =>
+                                      idx === colIndex ? val : (item.cells[idx] ?? ''),
+                                    );
+                                    onEditSyncedRowCells(item, nextCells);
+                                  }}
+                                  onNavigate={() => undefined}
+                                  onEscapeToSelect={() => undefined}
+                                />
+                              ) : (
+                                <span className="text-sm">{cellVal}</span>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        <td
+                          className={`w-[104px] whitespace-nowrap px-2 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
+                            isHighlighted ? 'bg-notebook-accent/5' : ''
+                          }`}
+                        >
+                          <div className="flex flex-col items-start">
+                            <div
+                              className="relative inline-flex items-center"
+                              onClick={(e) => openDatePicker(e.currentTarget)}
+                            >
+                              <span
+                                className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums ${rowTextClass}`}
+                              >
+                                <Calendar className="w-3 h-3 text-notebook-muted shrink-0" />
+                                <span>{formatDailyNoteTitle(item.dueDate)}</span>
+                              </span>
+                              <input
+                                type="date"
+                                aria-label={`Due date for ${primaryLabel}`}
+                                value={item.dueDate}
+                                onChange={(e) => {
+                                  if (e.target.value) {
+                                    onRescheduleSyncedRow?.(item, e.target.value);
+                                  }
+                                }}
+                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                               />
-                            ) : (
-                              <span className="text-sm">{cellVal}</span>
+                            </div>
+
+                            {onOpenSourceNote && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenSourceNote(item.noteId)}
+                                aria-label={`From ${item.noteTitle}`}
+                                className="inline-flex items-center gap-0.5 pl-1 mt-0.5 text-[10px] leading-tight text-notebook-muted hover:text-[var(--accent)] transition-colors"
+                              >
+                                <span>From {item.noteTitle}</span>
+                                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                              </button>
                             )}
                           </div>
-                          {colIndex === 0 && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenSourceNote?.(item.noteId)}
-                              aria-label={`From ${item.noteTitle}`}
-                              className="inline-flex items-center gap-1 shrink-0 rounded-md border border-notebook-line/80 bg-notebook-soft/80 px-1.5 py-0.5 text-[11px] font-medium text-notebook-muted hover:text-notebook-ink transition-colors"
-                            >
-                              <span>From {item.noteTitle}</span>
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                        </td>
+                      </tr>
                     );
                   })}
 
-                  <td
-                    className={`px-2.5 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
-                      isHighlighted ? 'bg-notebook-accent/5' : ''
-                    }`}
-                  >
-                    <div
-                      className="relative inline-flex items-center"
-                      onClick={(e) => openDatePicker(e.currentTarget)}
-                    >
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium pointer-events-none ${rowTextClass}`}
+                  {rows.map((row, rowIndex) => {
+                    const isHighlighted = Boolean(highlightDueDate && row.dueDate === highlightDueDate);
+                    const primaryLabel =
+                      row.cells.find((c) => c.trim().length > 0) || `task ${rowIndex + 1}`;
+                    const rowTextClass = row.checked
+                      ? 'line-through opacity-60 text-notebook-muted'
+                      : 'text-notebook-ink';
+                    const isLastRow = rowIndex === rows.length - 1;
+                    const showRowPill =
+                      hoveredRow === rowIndex ||
+                      (activeMenu?.type === 'row' && activeMenu.index === rowIndex);
+
+                    return (
+                      <tr
+                        key={row.id}
+                        className={`group/row transition-colors ${
+                          isHighlighted
+                            ? 'bg-notebook-accent/8 border-l-2 border-l-notebook-accent'
+                            : 'hover:bg-notebook-soft/50'
+                        }`}
                       >
-                        <Calendar className="w-3.5 h-3.5 text-notebook-muted shrink-0" />
-                        <span>{formatTaskDate(item.dueDate)}</span>
-                      </span>
-                      <input
-                        type="date"
-                        aria-label={`Due date for ${primaryLabel}`}
-                        value={item.dueDate}
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            onRescheduleSyncedRow?.(item, e.target.value);
-                          }
-                        }}
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                      />
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-
-            {rows.map((row, rowIndex) => {
-              const isHighlighted = Boolean(highlightDueDate && row.dueDate === highlightDueDate);
-              const primaryLabel = row.cells.find((c) => c.trim().length > 0) || `task ${rowIndex + 1}`;
-              const rowTextClass = row.checked
-                ? 'line-through opacity-60 text-notebook-muted'
-                : 'text-notebook-ink';
-
-              return (
-                <tr
-                  key={row.id}
-                  className={`group/row transition-colors ${
-                    isHighlighted
-                      ? 'bg-notebook-accent/8 border-l-2 border-l-notebook-accent'
-                      : 'hover:bg-notebook-soft/50'
-                  }`}
-                >
-                  <td
-                    className={`px-2 py-2 text-center align-middle ${CELL_BORDER_CLASS} ${
-                      isHighlighted ? 'border-l-2 border-l-notebook-accent' : ''
-                    }`}
-                  >
-                    {renderCircularCheckbox(row.checked, primaryLabel, () => handleToggleRow(row.id))}
-                  </td>
-
-                  {columns.map((_, colIndex) => (
-                    <td
-                      key={`${row.id}-c-${colIndex}`}
-                      className={`px-2.5 py-1.5 align-middle ${CELL_BORDER_CLASS} ${rowTextClass}`}
-                    >
-                      <TableCell
-                        ref={(h) => registerCellRef(rowIndex, colIndex, h)}
-                        value={row.cells[colIndex] ?? ''}
-                        runs={row.cellRuns?.[colIndex]}
-                        rowIndex={rowIndex}
-                        colIndex={colIndex}
-                        isDark={isDark}
-                        onChange={(val, runs) => handleCellChange(row.id, colIndex, val, runs)}
-                        onNavigate={handleNavigateCell}
-                        onEscapeToSelect={() => undefined}
-                      />
-                    </td>
-                  ))}
-
-                  <td
-                    className={`px-2.5 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
-                      isHighlighted ? 'bg-notebook-accent/5' : ''
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <div
-                        className="relative inline-flex items-center"
-                        onClick={(e) => openDatePicker(e.currentTarget)}
-                      >
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium pointer-events-none ${rowTextClass}`}
+                        <td
+                          onMouseEnter={() => setHoveredRow(rowIndex)}
+                          className={`relative px-2 py-2 text-center align-middle ${CELL_BORDER_CLASS} ${
+                            isLastRow ? 'border-b-0 rounded-bl-[9px]' : ''
+                          } ${isHighlighted ? 'border-l-2 border-l-notebook-accent' : ''}`}
                         >
-                          <Calendar className="w-3.5 h-3.5 text-notebook-muted shrink-0" />
-                          <span>{formatTaskDate(row.dueDate)}</span>
-                        </span>
-                        <input
-                          type="date"
-                          aria-label="Due date"
-                          value={row.dueDate}
-                          onChange={(e) => handleDueDateChange(row.id, e.target.value)}
-                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                        />
-                      </div>
+                          {showRowPill && (
+                            <div className="absolute -left-2.5 top-1/2 -translate-y-1/2 z-30">
+                              <button
+                                type="button"
+                                aria-label="Row options"
+                                onMouseDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveMenu(
+                                    activeMenu?.type === 'row' && activeMenu.index === rowIndex
+                                      ? null
+                                      : { type: 'row', index: rowIndex },
+                                  );
+                                }}
+                                className="flex items-center justify-center w-3.5 h-6 rounded-full bg-notebook-solid border border-notebook-line shadow-sm text-notebook-muted hover:text-notebook-ink"
+                              >
+                                <GripVertical className="w-3 h-3" />
+                              </button>
+                              {activeMenu?.type === 'row' && activeMenu.index === rowIndex && (
+                                <RowActionMenu
+                                  rowIndex={rowIndex}
+                                  canDelete={rows.length > 0}
+                                  onInsertAbove={() => handleInsertRowAt(rowIndex)}
+                                  onInsertBelow={() => handleInsertRowAt(rowIndex + 1)}
+                                  onDuplicate={() => handleDuplicateRow(rowIndex)}
+                                  onClear={() => handleClearRow(rowIndex)}
+                                  onDelete={() => handleDeleteRowAt(rowIndex)}
+                                  onClose={() => setActiveMenu(null)}
+                                />
+                              )}
+                            </div>
+                          )}
 
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteRow(row.id)}
-                        aria-label={`Delete task ${rowIndex + 1}`}
-                        title="Delete task"
-                        className="p-1 rounded text-notebook-muted hover:text-red-500 opacity-0 group-hover/row:opacity-100 focus:opacity-100 transition-opacity"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                          {renderCircularCheckbox(row.checked, primaryLabel, () =>
+                            handleToggleRow(row.id),
+                          )}
+                        </td>
 
-      <div className="mt-2 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={handleAddTask}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>+ Add task</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleAddColumn}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>+ Add column</span>
-        </button>
+                        {columns.map((_, colIndex) => {
+                          const isSelected = isCellInRange(rowIndex, colIndex, selectedRange);
+                          const boxShadow = computeSelectionBoxShadow(
+                            rowIndex,
+                            colIndex,
+                            selectedRange,
+                          );
+
+                          return (
+                            <td
+                              key={`${row.id}-c-${colIndex}`}
+                              data-row-index={rowIndex}
+                              data-col-index={colIndex}
+                              style={boxShadow ? { boxShadow } : undefined}
+                              onMouseDown={(e) => handleCellMouseDown(e, rowIndex, colIndex)}
+                              onMouseEnter={() => handleCellMouseEnter(rowIndex, colIndex)}
+                              className={`px-2.5 py-1.5 align-middle ${CELL_BORDER_CLASS} ${
+                                isLastRow ? 'border-b-0' : ''
+                              } ${rowTextClass} ${isSelected ? SELECTED_CELL_FILL : ''}`}
+                            >
+                              <TableCell
+                                ref={(h) => registerCellRef(rowIndex, colIndex, h)}
+                                value={row.cells[colIndex] ?? ''}
+                                runs={row.cellRuns?.[colIndex]}
+                                rowIndex={rowIndex}
+                                colIndex={colIndex}
+                                isDark={isDark}
+                                onChange={(val, runs) => handleCellChange(row.id, colIndex, val, runs)}
+                                onNavigate={handleNavigateCell}
+                                onEscapeToSelect={() => undefined}
+                              />
+                            </td>
+                          );
+                        })}
+
+                        <td
+                          onMouseEnter={() => setHoveredRow(rowIndex)}
+                          className={`w-[104px] whitespace-nowrap px-2 py-1.5 align-middle ${
+                            isLastRow
+                              ? 'border-b-0 rounded-br-[9px]'
+                              : 'border-b border-stone-200/90 dark:border-notebook-line'
+                          } ${isHighlighted ? 'bg-notebook-accent/5' : ''}`}
+                        >
+                          <div
+                            className="relative inline-flex items-center"
+                            onClick={(e) => openDatePicker(e.currentTarget)}
+                          >
+                            <span
+                              className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums ${rowTextClass}`}
+                            >
+                              <Calendar className="w-3 h-3 text-notebook-muted shrink-0" />
+                              <span>{formatDailyNoteTitle(row.dueDate)}</span>
+                            </span>
+                            <input
+                              type="date"
+                              aria-label="Due date"
+                              value={row.dueDate}
+                              onChange={(e) => handleDueDateChange(row.id, e.target.value)}
+                              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Right outside-edge + bar (Add column, matching TableBlock) */}
+            <button
+              type="button"
+              onClick={() => handleInsertColumnAt(columns.length)}
+              aria-label="Add column"
+              title="Add column"
+              className="w-4 ml-1 shrink-0 rounded-full border border-notebook-line bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 group-hover/task-table:opacity-100 hover:opacity-100 focus-visible:opacity-100 transition-all"
+            >
+              <Plus className="w-3 h-3" />
+            </button>
+          </div>
+
+          {/* Bottom outside-edge + bar (Add row, matching TableBlock) */}
+          <div className="flex items-center mt-1 pr-5">
+            <button
+              type="button"
+              onClick={handleAddRow}
+              aria-label="Add row"
+              title="Add row"
+              className="flex-1 h-4 rounded-full border border-notebook-line bg-notebook-soft hover:bg-notebook-soft text-notebook-muted hover:text-notebook-ink flex items-center justify-center opacity-0 group-hover/task-table:opacity-100 hover:opacity-100 focus-visible:opacity-100 transition-all"
+            >
+              <Plus className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -96,7 +96,7 @@ describe('CalendarFilterBar', () => {
       />
     );
 
-    expect(screen.getByText('12/10/2026')).toBeInTheDocument();
+    expect(screen.getByText('10/12/2026')).toBeInTheDocument();
     expect(screen.getByText('Prepare demo')).toBeInTheDocument();
 
     const checkbox = screen.getByRole('checkbox', { name: /prepare demo/i });
@@ -191,5 +191,39 @@ describe('CalendarFilterBar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /clear/i }));
     expect(onClearFilter).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-collapses when a note is opened (isNoteOpen becomes true)', () => {
+    const { rerender } = render(
+      <CalendarFilterBar
+        selectedDateIso="2026-12-10"
+        onSelectDate={vi.fn()}
+        monthIso="2026-12"
+        onChangeMonth={vi.fn()}
+        summary={sampleSummary}
+        existingDailyNote={sampleNote}
+        onOpenDailyNote={vi.fn()}
+        onCreateDailyNote={vi.fn()}
+        isNoteOpen={false}
+      />
+    );
+
+    expect(screen.getByText('December 2026')).toBeInTheDocument();
+
+    rerender(
+      <CalendarFilterBar
+        selectedDateIso="2026-12-10"
+        onSelectDate={vi.fn()}
+        monthIso="2026-12"
+        onChangeMonth={vi.fn()}
+        summary={sampleSummary}
+        existingDailyNote={sampleNote}
+        onOpenDailyNote={vi.fn()}
+        onCreateDailyNote={vi.fn()}
+        isNoteOpen={true}
+      />
+    );
+
+    expect(screen.queryByText('December 2026')).not.toBeInTheDocument();
   });
 });

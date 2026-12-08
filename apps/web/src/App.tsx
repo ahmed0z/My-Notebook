@@ -226,6 +226,7 @@ export const AppContent: React.FC = () => {
               onSelectSpace={setActiveSpaceId}
               onMoveNote={handleMoveNote}
               onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+              isNoteOpen={Boolean(selectedNote)}
             />
           )}
 

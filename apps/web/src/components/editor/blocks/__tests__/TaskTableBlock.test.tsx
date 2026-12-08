@@ -1,7 +1,12 @@
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { DueTaskItemDto, TaskTableBlockContent, formatTaskDate, getTodayIsoDate } from '@notebook/shared';
+import {
+  DueTaskItemDto,
+  TaskTableBlockContent,
+  formatDailyNoteTitle,
+  getTodayIsoDate,
+} from '@notebook/shared';
 import { ThemeProvider } from '../../../../context/ThemeContext';
 import { TaskTableBlock } from '../TaskTableBlock';
 
@@ -25,7 +30,7 @@ function makeContent(overrides: Partial<TaskTableBlockContent> = {}): TaskTableB
 }
 
 describe('TaskTableBlock', () => {
-  it('renders circular checkbox column first, Task middle column, and Due Date column last', () => {
+  it('renders circular checkbox column first, Task middle column, and compact Due Date column last', () => {
     renderWithTheme(<TaskTableBlock content={makeContent()} onChange={vi.fn()} />);
 
     const headers = screen.getAllByRole('columnheader');
@@ -33,6 +38,7 @@ describe('TaskTableBlock', () => {
     expect(headers[0].getAttribute('aria-label')).toMatch(/done|complete/i);
     expect(headers[1]).toHaveTextContent('Task');
     expect(headers[2]).toHaveTextContent(/due date/i);
+    expect(headers[2].className).toContain('w-[104px]');
 
     const checkbox = screen.getByRole('checkbox', { name: /buy milk/i });
     expect(checkbox.className).toContain('rounded-full');
@@ -43,8 +49,7 @@ describe('TaskTableBlock', () => {
     const content = makeContent();
     const { rerender } = renderWithTheme(<TaskTableBlock content={content} onChange={onChange} />);
 
-    const checkbox = screen.getByRole('checkbox', { name: /buy milk/i });
-    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole('checkbox', { name: /buy milk/i }));
 
     expect(onChange).toHaveBeenCalledTimes(1);
     const updated = onChange.mock.calls[0][0] as TaskTableBlockContent;
@@ -59,15 +64,14 @@ describe('TaskTableBlock', () => {
     expect(cellContainer?.className).toContain('line-through');
   });
 
-  it('inserts new middle columns before Due Date and prevents deleting the last middle column', () => {
+  it('inserts new middle columns before Due Date via the TableBlock-style + bar and removes via column pill menu', () => {
     const onChange = vi.fn();
     const content = makeContent();
     const { rerender } = renderWithTheme(<TaskTableBlock content={content} onChange={onChange} />);
 
-    const removeButtons = screen.getAllByRole('button', { name: /remove column/i });
-    expect(removeButtons[0]).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /remove column/i })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole('button', { name: /\+ add column/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /add column/i }));
     expect(onChange).toHaveBeenCalledTimes(1);
     const updated = onChange.mock.calls[0][0] as TaskTableBlockContent;
     expect(updated.columns).toEqual(['Task', 'Column 2']);
@@ -80,17 +84,16 @@ describe('TaskTableBlock', () => {
     );
     const headers = screen.getAllByRole('columnheader');
     expect(headers).toHaveLength(4);
-    expect(headers[0].getAttribute('aria-label')).toMatch(/done|complete/i);
     expect(headers[1]).toHaveTextContent('Task');
     expect(headers[2]).toHaveTextContent('Column 2');
     expect(headers[3]).toHaveTextContent(/due date/i);
   });
 
-  it('appends a new row defaulting dueDate to today when clicking + Add task', () => {
+  it('appends a new row defaulting dueDate to today via the TableBlock-style Add row bar', () => {
     const onChange = vi.fn();
     renderWithTheme(<TaskTableBlock content={makeContent()} onChange={onChange} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /\+ add task/i }));
+    fireEvent.click(screen.getByRole('button', { name: /add row/i }));
     expect(onChange).toHaveBeenCalledTimes(1);
     const updated = onChange.mock.calls[0][0] as TaskTableBlockContent;
     expect(updated.rows).toHaveLength(2);
@@ -99,12 +102,12 @@ describe('TaskTableBlock', () => {
     expect(updated.rows[1].cells).toEqual(['']);
   });
 
-  it('displays single M/D/Y date and updates row dueDate via date input', () => {
+  it('displays single D/M/Y date and updates row dueDate via date input', () => {
     const onChange = vi.fn();
     renderWithTheme(<TaskTableBlock content={makeContent()} onChange={onChange} />);
 
-    expect(screen.getAllByText(formatTaskDate('2026-12-08'))).toHaveLength(1);
-    expect(screen.queryByText('8/12/2026')).not.toBeInTheDocument();
+    expect(screen.getAllByText(formatDailyNoteTitle('2026-12-08'))).toHaveLength(1);
+    expect(screen.queryByText('12/8/2026')).not.toBeInTheDocument();
 
     const dateInput = screen.getByLabelText(/due date/i) as HTMLInputElement;
     fireEvent.change(dateInput, { target: { value: '2026-12-10' } });
@@ -134,7 +137,7 @@ describe('TaskTableBlock', () => {
     expect(rows[1].className).not.toContain('border-l-notebook-accent');
   });
 
-  it('renders syncedRows as the first rows before local rows and handles toggle, reschedule, and source open', () => {
+  it('renders syncedRows first with source note link below the due date in mini text', () => {
     const onToggleSyncedRow = vi.fn();
     const onRescheduleSyncedRow = vi.fn();
     const onOpenSourceNote = vi.fn();
@@ -172,7 +175,12 @@ describe('TaskTableBlock', () => {
     expect(bodyRows[0]).toHaveTextContent('Synced from Dec 8');
     expect(bodyRows[1]).toHaveTextContent('Local Dec 10');
 
-    fireEvent.click(screen.getByRole('button', { name: /from 8\/12\/2026/i }));
+    // Source note link is inside the Due Date cell (last cell) in mini text, below the due date
+    const firstRowCells = within(bodyRows[0]).getAllByRole('cell');
+    const dueDateCell = firstRowCells[firstRowCells.length - 1];
+    const sourceBtn = within(dueDateCell).getByRole('button', { name: /from 8\/12\/2026/i });
+    expect(sourceBtn.className).toContain('text-[10px]');
+    fireEvent.click(sourceBtn);
     expect(onOpenSourceNote).toHaveBeenCalledWith('n-src');
 
     fireEvent.click(screen.getByRole('checkbox', { name: /synced from dec 8/i }));
@@ -181,5 +189,34 @@ describe('TaskTableBlock', () => {
     const dateInputs = screen.getAllByLabelText(/due date/i);
     fireEvent.change(dateInputs[0], { target: { value: '2026-12-15' } });
     expect(onRescheduleSyncedRow).toHaveBeenCalledWith(syncedRows[0], '2026-12-15');
+  });
+
+  it('supports multi-cell selection and TSV copy for pasting into Excel', () => {
+    renderWithTheme(
+      <TaskTableBlock
+        content={makeContent({
+          columns: ['Task', 'Owner'],
+          rows: [
+            { id: 'r1', checked: false, cells: ['Buy milk', 'Alex'], dueDate: '2026-12-08' },
+            { id: 'r2', checked: false, cells: ['Pay rent', 'Sam'], dueDate: '2026-12-09' },
+          ],
+        })}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const cell00 = screen.getByText('Buy milk').closest('td')!;
+    const cell11 = screen.getByText('Sam').closest('td')!;
+
+    fireEvent.mouseDown(cell00, { button: 0 });
+    fireEvent.mouseEnter(cell11);
+    fireEvent.mouseUp(window);
+
+    const setData = vi.fn();
+    fireEvent.copy(screen.getByTestId('task-table-block'), {
+      clipboardData: { setData },
+    });
+
+    expect(setData).toHaveBeenCalledWith('text/plain', 'Buy milk\tAlex\nPay rent\tSam');
   });
 });

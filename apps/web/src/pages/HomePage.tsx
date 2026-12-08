@@ -41,6 +41,7 @@ export interface HomePageProps {
   onSelectSpace?: (spaceId: string | null) => void;
   onMoveNote?: (note: NoteDto, spaceId: string | null) => void;
   onOpenCommandPalette?: () => void;
+  isNoteOpen?: boolean;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -56,7 +57,8 @@ export const HomePage: React.FC<HomePageProps> = ({
   spaces = [],
   onSelectSpace,
   onMoveNote,
-  onOpenCommandPalette
+  onOpenCommandPalette,
+  isNoteOpen = false,
 }) => {
   const { logout, username } = useAuth();
   const [internalNotes, setInternalNotes] = useState<NoteDto[]>([]);
@@ -397,12 +399,12 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1360px] px-4 pb-12 pt-2 sm:px-6 sm:pt-3 lg:px-8">
+      <main className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-2 sm:px-6 sm:pt-3 lg:px-8">
         <div
           className={`lg:grid lg:items-start lg:gap-6 ${
             isCalendarCollapsed
               ? 'lg:grid-cols-[minmax(0,1fr)_220px]'
-              : 'lg:grid-cols-[minmax(0,1fr)_320px]'
+              : 'lg:grid-cols-[minmax(0,1fr)_360px]'
           }`}
         >
           <div className="min-w-0">
@@ -461,7 +463,12 @@ export const HomePage: React.FC<HomePageProps> = ({
             )}
           </div>
 
-          <aside className="mt-6 lg:mt-0 lg:sticky lg:top-20" aria-label="Calendar sidebar">
+          <aside
+            className={`mt-6 lg:mt-0 lg:sticky lg:top-16 ${
+              isCalendarCollapsed ? '' : 'lg:h-[calc(100vh-5.5rem)]'
+            }`}
+            aria-label="Calendar sidebar"
+          >
             <CalendarFilterBar
               selectedDateIso={selectedDateIso}
               isFilteringByDate={isFilteringByDate}
@@ -479,6 +486,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               onCreateDailyNote={handleCreateDailyNote}
               isCreatingDailyNote={isCreatingDailyNote}
               onCollapsedChange={setIsCalendarCollapsed}
+              isNoteOpen={isNoteOpen}
             />
           </aside>
         </div>
