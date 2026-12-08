@@ -43,9 +43,9 @@ const MIN_COL_WIDTH = 96;
 const MAX_COL_WIDTH = 560;
 const DUE_DATE_COL_WIDTH = 112;
 const CHECKBOX_COL_WIDTH = 42;
-const CELL_BORDER_CLASS = 'border-b border-r border-stone-200/90 dark:border-notebook-line';
+const CELL_BORDER_CLASS = 'border-b border-r border-notebook-line';
 const HEADER_BG_CLASS = 'bg-notebook-soft';
-const SELECTED_CELL_FILL = 'bg-sky-500/10 dark:bg-sky-400/15';
+const SELECTED_CELL_FILL = 'bg-[#2383E2]/12 dark:bg-[#2383E2]/20';
 
 type ActiveMenu =
   | { type: 'row'; index: number }
@@ -80,6 +80,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
   const [selectedRange, setSelectedRange] = useState<CellRange | null>(null);
   const [hoveredRow, setHoveredRow] = useState<number | null>(null);
   const [hoveredCol, setHoveredCol] = useState<number | null>(null);
+  const [resizingColIndex, setResizingColIndex] = useState<number | null>(null);
   const [activeMenu, setActiveMenu] = useState<ActiveMenu>(null);
 
   const columns = content?.columns?.length ? content.columns : ['Task'];
@@ -415,6 +416,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
     const startX = e.clientX;
     const startWidth = columnWidths[colIndex] ?? DEFAULT_MIDDLE_COL_WIDTH;
     resizeStateRef.current = { colIndex, startX, startWidth };
+    setResizingColIndex(colIndex);
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
       const state = resizeStateRef.current;
@@ -429,12 +431,20 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
     const handlePointerUp = () => {
       resizeStateRef.current = null;
+      setResizingColIndex(null);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
 
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
+  };
+
+  const handleResetColWidth = (colIndex: number) => {
+    const nextWidths = columnWidths.map((w, idx) =>
+      idx === colIndex ? DEFAULT_MIDDLE_COL_WIDTH : w,
+    );
+    emitUpdate(columns, rows, nextWidths);
   };
 
   const openDatePicker = (container: HTMLElement | null) => {
@@ -584,9 +594,9 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           style={boxShadow ? { boxShadow } : undefined}
                           onMouseDown={(e) => handleCellMouseDown(e, -1, colIndex)}
                           onMouseEnter={() => handleCellMouseEnter(-1, colIndex)}
-                          className={`relative px-2.5 py-1.5 text-left font-medium ${HEADER_BG_CLASS} ${CELL_BORDER_CLASS} ${
-                            isSelected ? SELECTED_CELL_FILL : ''
-                          }`}
+                          className={`relative p-0 align-top text-left font-medium ${HEADER_BG_CLASS} ${CELL_BORDER_CLASS} transition-colors ${
+                            !boxShadow ? 'focus-within:shadow-[inset_0_0_0_2px_var(--accent)]' : ''
+                          } ${isSelected ? SELECTED_CELL_FILL : ''}`}
                         >
                           {showColPill && (
                             <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 z-30">
@@ -637,14 +647,25 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                             onChange={(val) => handleColumnNameChange(colIndex, val)}
                             onNavigate={handleNavigateCell}
                             onEscapeToSelect={() => undefined}
+                            className="px-2.5 py-1.5 min-h-[1.75rem] leading-[1.45]"
                           />
 
                           <div
                             role="separator"
                             aria-orientation="vertical"
+                            title="Drag to resize column (Double-click to reset)"
                             onPointerDown={(e) => handleStartColumnResize(e, colIndex)}
-                            className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-[#2383E2]/50 transition-colors"
-                          />
+                            onDoubleClick={() => handleResetColWidth(colIndex)}
+                            className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize z-20 group/col-resize flex justify-center"
+                          >
+                            <div
+                              className={`w-[2px] h-full transition-colors ${
+                                resizingColIndex === colIndex
+                                  ? 'bg-[#2383E2]'
+                                  : 'bg-transparent group-hover/col-resize:bg-[#2383E2]'
+                              }`}
+                            />
+                          </div>
                         </th>
                       );
                     })}
@@ -692,7 +713,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           return (
                             <td
                               key={`synced-${item.rowId}-c-${colIndex}`}
-                              className={`px-2.5 py-1.5 align-middle ${CELL_BORDER_CLASS} ${rowTextClass}`}
+                              className={`p-0 align-top ${CELL_BORDER_CLASS} focus-within:shadow-[inset_0_0_0_2px_var(--accent)] ${rowTextClass}`}
                             >
                               {onEditSyncedRowCells ? (
                                 <TableCell
@@ -708,9 +729,10 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                   }}
                                   onNavigate={() => undefined}
                                   onEscapeToSelect={() => undefined}
+                                  className="px-2.5 py-1.5 min-h-[1.75rem] leading-[1.45]"
                                 />
                               ) : (
-                                <span className="text-sm">{cellVal}</span>
+                                <span className="block px-2.5 py-1.5 min-h-[1.75rem] leading-[1.45] text-sm">{cellVal}</span>
                               )}
                             </td>
                           );
@@ -848,8 +870,10 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                               style={boxShadow ? { boxShadow } : undefined}
                               onMouseDown={(e) => handleCellMouseDown(e, rowIndex, colIndex)}
                               onMouseEnter={() => handleCellMouseEnter(rowIndex, colIndex)}
-                              className={`px-2.5 py-1.5 align-middle ${CELL_BORDER_CLASS} ${
+                              className={`p-0 align-top ${CELL_BORDER_CLASS} ${
                                 isLastRow ? 'border-b-0' : ''
+                              } transition-colors ${
+                                !boxShadow ? 'focus-within:shadow-[inset_0_0_0_2px_var(--accent)]' : ''
                               } ${rowTextClass} ${isSelected ? SELECTED_CELL_FILL : ''}`}
                             >
                               <TableCell
@@ -862,6 +886,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                 onChange={(val, runs) => handleCellChange(row.id, colIndex, val, runs)}
                                 onNavigate={handleNavigateCell}
                                 onEscapeToSelect={() => undefined}
+                                className="px-2.5 py-1.5 min-h-[1.75rem] leading-[1.45]"
                               />
                             </td>
                           );

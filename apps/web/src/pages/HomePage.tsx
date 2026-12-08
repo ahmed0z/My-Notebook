@@ -399,45 +399,31 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       {/* Main Content */}
-      <main className="w-full px-4 pb-12 pt-2 sm:px-6 sm:pt-3 lg:px-8">
-        <div className="lg:grid lg:items-start lg:gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0">
-            <QuickCaptureBar onCreate={handleCreate} />
+      <main
+        className={`mx-auto w-full max-w-[1440px] pb-12 pt-2 pl-6 pr-4 sm:pl-10 sm:pr-6 sm:pt-3 lg:pl-12 transition-[padding] duration-200 ${
+          isCalendarCollapsed ? 'lg:pr-12' : 'lg:pr-[404px]'
+        }`}
+      >
+        <div className="min-w-0">
+          <QuickCaptureBar onCreate={handleCreate} />
 
-            {loading || searchLoading ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-20 text-notebook-muted">
-                <Loader2 className="w-6 h-6 animate-spin" />
-                <span className="text-xs">{searchLoading ? 'Searching notes...' : 'Loading notes...'}</span>
+          {loading || searchLoading ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-20 text-notebook-muted">
+              <Loader2 className="w-6 h-6 animate-spin" />
+              <span className="text-xs">{searchLoading ? 'Searching notes...' : 'Loading notes...'}</span>
+            </div>
+          ) : searchResults !== null ? (
+            searchResults.length === 0 ? (
+              <div className="py-24 text-center" role="status">
+                <p className="text-sm text-notebook-muted">No matching notes found</p>
               </div>
-            ) : searchResults !== null ? (
-              searchResults.length === 0 ? (
-                <div className="py-24 text-center" role="status">
-                  <p className="text-sm text-notebook-muted">No matching notes found</p>
-                </div>
-              ) : (
-                <section aria-labelledby="notes-heading" className="space-y-5">
-                  <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
-                    Search results
-                  </h2>
-                  <NoteGrid
-                    notes={searchResults}
-                    onSelectNote={onSelectNote}
-                    onPinToggle={handlePinToggle}
-                    onArchiveToggle={handleArchiveToggle}
-                    onColorChange={handleColorChange}
-                    onDeleteNote={handleDelete}
-                    spaces={spaces}
-                    onMoveNote={onMoveNote}
-                  />
-                </section>
-              )
             ) : (
               <section aria-labelledby="notes-heading" className="space-y-5">
                 <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
-                  My notes
+                  Search results
                 </h2>
                 <NoteGrid
-                  notes={filteredNotes}
+                  notes={searchResults}
                   onSelectNote={onSelectNote}
                   onPinToggle={handlePinToggle}
                   onArchiveToggle={handleArchiveToggle}
@@ -445,45 +431,61 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onDeleteNote={handleDelete}
                   spaces={spaces}
                   onMoveNote={onMoveNote}
-                  emptyMessage={
-                    isFilteringByDate && selectedDateIso
-                      ? `No notes for ${formatDailyNoteTitle(selectedDateIso)}`
-                      : activeSpace
-                        ? `No notes in "${activeSpace.name}" yet`
-                        : undefined
-                  }
                 />
               </section>
-            )}
-          </div>
-
-          <aside
-            className={`mt-6 lg:mt-0 lg:sticky lg:top-20 lg:self-start z-10 ${
-              isCalendarCollapsed ? '' : 'lg:h-[calc(100vh-6rem)]'
-            }`}
-            aria-label="Calendar sidebar"
-          >
-            <CalendarFilterBar
-              selectedDateIso={selectedDateIso}
-              isFilteringByDate={isFilteringByDate}
-              onSelectDate={handleSelectCalendarDate}
-              onClearFilter={handleClearDateFilter}
-              monthIso={calendarMonthIso}
-              onChangeMonth={setCalendarMonthIso}
-              summary={calendarSummary}
-              tasks={sidebarTasks}
-              tasksLoading={sidebarTasksLoading}
-              onToggleTask={handleToggleSidebarTask}
-              onOpenSourceNote={handleOpenSidebarSourceNote}
-              existingDailyNote={existingDailyNote}
-              onOpenDailyNote={onSelectNote}
-              onCreateDailyNote={handleCreateDailyNote}
-              isCreatingDailyNote={isCreatingDailyNote}
-              onCollapsedChange={setIsCalendarCollapsed}
-              isNoteOpen={isNoteOpen}
-            />
-          </aside>
+            )
+          ) : (
+            <section aria-labelledby="notes-heading" className="space-y-5">
+              <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
+                My notes
+              </h2>
+              <NoteGrid
+                notes={filteredNotes}
+                onSelectNote={onSelectNote}
+                onPinToggle={handlePinToggle}
+                onArchiveToggle={handleArchiveToggle}
+                onColorChange={handleColorChange}
+                onDeleteNote={handleDelete}
+                spaces={spaces}
+                onMoveNote={onMoveNote}
+                emptyMessage={
+                  isFilteringByDate && selectedDateIso
+                    ? `No notes for ${formatDailyNoteTitle(selectedDateIso)}`
+                    : activeSpace
+                      ? `No notes in "${activeSpace.name}" yet`
+                      : undefined
+                }
+              />
+            </section>
+          )}
         </div>
+
+        <aside
+          className={`mt-6 lg:mt-0 lg:fixed lg:top-20 lg:right-6 z-20 ${
+            isCalendarCollapsed ? 'lg:w-auto' : 'lg:w-[360px] lg:h-[calc(100vh-6rem)]'
+          }`}
+          aria-label="Calendar sidebar"
+        >
+          <CalendarFilterBar
+            selectedDateIso={selectedDateIso}
+            isFilteringByDate={isFilteringByDate}
+            onSelectDate={handleSelectCalendarDate}
+            onClearFilter={handleClearDateFilter}
+            monthIso={calendarMonthIso}
+            onChangeMonth={setCalendarMonthIso}
+            summary={calendarSummary}
+            tasks={sidebarTasks}
+            tasksLoading={sidebarTasksLoading}
+            onToggleTask={handleToggleSidebarTask}
+            onOpenSourceNote={handleOpenSidebarSourceNote}
+            existingDailyNote={existingDailyNote}
+            onOpenDailyNote={onSelectNote}
+            onCreateDailyNote={handleCreateDailyNote}
+            isCreatingDailyNote={isCreatingDailyNote}
+            onCollapsedChange={setIsCalendarCollapsed}
+            isNoteOpen={isNoteOpen}
+          />
+        </aside>
       </main>
     </div>
   );

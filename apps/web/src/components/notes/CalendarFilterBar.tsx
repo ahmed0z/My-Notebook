@@ -157,12 +157,20 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
   return (
     <section
       aria-label="Calendar"
-      className={`rounded-[24px] border border-white/55 dark:border-white/10 bg-white/70 dark:bg-zinc-900/65 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.45)] overflow-hidden transition-all flex flex-col ${
-        collapsed ? '' : 'lg:h-full'
+      className={`border border-white/55 dark:border-white/10 bg-white/70 dark:bg-zinc-900/65 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.45)] overflow-hidden transition-all flex flex-col ${
+        collapsed
+          ? 'rounded-full w-fit ml-auto'
+          : 'rounded-[24px] lg:h-full'
       }`}
     >
       {/* Apple Glassy Header */}
-      <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-black/5 dark:border-white/10 bg-white/30 dark:bg-white/[0.02]">
+      <div
+        className={`flex items-center justify-between gap-2.5 bg-white/30 dark:bg-white/[0.02] ${
+          collapsed
+            ? 'px-3 py-2'
+            : 'px-4 py-3.5 border-b border-black/5 dark:border-white/10'
+        }`}
+      >
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-red-500/12 text-red-500 dark:text-red-400 flex items-center justify-center shrink-0 shadow-inner">
             <CalendarIcon className="w-4 h-4" />
