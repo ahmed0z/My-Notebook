@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { NoteGrid } from '../src/components/NoteGrid';
 import { NoteCard } from '../src/components/NoteCard';
 import { HomePage } from '../src/pages/HomePage';
@@ -96,5 +96,42 @@ describe('NoteGrid', () => {
 
     const checklistDots = container.querySelectorAll('.rounded-full');
     expect(checklistDots.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('reorders notes within the same section via drag and drop and ignores cross-section drops', () => {
+    const onReorderNotes = vi.fn();
+    const notes: NoteDto[] = [
+      { id: 'p1', title: 'Pinned 1', color: '#ffffff', position: 0, isPinned: true, isArchived: false, createdAt: '', updatedAt: '' },
+      { id: 'n1', title: 'Note A', color: '#ffffff', position: 0, isPinned: false, isArchived: false, createdAt: '', updatedAt: '' },
+      { id: 'n2', title: 'Note B', color: '#ffffff', position: 1, isPinned: false, isArchived: false, createdAt: '', updatedAt: '' },
+    ];
+
+    render(
+      <NoteGrid
+        notes={notes}
+        onSelectNote={() => {}}
+        onPinToggle={() => {}}
+        onArchiveToggle={() => {}}
+        onColorChange={() => {}}
+        onReorderNotes={onReorderNotes}
+      />,
+    );
+
+    const cardA = screen.getByText('Note A').closest('.card')!;
+    const cardB = screen.getByText('Note B').closest('.card')!;
+    const pinnedCard = screen.getByText('Pinned 1').closest('.card')!;
+    const dataTransfer = { effectAllowed: '', dropEffect: '', setData: vi.fn(), getData: () => 'n1' };
+
+    fireEvent.dragStart(cardA, { dataTransfer });
+    fireEvent.dragOver(cardB, { dataTransfer });
+    fireEvent.drop(cardB, { dataTransfer });
+
+    expect(onReorderNotes).toHaveBeenCalledTimes(1);
+    expect(onReorderNotes.mock.calls[0][0].map((n: NoteDto) => n.id)).toEqual(['n2', 'n1']);
+
+    // Cross-section drop (Note A onto Pinned 1) should be ignored
+    fireEvent.dragStart(cardA, { dataTransfer });
+    fireEvent.drop(pinnedCard, { dataTransfer });
+    expect(onReorderNotes).toHaveBeenCalledTimes(1);
   });
 });

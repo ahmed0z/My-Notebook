@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { Pin } from 'lucide-react';
 import { NoteCard } from './NoteCard';
@@ -12,6 +12,7 @@ interface NoteGridProps {
   onDeleteNote?: (note: NoteDto) => void;
   spaces?: SpaceDto[];
   onMoveNote?: (note: NoteDto, spaceId: string | null) => void;
+  onReorderNotes?: (reorderedSectionNotes: NoteDto[]) => void;
   showArchived?: boolean;
   emptyMessage?: string;
 }
@@ -25,15 +26,83 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
   onDeleteNote,
   spaces,
   onMoveNote,
+  onReorderNotes,
   showArchived = false,
   emptyMessage
 }) => {
+  const [draggedNoteId, setDraggedNoteId] = useState<string | null>(null);
+  const [dragOverNoteId, setDragOverNoteId] = useState<string | null>(null);
+
   const pinnedNotes = showArchived
     ? notes.filter(n => n.isPinned && n.isArchived)
     : notes.filter(n => n.isPinned && !n.isArchived);
   const otherNotes = showArchived
     ? notes.filter(n => !n.isPinned && n.isArchived)
     : notes.filter(n => !n.isPinned && !n.isArchived);
+
+  const canReorder = Boolean(onReorderNotes) && !showArchived;
+
+  const handleDragStart = (noteId: string) => (e: React.DragEvent<HTMLDivElement>) => {
+    setDraggedNoteId(noteId);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', noteId);
+  };
+
+  const handleDragOver = (targetId: string, sectionNotes: NoteDto[]) => (e: React.DragEvent<HTMLDivElement>) => {
+    if (!draggedNoteId || draggedNoteId === targetId) return;
+    const isSameSection = sectionNotes.some(n => n.id === draggedNoteId);
+    if (!isSameSection) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverNoteId !== targetId) {
+      setDragOverNoteId(targetId);
+    }
+  };
+
+  const handleDrop = (targetId: string, sectionNotes: NoteDto[]) => (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const sourceId = draggedNoteId || e.dataTransfer.getData('text/plain');
+    setDraggedNoteId(null);
+    setDragOverNoteId(null);
+    if (!sourceId || sourceId === targetId || !onReorderNotes) return;
+
+    const fromIdx = sectionNotes.findIndex(n => n.id === sourceId);
+    const toIdx = sectionNotes.findIndex(n => n.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const nextSection = [...sectionNotes];
+    const [moved] = nextSection.splice(fromIdx, 1);
+    nextSection.splice(toIdx, 0, moved);
+    onReorderNotes(nextSection);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedNoteId(null);
+    setDragOverNoteId(null);
+  };
+
+  const renderSectionCards = (sectionNotes: NoteDto[]) =>
+    sectionNotes.map(n => (
+      <NoteCard
+        key={n.id}
+        note={n}
+        onSelect={onSelectNote}
+        onPinToggle={onPinToggle}
+        onArchiveToggle={onArchiveToggle}
+        onColorChange={onColorChange}
+        onDelete={onDeleteNote}
+        spaces={spaces}
+        onMoveNote={onMoveNote}
+        draggable={canReorder}
+        isDragging={draggedNoteId === n.id}
+        isDragOver={dragOverNoteId === n.id}
+        onDragStart={canReorder ? handleDragStart(n.id) : undefined}
+        onDragOver={canReorder ? handleDragOver(n.id, sectionNotes) : undefined}
+        onDragLeave={canReorder ? () => setDragOverNoteId(prev => (prev === n.id ? null : prev)) : undefined}
+        onDrop={canReorder ? handleDrop(n.id, sectionNotes) : undefined}
+        onDragEnd={canReorder ? handleDragEnd : undefined}
+      />
+    ));
 
   return (
     <div className="space-y-8">
@@ -44,19 +113,7 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
             <span>Pinned</span>
           </h3>
           <div className="masonry-grid">
-            {pinnedNotes.map(n => (
-              <NoteCard
-                key={n.id}
-                note={n}
-                onSelect={onSelectNote}
-                onPinToggle={onPinToggle}
-                onArchiveToggle={onArchiveToggle}
-                onColorChange={onColorChange}
-                onDelete={onDeleteNote}
-                spaces={spaces}
-                onMoveNote={onMoveNote}
-              />
-            ))}
+            {renderSectionCards(pinnedNotes)}
           </div>
         </section>
       )}
@@ -69,19 +126,7 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
             </h3>
           )}
           <div className="masonry-grid">
-            {otherNotes.map(n => (
-              <NoteCard
-                key={n.id}
-                note={n}
-                onSelect={onSelectNote}
-                onPinToggle={onPinToggle}
-                onArchiveToggle={onArchiveToggle}
-                onColorChange={onColorChange}
-                onDelete={onDeleteNote}
-                spaces={spaces}
-                onMoveNote={onMoveNote}
-              />
-            ))}
+            {renderSectionCards(otherNotes)}
           </div>
         </section>
       )}
@@ -89,7 +134,7 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
       {pinnedNotes.length === 0 && otherNotes.length === 0 && (
         <div className="py-24 text-center">
           <p className="text-sm text-notebook-muted">
-            {emptyMessage || (showArchived ? 'No archived notes' : 'Notes you add appear here')}
+            {emptyMessage || (showArchived ? 'No archived notes' : 'No notes yet. Click "Take a note..." above to start!')}
           </p>
         </div>
       )}

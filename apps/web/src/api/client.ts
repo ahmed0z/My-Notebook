@@ -204,6 +204,13 @@ export class ApiClient {
     });
   }
 
+  public static async reorderNotes(noteIds: string[]): Promise<void> {
+    await this.request<{ success: boolean }>('/notes/reorder', {
+      method: 'PUT',
+      body: JSON.stringify({ noteIds })
+    });
+  }
+
   public static async deleteNote(id: string): Promise<void> {
     return this.request<void>(`/notes/${id}`, {
       method: 'DELETE'

@@ -40,6 +40,7 @@ export interface HomePageProps {
   spaces?: SpaceDto[];
   onSelectSpace?: (spaceId: string | null) => void;
   onMoveNote?: (note: NoteDto, spaceId: string | null) => void;
+  onReorderNotes?: (reorderedSectionNotes: NoteDto[]) => void;
   onOpenCommandPalette?: () => void;
   isNoteOpen?: boolean;
 }
@@ -57,6 +58,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   spaces = [],
   onSelectSpace,
   onMoveNote,
+  onReorderNotes,
   onOpenCommandPalette,
   isNoteOpen = false,
 }) => {
@@ -257,6 +259,23 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
   };
 
+  const handleReorderNotes = async (reorderedSectionNotes: NoteDto[]) => {
+    const posMap = new Map(reorderedSectionNotes.map((n, idx) => [n.id, idx]));
+    if (!isControlled) {
+      setInternalNotes(prev =>
+        prev
+          .map(n => (posMap.has(n.id) ? { ...n, position: posMap.get(n.id)! } : n))
+          .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || a.position - b.position),
+      );
+    }
+    onReorderNotes?.(reorderedSectionNotes);
+    try {
+      await ApiClient.reorderNotes(reorderedSectionNotes.map(n => n.id));
+    } catch (err) {
+      console.error('Failed to reorder notes', err);
+    }
+  };
+
   const handleArchiveToggle = async (note: NoteDto) => {
     const updatedArchived = !note.isArchived;
     const updated = { ...note, isArchived: updatedArchived };
@@ -448,6 +467,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 onDeleteNote={handleDelete}
                 spaces={spaces}
                 onMoveNote={onMoveNote}
+                onReorderNotes={handleReorderNotes}
                 emptyMessage={
                   isFilteringByDate && selectedDateIso
                     ? `No notes for ${formatDailyNoteTitle(selectedDateIso)}`

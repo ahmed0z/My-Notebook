@@ -391,6 +391,29 @@ public class TasksControllerTests {
         Assert.True(fetched.IsFullWidth);
     }
 
+    [Fact]
+    public async Task Notes_Reorder_UpdatesPositionsReturnedByGetNotes() {
+        var client = await GetAuthenticatedClientAsync();
+
+        var n1Res = await client.PostAsJsonAsync("/api/notes", new { Title = "First" });
+        var n2Res = await client.PostAsJsonAsync("/api/notes", new { Title = "Second" });
+        var n3Res = await client.PostAsJsonAsync("/api/notes", new { Title = "Third" });
+        var n1 = await n1Res.Content.ReadFromJsonAsync<NoteDto>();
+        var n2 = await n2Res.Content.ReadFromJsonAsync<NoteDto>();
+        var n3 = await n3Res.Content.ReadFromJsonAsync<NoteDto>();
+        Assert.NotNull(n1);
+        Assert.NotNull(n2);
+        Assert.NotNull(n3);
+
+        var reorderRes = await client.PutAsJsonAsync("/api/notes/reorder", new { NoteIds = new[] { n3.Id, n1.Id, n2.Id } });
+        reorderRes.EnsureSuccessStatusCode();
+
+        var list = await client.GetFromJsonAsync<List<NoteDto>>("/api/notes");
+        Assert.NotNull(list);
+        var orderedIds = list.Where(n => n.Id == n1.Id || n.Id == n2.Id || n.Id == n3.Id).Select(n => n.Id).ToArray();
+        Assert.Equal(new[] { n3.Id, n1.Id, n2.Id }, orderedIds);
+    }
+
     private record AuthTokenResponse(string Token, string Username);
     private record NoteDto(Guid Id, string Title, string Color, int Position, bool IsPinned, bool IsArchived, DateTime CreatedAt, DateTime UpdatedAt, List<BlockDto>? Blocks, Guid? SpaceId = null, bool IsFullWidth = false);
     private record BlockDto(Guid Id, Guid NoteId, string Type, string ContentJson, int Position, DateTime CreatedAt, DateTime UpdatedAt);

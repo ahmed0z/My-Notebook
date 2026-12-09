@@ -378,4 +378,28 @@ public class NotesController : ControllerBase {
         await _context.SaveChangesAsync();
         return Ok(new { success = true });
     }
+
+    [HttpPut("reorder")]
+    public async Task<IActionResult> ReorderNotes([FromBody] ReorderNotesRequest request) {
+        var userId = GetCurrentUserId();
+        if (request.NoteIds == null || request.NoteIds.Length == 0) {
+            return BadRequest(new { error = "NoteIds array is required" });
+        }
+
+        var noteIds = request.NoteIds.Distinct().ToArray();
+        var notes = await _context.Notes
+            .Where(n => n.UserId == userId && noteIds.Contains(n.Id))
+            .ToListAsync();
+
+        for (int i = 0; i < request.NoteIds.Length; i++) {
+            var noteId = request.NoteIds[i];
+            var note = notes.FirstOrDefault(n => n.Id == noteId);
+            if (note != null) {
+                note.Position = i;
+            }
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok(new { success = true });
+    }
 }

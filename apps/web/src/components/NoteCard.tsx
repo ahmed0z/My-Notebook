@@ -26,6 +26,14 @@ interface NoteCardProps {
   onDelete?: (note: NoteDto) => void;
   spaces?: SpaceDto[];
   onMoveNote?: (note: NoteDto, spaceId: string | null) => void;
+  draggable?: boolean;
+  isDragging?: boolean;
+  isDragOver?: boolean;
+  onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDragLeave?: () => void;
+  onDrop?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDragEnd?: () => void;
 }
 
 export const NoteCard: React.FC<NoteCardProps> = ({
@@ -36,7 +44,15 @@ export const NoteCard: React.FC<NoteCardProps> = ({
   onColorChange,
   onDelete,
   spaces = [],
-  onMoveNote
+  onMoveNote,
+  draggable = false,
+  isDragging = false,
+  isDragOver = false,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragEnd,
 }) => {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showSpacePicker, setShowSpacePicker] = useState(false);
@@ -48,15 +64,27 @@ export const NoteCard: React.FC<NoteCardProps> = ({
 
   return (
     <div
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
       onClick={() => onSelect(note)}
       style={{
         '--notebook-card-light-bg': lightCardBg,
         '--notebook-card-dark-bg': darkCardBg,
       } as React.CSSProperties}
-      className={`card masonry-item group relative flex w-full min-w-0 cursor-pointer flex-col justify-between rounded-[18px] border border-notebook-line bg-[var(--notebook-card-light-bg)] p-[18px] pb-[14px] text-left shadow-[var(--shadow)] transition-all duration-200 hover:-translate-y-[3px] hover:shadow-md active:scale-[0.985] motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)] ${
+      className={`card masonry-item group relative flex w-full min-w-0 cursor-pointer flex-col justify-between rounded-[18px] border border-notebook-line bg-[var(--notebook-card-light-bg)] p-[18px] pb-[14px] text-left shadow-[var(--shadow)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-[3px] hover:shadow-md active:scale-[0.985] motion-reduce:transform-none motion-reduce:transition-none dark:bg-[var(--notebook-card-dark-bg)] ${
         isLightDarkBg ? 'dark' : ''
       } ${
-        (showColorPicker || showSpacePicker) ? 'z-30' : 'z-0'
+        isDragging
+          ? 'opacity-45 scale-[0.97] -rotate-1 shadow-lg cursor-grabbing'
+          : isDragOver
+            ? 'ring-2 ring-[var(--accent)] scale-[1.02] -translate-y-1 shadow-xl'
+            : ''
+      } ${
+        (showColorPicker || showSpacePicker) ? 'z-30' : isDragOver ? 'z-20' : 'z-0'
       }`}
     >
       <div className="min-w-0">

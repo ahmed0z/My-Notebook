@@ -166,6 +166,15 @@ export const AppContent: React.FC = () => {
     return <LoginPage />;
   }
 
+  const handleReorderNotes = (reorderedSectionNotes: NoteDto[]) => {
+    const posMap = new Map(reorderedSectionNotes.map((n, idx) => [n.id, idx]));
+    setNotes(prev =>
+      prev
+        .map(n => (posMap.has(n.id) ? { ...n, position: posMap.get(n.id)! } : n))
+        .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || a.position - b.position),
+    );
+  };
+
   const handleCreateNoteInSpace = async (spaceId?: string | null) => {
     try {
       const newNote = await ApiClient.createNote('Untitled', undefined, spaceId || activeSpaceId || undefined);
@@ -225,6 +234,7 @@ export const AppContent: React.FC = () => {
               spaces={spaces}
               onSelectSpace={setActiveSpaceId}
               onMoveNote={handleMoveNote}
+              onReorderNotes={handleReorderNotes}
               onOpenCommandPalette={() => setCommandPaletteOpen(true)}
               isNoteOpen={Boolean(selectedNote)}
             />
