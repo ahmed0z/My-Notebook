@@ -304,4 +304,39 @@ describe('BlockEditorModal DueTasks integration', () => {
     });
     expect(screen.queryByText('Daily block 1')).not.toBeInTheDocument();
   });
+
+  it('opens a floating backlinks menu from the hero status linked button and closes on outside click', async () => {
+    const note = makeNote({ id: 'n-main', title: 'Main Note' });
+    const backlinkNote = makeNote({ id: 'n-ref', title: 'Referencing Note' });
+    vi.mocked(ApiClient.getNote).mockResolvedValue(note);
+    vi.mocked(ApiClient.getBacklinks).mockResolvedValue([backlinkNote]);
+
+    const onOpenNote = vi.fn();
+    renderModal({
+      note,
+      onClose: vi.fn(),
+      onNoteUpdated: vi.fn(),
+      onOpenNote,
+    });
+
+    const linkedBtn = await screen.findByTestId('hero-stat-linked');
+    fireEvent.click(linkedBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('menu', { name: /backlinked notes/i })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: /referencing note/i })).toBeInTheDocument();
+    });
+
+    // Clicking backdrop closes the menu
+    fireEvent.click(screen.getByTestId('hero-backlinks-backdrop'));
+    expect(screen.queryByRole('menu', { name: /backlinked notes/i })).not.toBeInTheDocument();
+
+    // Re-open and click the backlinked note
+    fireEvent.click(linkedBtn);
+    await waitFor(() => {
+      expect(screen.getByRole('menuitem', { name: /referencing note/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('menuitem', { name: /referencing note/i }));
+    expect(onOpenNote).toHaveBeenCalledWith('n-ref');
+  });
 });
