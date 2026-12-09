@@ -717,11 +717,18 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
     input.click();
   };
 
+  const todayIso = getTodayIsoDate();
+  const getHighlightTone = (dueDate: string): 'red' | 'blue' | null => {
+    if (dueDate === todayIso) return 'red';
+    if (highlightDueDate && dueDate === highlightDueDate) return 'blue';
+    return null;
+  };
+
   const renderCircularCheckbox = (
     checked: boolean,
     label: string,
     onClick: () => void,
-    isHighlighted = false,
+    highlightTone: 'red' | 'blue' | null = null,
   ) => (
     <button
       type="button"
@@ -738,9 +745,11 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
       className={`w-[22px] h-[22px] rounded-full border-[1.5px] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
         checked
           ? 'bg-[var(--yellow)] border-[var(--yellow)]'
-          : isHighlighted
+          : highlightTone === 'red'
             ? 'border-red-500 dark:border-red-400 bg-transparent hover:border-red-600 dark:hover:border-red-300'
-            : 'border-stone-600 dark:border-stone-400 bg-transparent hover:border-[var(--accent)]'
+            : highlightTone === 'blue'
+              ? 'border-notebook-accent bg-transparent hover:border-[var(--accent)]'
+              : 'border-stone-600 dark:border-stone-400 bg-transparent hover:border-[var(--accent)]'
       }`}
     >
       {checked && <Check className="w-3 h-3 text-[#1c1c1e]" strokeWidth={3} />}
@@ -972,7 +981,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
                 <tbody>
                   {syncedRows.map((item) => {
-                    const isHighlighted = Boolean(highlightDueDate && item.dueDate === highlightDueDate);
+                    const highlightTone = getHighlightTone(item.dueDate);
                     const primaryLabel = item.cells.filter(Boolean).join(' ') || item.noteTitle;
                     const rowTextClass = item.checked
                       ? 'line-through opacity-60 text-notebook-muted'
@@ -983,21 +992,27 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                         key={`synced-${item.noteId}-${item.blockId}-${item.rowId}`}
                         data-synced-row="true"
                         className={`group/row transition-colors ${
-                          isHighlighted
+                          highlightTone === 'red'
                             ? 'bg-red-500/8 dark:bg-red-500/10 border-l-2 border-l-red-500'
-                            : 'hover:bg-notebook-soft/50'
+                            : highlightTone === 'blue'
+                              ? 'bg-notebook-accent/8 border-l-2 border-l-notebook-accent'
+                              : 'hover:bg-notebook-soft/50'
                         }`}
                       >
                         <td
                           className={`px-2 py-2 text-center align-middle ${CELL_BORDER_CLASS} ${
-                            isHighlighted ? 'border-l-2 border-l-red-500' : ''
+                            highlightTone === 'red'
+                              ? 'border-l-2 border-l-red-500'
+                              : highlightTone === 'blue'
+                                ? 'border-l-2 border-l-notebook-accent'
+                                : ''
                           }`}
                         >
                           {renderCircularCheckbox(
                             item.checked,
                             primaryLabel,
                             () => onToggleSyncedRow?.(item),
-                            isHighlighted,
+                            highlightTone,
                           )}
                         </td>
 
@@ -1034,7 +1049,11 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                         <td
                           style={{ width: `${dueDateWidth}px` }}
                           className={`w-[124px] px-2.5 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
-                            isHighlighted ? 'bg-red-500/5' : ''
+                            highlightTone === 'red'
+                              ? 'bg-red-500/5'
+                              : highlightTone === 'blue'
+                                ? 'bg-notebook-accent/5'
+                                : ''
                           }`}
                         >
                           <div className="flex flex-col items-start min-w-0">
@@ -1044,16 +1063,24 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                             >
                               <span
                                 className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums whitespace-nowrap ${
-                                  isHighlighted
+                                  highlightTone === 'red'
                                     ? item.checked
                                       ? 'line-through opacity-60 text-red-600 dark:text-red-400'
                                       : 'text-red-600 dark:text-red-400'
-                                    : rowTextClass
+                                    : highlightTone === 'blue'
+                                      ? item.checked
+                                        ? 'line-through opacity-60 text-notebook-accent'
+                                        : 'text-notebook-accent'
+                                      : rowTextClass
                                 }`}
                               >
                                 <Calendar
                                   className={`w-3 h-3 shrink-0 ${
-                                    isHighlighted ? 'text-red-600 dark:text-red-400' : 'text-notebook-muted'
+                                    highlightTone === 'red'
+                                      ? 'text-red-600 dark:text-red-400'
+                                      : highlightTone === 'blue'
+                                        ? 'text-notebook-accent'
+                                        : 'text-notebook-muted'
                                   }`}
                                 />
                                 <span>{formatDailyNoteTitle(item.dueDate)}</span>
@@ -1090,7 +1117,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                   })}
 
                   {rows.map((row, rowIndex) => {
-                    const isHighlighted = Boolean(highlightDueDate && row.dueDate === highlightDueDate);
+                    const highlightTone = getHighlightTone(row.dueDate);
                     const primaryLabel =
                       row.cells.find((c) => c.trim().length > 0) || `task ${rowIndex + 1}`;
                     const rowTextClass = row.checked
@@ -1105,16 +1132,24 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                       <tr
                         key={row.id}
                         className={`group/row transition-colors ${
-                          isHighlighted
+                          highlightTone === 'red'
                             ? 'bg-red-500/8 dark:bg-red-500/10 border-l-2 border-l-red-500'
-                            : 'hover:bg-notebook-soft/50'
+                            : highlightTone === 'blue'
+                              ? 'bg-notebook-accent/8 border-l-2 border-l-notebook-accent'
+                              : 'hover:bg-notebook-soft/50'
                         }`}
                       >
                         <td
                           onMouseEnter={() => setHoveredRow(rowIndex)}
                           className={`relative px-2 py-2 text-center align-middle ${CELL_BORDER_CLASS} ${
                             isLastRow ? 'border-b-0 rounded-bl-[9px]' : ''
-                          } ${isHighlighted ? 'border-l-2 border-l-red-500' : ''}`}
+                          } ${
+                            highlightTone === 'red'
+                              ? 'border-l-2 border-l-red-500'
+                              : highlightTone === 'blue'
+                                ? 'border-l-2 border-l-notebook-accent'
+                                : ''
+                          }`}
                         >
                           {showRowPill && (
                             <button
@@ -1155,7 +1190,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                             row.checked,
                             primaryLabel,
                             () => handleToggleRow(row.id),
-                            isHighlighted,
+                            highlightTone,
                           )}
                         </td>
 
@@ -1214,7 +1249,13 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                             isLastRow
                               ? 'border-b-0 rounded-br-[9px]'
                               : 'border-b border-stone-200/90 dark:border-notebook-line'
-                          } ${isHighlighted ? 'bg-red-500/5' : ''}`}
+                          } ${
+                            highlightTone === 'red'
+                              ? 'bg-red-500/5'
+                              : highlightTone === 'blue'
+                                ? 'bg-notebook-accent/5'
+                                : ''
+                          }`}
                         >
                           <div
                             className="relative inline-flex items-center"
@@ -1222,16 +1263,24 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           >
                             <span
                               className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums ${
-                                isHighlighted
+                                highlightTone === 'red'
                                   ? row.checked
                                     ? 'line-through opacity-60 text-red-600 dark:text-red-400'
                                     : 'text-red-600 dark:text-red-400'
-                                  : rowTextClass
+                                  : highlightTone === 'blue'
+                                    ? row.checked
+                                      ? 'line-through opacity-60 text-notebook-accent'
+                                      : 'text-notebook-accent'
+                                    : rowTextClass
                               }`}
                             >
                               <Calendar
                                 className={`w-3 h-3 shrink-0 ${
-                                  isHighlighted ? 'text-red-600 dark:text-red-400' : 'text-notebook-muted'
+                                  highlightTone === 'red'
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : highlightTone === 'blue'
+                                      ? 'text-notebook-accent'
+                                      : 'text-notebook-muted'
                                 }`}
                               />
                               <span>{formatDailyNoteTitle(row.dueDate)}</span>

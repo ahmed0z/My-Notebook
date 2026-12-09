@@ -122,33 +122,47 @@ describe('TaskTableBlock', () => {
     expect(updated.rows[0].dueDate).toBe('2026-12-10');
   });
 
-  it('applies thin highlight row tint when highlightDueDate matches row dueDate without Due today badge', () => {
+  it('highlights note-date tasks in blue and real-today tasks in red without Due today badge', () => {
+    const todayIso = getTodayIsoDate();
+    const todayFormatted = formatDailyNoteTitle(todayIso);
+    const noteDateIso = '2099-12-10';
+    const otherDateIso = '2099-12-12';
+
     renderWithTheme(
       <TaskTableBlock
         content={makeContent({
           rows: [
-            { id: 'r1', checked: false, cells: ['Due today task'], dueDate: '2026-12-10' },
-            { id: 'r2', checked: false, cells: ['Other day task'], dueDate: '2026-12-12' },
+            { id: 'r1', checked: false, cells: ['Note date task'], dueDate: noteDateIso },
+            { id: 'r2', checked: false, cells: ['Real today task'], dueDate: todayIso },
+            { id: 'r3', checked: false, cells: ['Other day task'], dueDate: otherDateIso },
           ],
         })}
         onChange={vi.fn()}
-        highlightDueDate="2026-12-10"
+        highlightDueDate={noteDateIso}
       />,
     );
 
     expect(screen.queryByText('Due today')).not.toBeInTheDocument();
     const rows = screen.getAllByRole('row').slice(1);
-    expect(rows[0].className).toContain('border-l-red-500');
-    expect(rows[1].className).not.toContain('border-l-red-500');
+    expect(rows[0].className).toContain('border-l-notebook-accent');
+    expect(rows[1].className).toContain('border-l-red-500');
+    expect(rows[2].className).not.toContain('border-l-notebook-accent');
+    expect(rows[2].className).not.toContain('border-l-red-500');
 
-    const dueCheckbox = screen.getByRole('checkbox', { name: 'Due today task' });
+    const noteCheckbox = screen.getByRole('checkbox', { name: 'Note date task' });
+    const todayCheckbox = screen.getByRole('checkbox', { name: 'Real today task' });
     const otherCheckbox = screen.getByRole('checkbox', { name: 'Other day task' });
-    expect(dueCheckbox.className).toContain('border-red-500');
+    expect(noteCheckbox.className).toContain('border-notebook-accent');
+    expect(todayCheckbox.className).toContain('border-red-500');
+    expect(otherCheckbox.className).not.toContain('border-notebook-accent');
     expect(otherCheckbox.className).not.toContain('border-red-500');
 
-    const dueDateBadge = screen.getByText('10/12/2026').parentElement;
-    const otherDateBadge = screen.getByText('12/12/2026').parentElement;
-    expect(dueDateBadge?.className).toContain('text-red-600');
+    const noteDateBadge = screen.getByText('10/12/2099').parentElement;
+    const todayDateBadge = screen.getByText(todayFormatted).parentElement;
+    const otherDateBadge = screen.getByText('12/12/2099').parentElement;
+    expect(noteDateBadge?.className).toContain('text-notebook-accent');
+    expect(todayDateBadge?.className).toContain('text-red-600');
+    expect(otherDateBadge?.className).not.toContain('text-notebook-accent');
     expect(otherDateBadge?.className).not.toContain('text-red-600');
   });
 
