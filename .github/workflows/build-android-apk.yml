@@ -1,0 +1,78 @@
+name: Build Android APK (Expo / React Native)
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - "apps/mobile/**"
+      - "packages/shared/**"
+      - ".github/workflows/build-android-apk.yml"
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub release tag to attach the APK to"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build NoteBook Android (.apk)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install workspace dependencies & build shared
+        run: |
+          npm install
+          npm --workspace=@notebook/shared run build
+
+      - name: Build Android Release APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          ls -lh app/build/outputs/apk/release/app-release.apk
+
+      - name: Prepare APK artifact
+        run: |
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk NoteBook.apk
+          ls -lh NoteBook.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoteBook-Android-APK
+          path: NoteBook.apk
+          if-no-files-found: error
+
+      - name: Attach APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          cp NoteBook.apk "NoteBook-${TAG}.apk"
+          gh release upload "$TAG" "NoteBook-${TAG}.apk" --clobber
