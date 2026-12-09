@@ -8,10 +8,15 @@ import {
   getTodayIsoDate,
 } from '@notebook/shared';
 import { ThemeProvider } from '../../../../context/ThemeContext';
+import { FormattingProvider, useFormatting } from '../../formatting/formattingContext';
 import { TaskTableBlock } from '../TaskTableBlock';
 
 function renderWithTheme(ui: React.ReactElement) {
-  return render(<ThemeProvider>{ui}</ThemeProvider>);
+  return render(
+    <ThemeProvider>
+      <FormattingProvider>{ui}</FormattingProvider>
+    </ThemeProvider>,
+  );
 }
 
 function makeContent(overrides: Partial<TaskTableBlockContent> = {}): TaskTableBlockContent {
@@ -249,5 +254,59 @@ describe('TaskTableBlock', () => {
     const setDataCol = vi.fn();
     fireEvent.copy(screen.getByTestId('task-table-block'), { clipboardData: { setData: setDataCol } });
     expect(setDataCol).toHaveBeenCalledWith('text/plain', 'Owner\nAlex\nSam');
+  });
+
+  it('supports Ctrl+C in non-English keyboard layout (e.code KeyC) and FormattingProvider range bold/background', () => {
+    const onChange = vi.fn();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    const FormattingTrigger: React.FC = () => {
+      const fmt = useFormatting();
+      return (
+        <>
+          <button type="button" onClick={() => fmt.applyStyle({ bold: true })}>
+            Apply Bold
+          </button>
+          <button type="button" onClick={() => fmt.applyBgColor('yellow')}>
+            Apply Yellow
+          </button>
+        </>
+      );
+    };
+
+    renderWithTheme(
+      <>
+        <FormattingTrigger />
+        <TaskTableBlock
+          content={makeContent({
+            columns: ['Task'],
+            rows: [{ id: 'r1', checked: false, cells: ['Buy milk'], dueDate: '2026-12-09' }],
+          })}
+          onChange={onChange}
+        />
+      </>,
+    );
+
+    const cell = screen.getByText('Buy milk').closest('td')!;
+    fireEvent.mouseEnter(cell);
+    fireEvent.click(screen.getByRole('button', { name: /row options/i }));
+
+    // Simulate Arabic layout Ctrl+C where e.key is 'ؤ' and e.code is 'KeyC'
+    fireEvent.keyDown(screen.getByTestId('task-table-block'), {
+      ctrlKey: true,
+      key: 'ؤ',
+      code: 'KeyC',
+    });
+    expect(writeText).toHaveBeenCalledWith('Buy milk');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Bold' }));
+    expect(onChange).toHaveBeenCalled();
+    const boldUpdated = onChange.mock.calls[0][0] as TaskTableBlockContent;
+    expect(boldUpdated.rows[0].cellRuns?.[0]).toEqual([{ start: 0, end: 8, bold: true }]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Yellow' }));
+    const bgUpdated = onChange.mock.calls[1][0] as TaskTableBlockContent;
+    expect(bgUpdated.cellBackgrounds).toEqual({ '0,0': 'yellow' });
   });
 });

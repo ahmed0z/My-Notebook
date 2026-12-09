@@ -55,6 +55,7 @@ using (var scope = app.Services.CreateScope()) {
                 CREATE UNIQUE INDEX IF NOT EXISTS ""IX_Users_Email"" ON ""Users"" (""Email"") WHERE ""Email"" IS NOT NULL;
 
                 ALTER TABLE ""Notes"" ADD COLUMN IF NOT EXISTS ""UserId"" uuid NULL;
+                ALTER TABLE ""Notes"" ADD COLUMN IF NOT EXISTS ""IsFullWidth"" boolean NOT NULL DEFAULT false;
                 UPDATE ""Notes"" SET ""UserId"" = (SELECT ""Id"" FROM ""Users"" ORDER BY ""CreatedAt"" ASC LIMIT 1) WHERE ""UserId"" IS NULL;
                 CREATE INDEX IF NOT EXISTS ""IX_Notes_UserId"" ON ""Notes"" (""UserId"");
 

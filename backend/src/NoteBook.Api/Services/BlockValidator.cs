@@ -285,6 +285,36 @@ public static class BlockValidator {
             }
         }
 
+        if (root.TryGetProperty("columnRuns", out var colRunsProp) && colRunsProp.ValueKind != JsonValueKind.Null) {
+            if (colRunsProp.ValueKind != JsonValueKind.Array) {
+                return (false, "Task table 'columnRuns' must be an array");
+            }
+            if (colRunsProp.GetArrayLength() != expectedCols) {
+                return (false, $"Task table 'columnRuns' length ({colRunsProp.GetArrayLength()}) does not match columns length ({expectedCols})");
+            }
+            var colLengths = new List<int>(expectedCols);
+            foreach (var colProp in colsProp.EnumerateArray()) {
+                colLengths.Add(colProp.GetString()!.Length);
+            }
+            int colIdx = 0;
+            foreach (var entry in colRunsProp.EnumerateArray()) {
+                if (entry.ValueKind != JsonValueKind.Null) {
+                    var runsResult = ValidateRuns(entry, colLengths[colIdx], $"Task table columnRuns[{colIdx}]");
+                    if (!runsResult.IsValid) {
+                        return runsResult;
+                    }
+                }
+                colIdx++;
+            }
+        }
+
+        if (root.TryGetProperty("cellBackgrounds", out var cellBgProp) && cellBgProp.ValueKind != JsonValueKind.Null) {
+            var bgResult = ValidateCellBackgrounds(cellBgProp, ri, expectedCols);
+            if (!bgResult.IsValid) {
+                return bgResult;
+            }
+        }
+
         return (true, null);
     }
 

@@ -58,7 +58,8 @@ public class NotesController : ControllerBase {
                 n.CreatedAt,
                 n.UpdatedAt,
                 n.Blocks.OrderBy(b => b.Position).Take(3).Select(b => new BlockResponse(b.Id, b.NoteId, b.Type, b.ContentJson, b.Position, b.CreatedAt, b.UpdatedAt)).ToList(),
-                n.SpaceId
+                n.SpaceId,
+                n.IsFullWidth
             ))
             .ToListAsync();
 
@@ -90,6 +91,7 @@ public class NotesController : ControllerBase {
             Position = maxPosition + 1,
             IsPinned = false,
             IsArchived = false,
+            IsFullWidth = request.IsFullWidth ?? false,
             SpaceId = targetSpaceId,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
@@ -110,7 +112,8 @@ public class NotesController : ControllerBase {
             note.CreatedAt,
             note.UpdatedAt,
             new List<BlockResponse>(),
-            note.SpaceId
+            note.SpaceId,
+            note.IsFullWidth
         );
 
         return CreatedAtAction(nameof(GetNoteById), new { id = note.Id }, response);
@@ -137,7 +140,8 @@ public class NotesController : ControllerBase {
             note.CreatedAt,
             note.UpdatedAt,
             note.Blocks.Select(b => new BlockResponse(b.Id, b.NoteId, b.Type, b.ContentJson, b.Position, b.CreatedAt, b.UpdatedAt)).ToList(),
-            note.SpaceId
+            note.SpaceId,
+            note.IsFullWidth
         );
 
         return Ok(response);
@@ -174,7 +178,8 @@ public class NotesController : ControllerBase {
                 n.CreatedAt,
                 n.UpdatedAt,
                 n.Blocks.OrderBy(b => b.Position).Take(3).Select(b => new BlockResponse(b.Id, b.NoteId, b.Type, b.ContentJson, b.Position, b.CreatedAt, b.UpdatedAt)).ToList(),
-                n.SpaceId
+                n.SpaceId,
+                n.IsFullWidth
             ))
             .ToListAsync();
 
@@ -213,7 +218,8 @@ public class NotesController : ControllerBase {
             note.CreatedAt,
             note.UpdatedAt,
             null,
-            note.SpaceId
+            note.SpaceId,
+            note.IsFullWidth
         ));
     }
 
@@ -244,6 +250,7 @@ public class NotesController : ControllerBase {
         if (request.Position.HasValue) note.Position = request.Position.Value;
         if (request.IsPinned.HasValue) note.IsPinned = request.IsPinned.Value;
         if (request.IsArchived.HasValue) note.IsArchived = request.IsArchived.Value;
+        if (request.IsFullWidth.HasValue) note.IsFullWidth = request.IsFullWidth.Value;
         note.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
@@ -266,7 +273,7 @@ public class NotesController : ControllerBase {
             await _linkParserService.ResolveTargetLinksForNoteAsync(note.Id, note.Title);
         }
 
-        return Ok(new NoteResponse(note.Id, note.Title, note.Color, note.Position, note.IsPinned, note.IsArchived, note.CreatedAt, note.UpdatedAt, null, note.SpaceId));
+        return Ok(new NoteResponse(note.Id, note.Title, note.Color, note.Position, note.IsPinned, note.IsArchived, note.CreatedAt, note.UpdatedAt, null, note.SpaceId, note.IsFullWidth));
     }
 
     [HttpDelete("{id:guid}")]

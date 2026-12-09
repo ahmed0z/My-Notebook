@@ -26,6 +26,7 @@ import { ToggleBlock } from './blocks/ToggleBlock';
 import { ColumnsBlock } from './blocks/ColumnsBlock';
 import { BacklinksPanel } from './BacklinksPanel';
 import { EditorToolbar } from './EditorToolbar';
+import { matchesShortcutKey } from './utils/keyboardShortcuts';
 import { FormattingBar } from './FormattingBar';
 import {
   FormattingProvider,
@@ -275,6 +276,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   });
 
   const [isFullWidth, setIsFullWidth] = useState(() => {
+    if (typeof initialNote.isFullWidth === 'boolean') {
+      return initialNote.isFullWidth;
+    }
     try {
       return localStorage.getItem(`notebook_note_full_width_${initialNote.id}`) === 'true';
     } catch {
@@ -294,12 +298,16 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       } else {
         setIsFullscreen(localStorage.getItem('notebook_note_fullscreen') === 'true');
       }
-      setIsFullWidth(localStorage.getItem(`notebook_note_full_width_${initialNote.id}`) === 'true');
+      if (typeof initialNote.isFullWidth === 'boolean') {
+        setIsFullWidth(initialNote.isFullWidth);
+      } else {
+        setIsFullWidth(localStorage.getItem(`notebook_note_full_width_${initialNote.id}`) === 'true');
+      }
     } catch {
       setIsFullscreen(defaultView === 'fullscreen');
-      setIsFullWidth(false);
+      setIsFullWidth(Boolean(initialNote.isFullWidth));
     }
-  }, [initialNote.id, defaultView]);
+  }, [initialNote.id, initialNote.isFullWidth, defaultView]);
 
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
@@ -602,6 +610,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     try {
       localStorage.setItem(`notebook_note_full_width_${currentNoteIdRef.current}`, String(val));
     } catch {}
+    void saveNoteMeta({ isFullWidth: val });
   };
 
   // Clean up debounce timers on unmount
@@ -618,11 +627,13 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       if (e.isComposing || e.keyCode === 229 || e.altKey) return;
       if (!e.ctrlKey && !e.metaKey) return;
 
-      const key = (e.key || '').toLowerCase();
-      if (key === 'z' && !e.shiftKey) {
+      if (matchesShortcutKey(e, 'KeyZ', 'z') && !e.shiftKey) {
         e.preventDefault();
         handleUndoRef.current();
-      } else if ((key === 'y' && !e.shiftKey) || (key === 'z' && e.shiftKey)) {
+      } else if (
+        (matchesShortcutKey(e, 'KeyY', 'y') && !e.shiftKey) ||
+        (matchesShortcutKey(e, 'KeyZ', 'z') && e.shiftKey)
+      ) {
         e.preventDefault();
         handleRedoRef.current();
       }

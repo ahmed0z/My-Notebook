@@ -9,6 +9,7 @@ public class Note {
     public int Position { get; set; }
     public bool IsPinned { get; set; }
     public bool IsArchived { get; set; }
+    public bool IsFullWidth { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public Guid? SpaceId { get; set; }

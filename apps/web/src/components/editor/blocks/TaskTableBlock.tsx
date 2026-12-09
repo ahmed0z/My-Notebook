@@ -1,20 +1,30 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  BgColorToken,
   DueTaskItemDto,
+  InlineStyle,
   StyleRun,
+  TableBlockContent,
   TaskTableBlockContent,
   TaskTableRow,
   formatDailyNoteTitle,
   getTodayIsoDate,
+  resolveBgColorHex,
 } from '@notebook/shared';
 import { Calendar, Check, ExternalLink, GripVertical, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
+import { useFormatting } from '../formatting/formattingContext';
+import { matchesShortcutKey } from '../utils/keyboardShortcuts';
 import { CellNavDirection, TableCell, TableCellHandle } from './TableCell';
 import { ColumnActionMenu, RowActionMenu, TableOptionsMenu } from './TableContextMenus';
 import {
   CellCoord,
   CellRange,
+  applyCellBackgroundToRange,
+  applyStyleToTableRange,
+  clearFormattingInTableRange,
   computeSelectionBoxShadow,
+  getActiveStyleInTableRange,
   isCellInRange,
   normalizeRange,
   serializeRangeToTsv,
@@ -70,9 +80,13 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const formatting = useFormatting();
+  const tableId = useId();
+  const tableTargetId = `task-table:${tableId}`;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const cellRefs = useRef<Map<string, TableCellHandle>>(new Map());
+  const focusedCellRef = useRef<CellCoord | null>(null);
   const resizeStateRef = useRef<{ target: 'checkbox' | 'dueDate' | number; startX: number; startWidth: number } | null>(null);
   const dragSelectingRef = useRef(false);
   const dragStartRef = useRef<CellCoord | null>(null);
@@ -104,6 +118,180 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
       });
     },
     [content, onChange],
+  );
+
+  const toTableContent = useCallback(
+    (): TableBlockContent => ({
+      columns,
+      rows: rows.map((r) => columns.map((_, ci) => r.cells[ci] ?? '')),
+      columnWidths,
+      hasHeaderRow: true,
+      fitToWidth,
+      columnRuns: content.columnRuns,
+      cellRuns: rows.map((r) => columns.map((_, ci) => r.cellRuns?.[ci])),
+      cellBackgrounds: content.cellBackgrounds,
+    }),
+    [columns, rows, columnWidths, fitToWidth, content.columnRuns, content.cellBackgrounds],
+  );
+
+  const applyTableContentUpdate = useCallback(
+    (nextTable: TableBlockContent) => {
+      const nextRows: TaskTableRow[] = rows.map((row, rIdx) => ({
+        ...row,
+        cells: columns.map((_, cIdx) => nextTable.rows[rIdx]?.[cIdx] ?? row.cells[cIdx] ?? ''),
+        cellRuns: nextTable.cellRuns?.[rIdx],
+      }));
+      onChange({
+        ...content,
+        columns: nextTable.columns,
+        rows: nextRows,
+        columnRuns: nextTable.columnRuns,
+        cellBackgrounds: nextTable.cellBackgrounds,
+      });
+    },
+    [columns, rows, content, onChange],
+  );
+
+  const formattingRef = useRef(formatting);
+  formattingRef.current = formatting;
+  const selectedRangeRef = useRef(selectedRange);
+  selectedRangeRef.current = selectedRange;
+  const toTableContentRef = useRef(toTableContent);
+  toTableContentRef.current = toTableContent;
+  const applyTableContentUpdateRef = useRef(applyTableContentUpdate);
+  applyTableContentUpdateRef.current = applyTableContentUpdate;
+
+  useEffect(() => {
+    const unregister = formattingRef.current.registerTarget({
+      id: tableTargetId,
+      getActiveState: () => {
+        const range = selectedRangeRef.current;
+        if (range) {
+          return {
+            ...getActiveStyleInTableRange(toTableContentRef.current(), range),
+            hasTarget: true,
+            hasSelection: true,
+          };
+        }
+        const focused = focusedCellRef.current;
+        if (focused) {
+          const handle = cellRefs.current.get(`${focused.row},${focused.col}`);
+          if (handle) {
+            const state = handle.getActiveInlineState();
+            return {
+              style: state.style,
+              mixed: state.mixed,
+              hasTarget: true,
+              hasSelection: !state.isCollapsed,
+            };
+          }
+        }
+        return { style: {}, mixed: {}, hasTarget: true, hasSelection: false };
+      },
+      applyStyle: (patch: Partial<InlineStyle>) => {
+        const range = selectedRangeRef.current;
+        if (range) {
+          applyTableContentUpdateRef.current(
+            applyStyleToTableRange(toTableContentRef.current(), range, patch),
+          );
+          return;
+        }
+        const focused = focusedCellRef.current;
+        if (focused) {
+          cellRefs.current.get(`${focused.row},${focused.col}`)?.applyInlineStyle(patch);
+        }
+      },
+      applyBgColor: (bg: BgColorToken) => {
+        const range = selectedRangeRef.current;
+        if (range) {
+          applyTableContentUpdateRef.current(
+            applyCellBackgroundToRange(toTableContentRef.current(), range, bg),
+          );
+          return;
+        }
+        const focused = focusedCellRef.current;
+        if (focused) {
+          const handle = cellRefs.current.get(`${focused.row},${focused.col}`);
+          if (handle) {
+            const state = handle.getActiveInlineState();
+            if (!state.isCollapsed) {
+              handle.applyInlineStyle({ bg });
+            } else {
+              const singleRange: CellRange = { start: focused, end: focused };
+              applyTableContentUpdateRef.current(
+                applyCellBackgroundToRange(toTableContentRef.current(), singleRange, bg),
+              );
+            }
+          }
+        }
+      },
+      clearFormatting: () => {
+        const range = selectedRangeRef.current;
+        if (range) {
+          applyTableContentUpdateRef.current(
+            clearFormattingInTableRange(toTableContentRef.current(), range),
+          );
+          return;
+        }
+        const focused = focusedCellRef.current;
+        if (focused) {
+          const handle = cellRefs.current.get(`${focused.row},${focused.col}`);
+          if (handle) {
+            handle.clearInlineFormatting(true);
+            const singleRange: CellRange = { start: focused, end: focused };
+            applyTableContentUpdateRef.current(
+              applyCellBackgroundToRange(toTableContentRef.current(), singleRange, 'none'),
+            );
+          }
+        }
+      },
+    });
+    return unregister;
+  }, [tableTargetId]);
+
+  useEffect(() => {
+    if (selectedRange) {
+      formattingRef.current.setActiveTarget(tableTargetId);
+      formattingRef.current.notifySelectionChange();
+    }
+  }, [selectedRange, tableTargetId]);
+
+  const handleCellFocus = useCallback(
+    (rowIndex: number, colIndex: number) => {
+      focusedCellRef.current = { row: rowIndex, col: colIndex };
+      formattingRef.current.setActiveTarget(tableTargetId);
+      formattingRef.current.notifySelectionChange();
+    },
+    [tableTargetId],
+  );
+
+  const handleCellBlur = useCallback(
+    (_rowIndex: number, _colIndex: number, relatedTarget: EventTarget | null) => {
+      const targetNode = relatedTarget instanceof Node ? relatedTarget : null;
+      if (targetNode && containerRef.current?.contains(targetNode)) {
+        return;
+      }
+      if (!selectedRangeRef.current) {
+        focusedCellRef.current = null;
+        if (formattingRef.current.activeTargetId === tableTargetId) {
+          formattingRef.current.setActiveTarget(null);
+        }
+      }
+    },
+    [tableTargetId],
+  );
+
+  const handleCellSelectionStateChange = useCallback(() => {
+    formattingRef.current.notifySelectionChange();
+  }, []);
+
+  const handleEscapeToSelect = useCallback(
+    (rowIndex: number, colIndex: number) => {
+      const coord = { row: rowIndex, col: colIndex };
+      setSelectedRange({ start: coord, end: coord });
+      containerRef.current?.focus();
+    },
+    [],
   );
 
   useEffect(() => {
@@ -232,7 +420,16 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
       setSelectedRange(null);
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+    if ((e.ctrlKey || e.metaKey) && matchesShortcutKey(e, 'KeyA', 'a')) {
+      e.preventDefault();
+      e.stopPropagation();
+      setSelectedRange({
+        start: { row: -1, col: 0 },
+        end: { row: Math.max(-1, rows.length - 1), col: Math.max(0, columns.length - 1) },
+      });
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && matchesShortcutKey(e, 'KeyC', 'c')) {
       e.preventDefault();
       e.stopPropagation();
       const tsv = serializeSelectedOrFullTsv();
@@ -241,9 +438,19 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
       }
       return;
     }
-    if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (
+      ((e.ctrlKey || e.metaKey) && matchesShortcutKey(e, 'KeyX', 'x')) ||
+      e.key === 'Delete' ||
+      e.key === 'Backspace'
+    ) {
       e.preventDefault();
       e.stopPropagation();
+      if ((e.ctrlKey || e.metaKey) && matchesShortcutKey(e, 'KeyX', 'x')) {
+        const tsv = serializeSelectedOrFullTsv();
+        if (navigator.clipboard?.writeText) {
+          void navigator.clipboard.writeText(tsv).catch(() => undefined);
+        }
+      }
       const { minR, maxR, minC, maxC } = normalizeRange(selectedRange);
       const nextRows = rows.map((row, rIdx) => {
         if (rIdx < minR || rIdx > maxR) return row;
@@ -263,9 +470,20 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
     emitUpdate(columns, nextRows);
   };
 
-  const handleColumnNameChange = (colIndex: number, value: string) => {
+  const handleColumnNameChange = (colIndex: number, value: string, runs?: StyleRun[]) => {
     const nextColumns = columns.map((col, idx) => (idx === colIndex ? value : col));
-    emitUpdate(nextColumns, rows);
+    let nextColumnRuns = content.columnRuns;
+    if (runs !== undefined || content.columnRuns) {
+      nextColumnRuns = nextColumns.map((_, idx) =>
+        idx === colIndex ? runs : content.columnRuns?.[idx],
+      );
+    }
+    onChange({
+      ...content,
+      columns: nextColumns,
+      rows,
+      ...(nextColumnRuns ? { columnRuns: nextColumnRuns } : {}),
+    });
   };
 
   const makeEmptyRow = (dueDate = highlightDueDate ?? getTodayIsoDate()): TaskTableRow => ({
@@ -593,6 +811,10 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                     {columns.map((col, colIndex) => {
                       const isSelected = isCellInRange(-1, colIndex, selectedRange);
                       const boxShadow = computeSelectionBoxShadow(-1, colIndex, selectedRange);
+                      const cellBgHex = resolveBgColorHex(
+                        content.cellBackgrounds?.[`-1,${colIndex}`],
+                        isDark,
+                      );
                       const showColPill =
                         hoveredCol === colIndex ||
                         (activeMenu?.type === 'col' && activeMenu.index === colIndex);
@@ -603,10 +825,15 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           scope="col"
                           data-row-index={-1}
                           data-col-index={colIndex}
-                          style={boxShadow ? { boxShadow } : undefined}
+                          style={{
+                            ...(cellBgHex ? { backgroundColor: cellBgHex } : {}),
+                            ...(boxShadow ? { boxShadow } : {}),
+                          }}
                           onMouseDown={(e) => handleCellMouseDown(e, -1, colIndex)}
                           onMouseEnter={() => handleCellMouseEnter(-1, colIndex)}
-                          className={`relative p-0 align-top text-left font-medium ${HEADER_BG_CLASS} ${CELL_BORDER_CLASS} transition-colors ${
+                          className={`relative p-0 align-top text-left font-medium ${
+                            !cellBgHex && !isSelected ? HEADER_BG_CLASS : ''
+                          } ${CELL_BORDER_CLASS} transition-colors ${
                             !boxShadow ? 'focus-within:shadow-[inset_0_0_0_2px_var(--accent)]' : ''
                           } ${isSelected ? SELECTED_CELL_FILL : ''}`}
                         >
@@ -648,13 +875,17 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           <TableCell
                             ref={(h) => registerCellRef(-1, colIndex, h)}
                             value={col}
+                            runs={content.columnRuns?.[colIndex]}
                             rowIndex={-1}
                             colIndex={colIndex}
                             isHeaderCell
                             isDark={isDark}
-                            onChange={(val) => handleColumnNameChange(colIndex, val)}
+                            onChange={(val, runs) => handleColumnNameChange(colIndex, val, runs)}
                             onNavigate={handleNavigateCell}
-                            onEscapeToSelect={() => undefined}
+                            onEscapeToSelect={handleEscapeToSelect}
+                            onFocusCell={handleCellFocus}
+                            onBlurCell={handleCellBlur}
+                            onSelectionStateChange={handleCellSelectionStateChange}
                             className="px-2.5 py-1.5 min-h-[1.75rem] leading-[1.45]"
                           />
 
@@ -912,13 +1143,20 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                             colIndex,
                             selectedRange,
                           );
+                          const cellBgHex = resolveBgColorHex(
+                            content.cellBackgrounds?.[`${rowIndex},${colIndex}`],
+                            isDark,
+                          );
 
                           return (
                             <td
                               key={`${row.id}-c-${colIndex}`}
                               data-row-index={rowIndex}
                               data-col-index={colIndex}
-                              style={boxShadow ? { boxShadow } : undefined}
+                              style={{
+                                ...(cellBgHex ? { backgroundColor: cellBgHex } : {}),
+                                ...(boxShadow ? { boxShadow } : {}),
+                              }}
                               onMouseDown={(e) => handleCellMouseDown(e, rowIndex, colIndex)}
                               onMouseEnter={() => handleCellMouseEnter(rowIndex, colIndex)}
                               className={`p-0 align-top ${CELL_BORDER_CLASS} ${
@@ -936,7 +1174,10 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                 isDark={isDark}
                                 onChange={(val, runs) => handleCellChange(row.id, colIndex, val, runs)}
                                 onNavigate={handleNavigateCell}
-                                onEscapeToSelect={() => undefined}
+                                onEscapeToSelect={handleEscapeToSelect}
+                                onFocusCell={handleCellFocus}
+                                onBlurCell={handleCellBlur}
+                                onSelectionStateChange={handleCellSelectionStateChange}
                                 className="px-2.5 py-1.5 min-h-[1.75rem] leading-[1.45]"
                               />
                             </td>

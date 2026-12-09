@@ -7,6 +7,7 @@ export interface NoteDto {
   position: number;
   isPinned: boolean;
   isArchived: boolean;
+  isFullWidth?: boolean;
   createdAt: string;
   updatedAt: string;
   blocks?: BlockDto[];

@@ -57,8 +57,18 @@ describe('task_table validation', () => {
       columnWidths: [200, 120],
       hasHeaderRow: true,
       fitToWidth: false,
+      columnRuns: [[{ start: 0, end: 4, bold: true }], undefined],
+      cellBackgrounds: { '-1,0': 'blue', '0,1': 'yellow' },
     });
     expect(res.valid).toBe(true);
+
+    expect(
+      validateBlockContent('task_table', {
+        columns: ['Task'],
+        rows: [{ id: 'r1', checked: false, cells: ['A'], dueDate: '2026-12-08' }],
+        cellBackgrounds: { '2,0': 'blue' },
+      }).valid
+    ).toBe(false);
   });
 
   it('accepts task_table nested inside toggle and columns blocks', () => {

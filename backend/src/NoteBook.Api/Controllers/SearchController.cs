@@ -76,7 +76,8 @@ public class SearchController : ControllerBase {
                     b.CreatedAt,
                     b.UpdatedAt
                 )).ToList(),
-                n.SpaceId
+                n.SpaceId,
+                n.IsFullWidth
             ))
             .ToListAsync();
 

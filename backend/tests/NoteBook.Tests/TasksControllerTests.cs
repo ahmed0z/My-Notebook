@@ -352,8 +352,47 @@ public class TasksControllerTests {
         Assert.Equal(HttpStatusCode.NotFound, missingRes.StatusCode);
     }
 
+    [Fact]
+    public void BlockValidator_TaskTable_ValidatesColumnRunsAndCellBackgrounds() {
+        var validJson = JsonSerializer.Serialize(new {
+            columns = new[] { "Task" },
+            rows = new[] { new { id = "r1", @checked = false, cells = new[] { "Do it" }, dueDate = "2026-12-09" } },
+            columnRuns = new[] { new[] { new { start = 0, end = 4, bold = true } } },
+            cellBackgrounds = new Dictionary<string, string> { ["-1,0"] = "blue", ["0,0"] = "yellow" }
+        });
+        Assert.True(BlockValidator.Validate("task_table", validJson).IsValid);
+
+        var outOfBoundsBg = JsonSerializer.Serialize(new {
+            columns = new[] { "Task" },
+            rows = new[] { new { id = "r1", @checked = false, cells = new[] { "Do it" }, dueDate = "2026-12-09" } },
+            cellBackgrounds = new Dictionary<string, string> { ["3,0"] = "blue" }
+        });
+        Assert.False(BlockValidator.Validate("task_table", outOfBoundsBg).IsValid);
+    }
+
+    [Fact]
+    public async Task Notes_UpdateIsFullWidth_PersistsAcrossSessions() {
+        var client = await GetAuthenticatedClientAsync();
+
+        var createRes = await client.PostAsJsonAsync("/api/notes", new { Title = "Wide Note" });
+        createRes.EnsureSuccessStatusCode();
+        var created = await createRes.Content.ReadFromJsonAsync<NoteDto>();
+        Assert.NotNull(created);
+        Assert.False(created.IsFullWidth);
+
+        var updateRes = await client.PutAsJsonAsync($"/api/notes/{created.Id}", new { IsFullWidth = true });
+        updateRes.EnsureSuccessStatusCode();
+        var updated = await updateRes.Content.ReadFromJsonAsync<NoteDto>();
+        Assert.NotNull(updated);
+        Assert.True(updated.IsFullWidth);
+
+        var fetched = await client.GetFromJsonAsync<NoteDto>($"/api/notes/{created.Id}");
+        Assert.NotNull(fetched);
+        Assert.True(fetched.IsFullWidth);
+    }
+
     private record AuthTokenResponse(string Token, string Username);
-    private record NoteDto(Guid Id, string Title, string Color, int Position, bool IsPinned, bool IsArchived, DateTime CreatedAt, DateTime UpdatedAt, List<BlockDto>? Blocks);
+    private record NoteDto(Guid Id, string Title, string Color, int Position, bool IsPinned, bool IsArchived, DateTime CreatedAt, DateTime UpdatedAt, List<BlockDto>? Blocks, Guid? SpaceId = null, bool IsFullWidth = false);
     private record BlockDto(Guid Id, Guid NoteId, string Type, string ContentJson, int Position, DateTime CreatedAt, DateTime UpdatedAt);
     private record DueTasksResponse(List<DueTaskItemDto> Items);
     private record CalendarSummaryResponseDto(string Month, List<CalendarDaySummaryDto> Days);

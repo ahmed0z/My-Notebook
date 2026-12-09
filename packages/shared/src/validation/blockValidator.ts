@@ -168,6 +168,37 @@ export function validateTaskTableBlock(
       return { valid: false, error: `Task table ${flag} must be a boolean` };
     }
   }
+  if (c.columnRuns !== undefined) {
+    if (!Array.isArray(c.columnRuns)) {
+      return { valid: false, error: 'Task table columnRuns must be an array' };
+    }
+    if (c.columnRuns.length !== expectedColCount) {
+      return {
+        valid: false,
+        error: `Task table columnRuns length (${c.columnRuns.length}) does not match columns length (${expectedColCount})`,
+      };
+    }
+    for (let ci = 0; ci < expectedColCount; ci++) {
+      const entry = c.columnRuns[ci];
+      if (entry === null || entry === undefined) {
+        continue;
+      }
+      const runsRes = validateRuns(
+        entry,
+        (c.columns[ci] as string).length,
+        `Task table columnRuns[${ci}]`
+      );
+      if (!runsRes.valid) {
+        return runsRes;
+      }
+    }
+  }
+  if (c.cellBackgrounds !== undefined) {
+    const bgRes = validateCellBackgrounds(c.cellBackgrounds, c.rows.length, expectedColCount);
+    if (!bgRes.valid) {
+      return bgRes;
+    }
+  }
   return { valid: true };
 }
 

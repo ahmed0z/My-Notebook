@@ -20,6 +20,7 @@ import {
   ColumnActionMenu,
   TableOptionsMenu,
 } from './TableContextMenus';
+import { matchesShortcutKey } from '../utils/keyboardShortcuts';
 import {
   CellCoord,
   CellRange,
@@ -1094,7 +1095,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
 
       if (isFocusedElsewhere) return;
 
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
+      if ((e.ctrlKey || e.metaKey) && matchesShortcutKey(e, 'KeyA', 'a')) {
         if (selectedRange || isInsideTable) {
           const selection = window.getSelection();
           const cellText = activeEl?.textContent || '';
@@ -1114,14 +1115,14 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
 
       if (!selectedRange || isEditingCell) return;
 
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) {
+      if ((e.ctrlKey || e.metaKey) && matchesShortcutKey(e, 'KeyC', 'c')) {
         const tsv = serializeRangeToTsv(columnsRef.current, rowsRef.current, selectedRange);
         writeClipboardText(tsv);
         flashCopied();
         return;
       }
 
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'x' || e.key === 'X')) {
+      if ((e.ctrlKey || e.metaKey) && matchesShortcutKey(e, 'KeyX', 'x')) {
         e.preventDefault();
         const base = getNormalizedContent();
         const tsv = serializeRangeToTsv(base.columns, base.rows, selectedRange);

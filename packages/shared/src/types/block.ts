@@ -82,6 +82,8 @@ export interface TaskTableBlockContent {
   columnWidths?: number[];
   hasHeaderRow?: boolean;
   fitToWidth?: boolean;
+  columnRuns?: (StyleRun[] | undefined)[];
+  cellBackgrounds?: Record<string, BgColorToken>;
 }
 
 export interface ToggleBlockContent {
