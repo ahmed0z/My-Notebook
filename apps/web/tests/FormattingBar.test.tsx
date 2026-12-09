@@ -785,4 +785,10 @@ describe('Editable DOM helpers', () => {
     expect(resolveBgColorHex('yellow', false)).toBe('#FEF3C7');
     expect(resolveBgColorHex('yellow', true)).toBe('#713F12');
   });
+
+  it('elevates the toolbar stacking context with z-30 so color and highlight popovers render above sibling editor content', () => {
+    renderBar();
+    const toolbar = screen.getByTestId('formatting-bar');
+    expect(toolbar.className).toContain('z-30');
+  });
 });

@@ -143,7 +143,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
       role="toolbar"
       aria-label="Text formatting"
       onMouseDown={preventFocusSteal}
-      className={`glass relative flex flex-wrap items-center gap-1 px-2.5 py-1.5 rounded-2xl shadow-[var(--shadow)] text-xs select-none ${className}`}
+      className={`glass relative z-30 flex flex-wrap items-center gap-1 px-2.5 py-1.5 rounded-2xl shadow-[var(--shadow)] text-xs select-none ${className}`}
     >
       {/* Note-level Undo / Redo */}
       <div className="flex items-center gap-0.5">

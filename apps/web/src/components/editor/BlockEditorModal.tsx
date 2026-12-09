@@ -3124,7 +3124,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         canRedo={history.canRedo}
         onUndo={handleUndo}
         onRedo={handleRedo}
-        className="sm:px-8 shrink-0"
+        className="sm:px-8 shrink-0 z-30"
       />
 
       {/* Layout Body: Content Area */}
