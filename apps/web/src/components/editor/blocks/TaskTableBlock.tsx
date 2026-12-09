@@ -717,7 +717,12 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
     input.click();
   };
 
-  const renderCircularCheckbox = (checked: boolean, label: string, onClick: () => void) => (
+  const renderCircularCheckbox = (
+    checked: boolean,
+    label: string,
+    onClick: () => void,
+    isHighlighted = false,
+  ) => (
     <button
       type="button"
       role="checkbox"
@@ -733,7 +738,9 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
       className={`w-[22px] h-[22px] rounded-full border-[1.5px] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
         checked
           ? 'bg-[var(--yellow)] border-[var(--yellow)]'
-          : 'border-stone-600 dark:border-stone-400 bg-transparent hover:border-[var(--accent)]'
+          : isHighlighted
+            ? 'border-notebook-accent bg-transparent hover:border-[var(--accent)]'
+            : 'border-stone-600 dark:border-stone-400 bg-transparent hover:border-[var(--accent)]'
       }`}
     >
       {checked && <Check className="w-3 h-3 text-[#1c1c1e]" strokeWidth={3} />}
@@ -986,8 +993,11 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                             isHighlighted ? 'border-l-2 border-l-notebook-accent' : ''
                           }`}
                         >
-                          {renderCircularCheckbox(item.checked, primaryLabel, () =>
-                            onToggleSyncedRow?.(item),
+                          {renderCircularCheckbox(
+                            item.checked,
+                            primaryLabel,
+                            () => onToggleSyncedRow?.(item),
+                            isHighlighted,
                           )}
                         </td>
 
@@ -1033,9 +1043,19 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                               onClick={(e) => openDatePicker(e.currentTarget)}
                             >
                               <span
-                                className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums whitespace-nowrap ${rowTextClass}`}
+                                className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums whitespace-nowrap ${
+                                  isHighlighted
+                                    ? item.checked
+                                      ? 'line-through opacity-60 text-notebook-accent'
+                                      : 'text-notebook-accent'
+                                    : rowTextClass
+                                }`}
                               >
-                                <Calendar className="w-3 h-3 text-notebook-muted shrink-0" />
+                                <Calendar
+                                  className={`w-3 h-3 shrink-0 ${
+                                    isHighlighted ? 'text-notebook-accent' : 'text-notebook-muted'
+                                  }`}
+                                />
                                 <span>{formatDailyNoteTitle(item.dueDate)}</span>
                               </span>
                               <input
@@ -1131,8 +1151,11 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                             </button>
                           )}
 
-                          {renderCircularCheckbox(row.checked, primaryLabel, () =>
-                            handleToggleRow(row.id),
+                          {renderCircularCheckbox(
+                            row.checked,
+                            primaryLabel,
+                            () => handleToggleRow(row.id),
+                            isHighlighted,
                           )}
                         </td>
 
@@ -1198,9 +1221,19 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                             onClick={(e) => openDatePicker(e.currentTarget)}
                           >
                             <span
-                              className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums ${rowTextClass}`}
+                              className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums ${
+                                isHighlighted
+                                  ? row.checked
+                                    ? 'line-through opacity-60 text-notebook-accent'
+                                    : 'text-notebook-accent'
+                                  : rowTextClass
+                              }`}
                             >
-                              <Calendar className="w-3 h-3 text-notebook-muted shrink-0" />
+                              <Calendar
+                                className={`w-3 h-3 shrink-0 ${
+                                  isHighlighted ? 'text-notebook-accent' : 'text-notebook-muted'
+                                }`}
+                              />
                               <span>{formatDailyNoteTitle(row.dueDate)}</span>
                             </span>
                             <input

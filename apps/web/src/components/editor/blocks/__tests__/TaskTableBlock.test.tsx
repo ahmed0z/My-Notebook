@@ -140,6 +140,16 @@ describe('TaskTableBlock', () => {
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows[0].className).toContain('border-l-notebook-accent');
     expect(rows[1].className).not.toContain('border-l-notebook-accent');
+
+    const dueCheckbox = screen.getByRole('checkbox', { name: 'Due today task' });
+    const otherCheckbox = screen.getByRole('checkbox', { name: 'Other day task' });
+    expect(dueCheckbox.className).toContain('border-notebook-accent');
+    expect(otherCheckbox.className).not.toContain('border-notebook-accent');
+
+    const dueDateBadge = screen.getByText('10/12/2026').parentElement;
+    const otherDateBadge = screen.getByText('12/12/2026').parentElement;
+    expect(dueDateBadge?.className).toContain('text-notebook-accent');
+    expect(otherDateBadge?.className).not.toContain('text-notebook-accent');
   });
 
   it('renders syncedRows first with source note link below the due date in mini text', () => {
