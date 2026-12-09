@@ -138,18 +138,18 @@ describe('TaskTableBlock', () => {
 
     expect(screen.queryByText('Due today')).not.toBeInTheDocument();
     const rows = screen.getAllByRole('row').slice(1);
-    expect(rows[0].className).toContain('border-l-notebook-accent');
-    expect(rows[1].className).not.toContain('border-l-notebook-accent');
+    expect(rows[0].className).toContain('border-l-red-500');
+    expect(rows[1].className).not.toContain('border-l-red-500');
 
     const dueCheckbox = screen.getByRole('checkbox', { name: 'Due today task' });
     const otherCheckbox = screen.getByRole('checkbox', { name: 'Other day task' });
-    expect(dueCheckbox.className).toContain('border-notebook-accent');
-    expect(otherCheckbox.className).not.toContain('border-notebook-accent');
+    expect(dueCheckbox.className).toContain('border-red-500');
+    expect(otherCheckbox.className).not.toContain('border-red-500');
 
     const dueDateBadge = screen.getByText('10/12/2026').parentElement;
     const otherDateBadge = screen.getByText('12/12/2026').parentElement;
-    expect(dueDateBadge?.className).toContain('text-notebook-accent');
-    expect(otherDateBadge?.className).not.toContain('text-notebook-accent');
+    expect(dueDateBadge?.className).toContain('text-red-600');
+    expect(otherDateBadge?.className).not.toContain('text-red-600');
   });
 
   it('renders syncedRows first with source note link below the due date in mini text', () => {

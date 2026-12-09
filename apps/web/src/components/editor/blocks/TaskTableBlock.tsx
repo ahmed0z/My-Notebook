@@ -739,7 +739,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
         checked
           ? 'bg-[var(--yellow)] border-[var(--yellow)]'
           : isHighlighted
-            ? 'border-notebook-accent bg-transparent hover:border-[var(--accent)]'
+            ? 'border-red-500 dark:border-red-400 bg-transparent hover:border-red-600 dark:hover:border-red-300'
             : 'border-stone-600 dark:border-stone-400 bg-transparent hover:border-[var(--accent)]'
       }`}
     >
@@ -984,13 +984,13 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                         data-synced-row="true"
                         className={`group/row transition-colors ${
                           isHighlighted
-                            ? 'bg-notebook-accent/8 border-l-2 border-l-notebook-accent'
+                            ? 'bg-red-500/8 dark:bg-red-500/10 border-l-2 border-l-red-500'
                             : 'hover:bg-notebook-soft/50'
                         }`}
                       >
                         <td
                           className={`px-2 py-2 text-center align-middle ${CELL_BORDER_CLASS} ${
-                            isHighlighted ? 'border-l-2 border-l-notebook-accent' : ''
+                            isHighlighted ? 'border-l-2 border-l-red-500' : ''
                           }`}
                         >
                           {renderCircularCheckbox(
@@ -1034,7 +1034,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                         <td
                           style={{ width: `${dueDateWidth}px` }}
                           className={`w-[124px] px-2.5 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
-                            isHighlighted ? 'bg-notebook-accent/5' : ''
+                            isHighlighted ? 'bg-red-500/5' : ''
                           }`}
                         >
                           <div className="flex flex-col items-start min-w-0">
@@ -1046,14 +1046,14 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                 className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums whitespace-nowrap ${
                                   isHighlighted
                                     ? item.checked
-                                      ? 'line-through opacity-60 text-notebook-accent'
-                                      : 'text-notebook-accent'
+                                      ? 'line-through opacity-60 text-red-600 dark:text-red-400'
+                                      : 'text-red-600 dark:text-red-400'
                                     : rowTextClass
                                 }`}
                               >
                                 <Calendar
                                   className={`w-3 h-3 shrink-0 ${
-                                    isHighlighted ? 'text-notebook-accent' : 'text-notebook-muted'
+                                    isHighlighted ? 'text-red-600 dark:text-red-400' : 'text-notebook-muted'
                                   }`}
                                 />
                                 <span>{formatDailyNoteTitle(item.dueDate)}</span>
@@ -1106,7 +1106,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                         key={row.id}
                         className={`group/row transition-colors ${
                           isHighlighted
-                            ? 'bg-notebook-accent/8 border-l-2 border-l-notebook-accent'
+                            ? 'bg-red-500/8 dark:bg-red-500/10 border-l-2 border-l-red-500'
                             : 'hover:bg-notebook-soft/50'
                         }`}
                       >
@@ -1114,7 +1114,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           onMouseEnter={() => setHoveredRow(rowIndex)}
                           className={`relative px-2 py-2 text-center align-middle ${CELL_BORDER_CLASS} ${
                             isLastRow ? 'border-b-0 rounded-bl-[9px]' : ''
-                          } ${isHighlighted ? 'border-l-2 border-l-notebook-accent' : ''}`}
+                          } ${isHighlighted ? 'border-l-2 border-l-red-500' : ''}`}
                         >
                           {showRowPill && (
                             <button
@@ -1214,7 +1214,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                             isLastRow
                               ? 'border-b-0 rounded-br-[9px]'
                               : 'border-b border-stone-200/90 dark:border-notebook-line'
-                          } ${isHighlighted ? 'bg-notebook-accent/5' : ''}`}
+                          } ${isHighlighted ? 'bg-red-500/5' : ''}`}
                         >
                           <div
                             className="relative inline-flex items-center"
@@ -1224,14 +1224,14 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                               className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium pointer-events-none tabular-nums ${
                                 isHighlighted
                                   ? row.checked
-                                    ? 'line-through opacity-60 text-notebook-accent'
-                                    : 'text-notebook-accent'
+                                    ? 'line-through opacity-60 text-red-600 dark:text-red-400'
+                                    : 'text-red-600 dark:text-red-400'
                                   : rowTextClass
                               }`}
                             >
                               <Calendar
                                 className={`w-3 h-3 shrink-0 ${
-                                  isHighlighted ? 'text-notebook-accent' : 'text-notebook-muted'
+                                  isHighlighted ? 'text-red-600 dark:text-red-400' : 'text-notebook-muted'
                                 }`}
                               />
                               <span>{formatDailyNoteTitle(row.dueDate)}</span>
