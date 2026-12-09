@@ -424,8 +424,8 @@ describe('BacklinksPanel (Web)', () => {
         />
       );
 
-      // Backlinks section is collapsed by default; click toggle to expand
-      const toggleBtn = await screen.findByTestId('backlinks-toggle');
+      // Click hero status linked button to open backlinked notes menu
+      const toggleBtn = await screen.findByTestId('hero-stat-linked');
       fireEvent.click(toggleBtn);
 
       await waitFor(() => {

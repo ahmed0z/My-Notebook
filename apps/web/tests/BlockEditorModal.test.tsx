@@ -2399,10 +2399,11 @@ describe('BlockEditorModal', () => {
     render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
     await screen.findByText('Hi');
 
-    const backlinksToggle = screen.getByTestId('backlinks-toggle');
+    const heroLinked = screen.getByTestId('hero-stat-linked');
     const saveStatus = screen.getByTestId('save-status-indicator');
     const floatingToolbarContainer = screen.getByTestId('floating-editor-toolbar-container');
-    expect(backlinksToggle.parentElement).not.toContainElement(saveStatus);
+    expect(heroLinked.parentElement).not.toContainElement(saveStatus);
+    expect(screen.queryByTestId('backlinks-toggle')).not.toBeInTheDocument();
     expect(floatingToolbarContainer).toHaveClass('absolute', 'bottom-3', 'pointer-events-none');
     expect(floatingToolbarContainer).toContainElement(saveStatus);
     expect(saveStatus).toHaveClass('w-[72px]', 'shrink-0', 'whitespace-nowrap');
@@ -4112,9 +4113,9 @@ describe('BlockEditorModal', () => {
       render(<BlockEditorModal note={sourceNote} onClose={() => {}} onNoteUpdated={() => {}} />);
       await screen.findByText('Source text');
 
-      // Navigate internally via BacklinksPanel (no onOpenNote prop provided)
-      fireEvent.click(screen.getByTestId('backlinks-toggle'));
-      const backlinkBtn = await screen.findByTestId('backlink-item-n-linked-internal');
+      // Navigate internally via hero backlinks menu (no onOpenNote prop provided)
+      fireEvent.click(screen.getByTestId('hero-stat-linked'));
+      const backlinkBtn = await screen.findByRole('menuitem', { name: /linked note/i });
       fireEvent.click(backlinkBtn);
 
       await screen.findByText('Linked initial text');
@@ -4422,7 +4423,6 @@ describe('BlockEditorModal', () => {
     expect(screen.getByRole('button', { name: /All notes/i })).toBeInTheDocument();
 
     const bottomLinks = screen.getByLabelText('Note links and mentions');
-    expect(bottomLinks).toHaveTextContent('Backlinks');
     expect(bottomLinks).toHaveTextContent('Mentions');
     expect(bottomLinks).toHaveTextContent('Survey methods');
     expect(bottomLinks).toHaveTextContent('[[Survey methods]]');
@@ -4506,15 +4506,14 @@ describe('BlockEditorModal', () => {
 
     const { rerender } = render(<BlockEditorModal note={note} onClose={() => {}} onNoteUpdated={() => {}} />);
 
-    // Bottom links and mentions section is present and visible
-    const linksSection = screen.getByLabelText('Note links and mentions');
-    expect(linksSection).toBeInTheDocument();
-    expect(screen.getByTestId('backlinks-toggle')).toBeInTheDocument();
+    // Hero linked stat is present and bottom backlinks row is removed
+    expect(screen.getByTestId('hero-stat-linked')).toBeInTheDocument();
+    expect(screen.queryByTestId('backlinks-toggle')).not.toBeInTheDocument();
 
     // Toggle full width on
     fireEvent.click(screen.getByTitle('Note options'));
     fireEvent.click(screen.getByRole('switch', { name: /toggle full width/i }));
-    expect(screen.getByLabelText('Note links and mentions')).toBeInTheDocument();
+    expect(screen.getByTestId('hero-stat-linked')).toBeInTheDocument();
 
     // Toggle maximize (fullscreen) on for n-full-backlinks
     fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
@@ -4563,8 +4562,8 @@ describe('BlockEditorModal', () => {
 
     await screen.findByText('First line');
 
-    // Bottom links section stays pinned to bottom via mt-auto
-    expect(screen.getByLabelText('Note links and mentions')).toHaveClass('mt-auto');
+    // Bottom backlinks row is removed in favor of hero-stat-linked
+    expect(screen.queryByTestId('backlinks-toggle')).not.toBeInTheDocument();
 
     // Add a new Text block via EditorToolbar
     fireEvent.click(screen.getByTitle("Add text block (or type '/' inside note)"));

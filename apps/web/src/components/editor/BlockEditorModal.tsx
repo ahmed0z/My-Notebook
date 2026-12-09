@@ -24,7 +24,6 @@ import { TaskTableBlock } from './blocks/TaskTableBlock';
 import { ImageBlock } from './blocks/ImageBlock';
 import { ToggleBlock } from './blocks/ToggleBlock';
 import { ColumnsBlock } from './blocks/ColumnsBlock';
-import { BacklinksPanel } from './BacklinksPanel';
 import { EditorToolbar } from './EditorToolbar';
 import { matchesShortcutKey } from './utils/keyboardShortcuts';
 import { FormattingBar } from './FormattingBar';
@@ -3709,13 +3708,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             </div>
                 </article>
 
-                {/* Backlinks & Mentions pinned at bottom of note */}
-                <div className="mt-auto pt-6 space-y-3" aria-label="Note links and mentions">
-                  <BacklinksPanel
-                    noteId={note.id}
-                    onOpenNote={handleOpenNote}
-                  />
-                  {outgoingMentions.length > 0 && (
+                {/* Mentions pinned at bottom of note when present */}
+                {outgoingMentions.length > 0 && (
+                  <div className="mt-auto pt-6 space-y-3" aria-label="Note links and mentions">
                     <div className="bl glass rounded-[18px] border border-notebook-line bg-notebook-panel p-3.5">
                       <h4 className="mb-2 text-xs font-semibold text-notebook-muted">
                         Mentions
@@ -3747,8 +3742,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                         })}
                       </div>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </div>
             </div>
