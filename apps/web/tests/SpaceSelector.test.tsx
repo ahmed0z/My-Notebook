@@ -150,9 +150,8 @@ describe('SpaceSelector', () => {
     expect(onUpdate).toHaveBeenCalledWith('space-1', { name: 'Work Updated' });
   });
 
-  it('deletes a space after confirmation', async () => {
+  it('deletes a space after in-app confirmation', async () => {
     const onDelete = vi.fn().mockResolvedValue(undefined);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     render(
       <SpaceSelector
@@ -170,6 +169,12 @@ describe('SpaceSelector', () => {
     expect(deleteBtn).not.toBeNull();
     fireEvent.click(deleteBtn!);
 
-    expect(onDelete).toHaveBeenCalledWith('space-2');
+    expect(screen.getByTestId('in-app-confirm-dialog')).toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await vi.waitFor(() => {
+      expect(onDelete).toHaveBeenCalledWith('space-2');
+    });
   });
 });

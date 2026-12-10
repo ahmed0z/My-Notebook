@@ -4,6 +4,7 @@ import { Pin, Palette, Archive, Trash2, Folder, FolderInput, ChevronRight } from
 import { ColorPicker } from './ColorPicker';
 import { getNoteCardBackgrounds, isDarkColorHex } from '../utils/noteColor';
 import { getSpaceDotColor } from './SpaceSelector';
+import { useConfirmDialog } from '../context/ConfirmContext';
 
 export function formatRelativeTime(isoDate: string): string {
   if (!isoDate) return '';
@@ -56,6 +57,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
 }) => {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showSpacePicker, setShowSpacePicker] = useState(false);
+  const { confirm, confirmDialogElement } = useConfirmDialog();
 
   const { light: lightCardBg, dark: darkCardBg } = getNoteCardBackgrounds(note.color);
   const isLightDarkBg = isDarkColorHex(lightCardBg);
@@ -404,9 +406,15 @@ export const NoteCard: React.FC<NoteCardProps> = ({
               type="button"
               title="Delete note"
               aria-label="Delete note"
-              onClick={(e) => {
+              onClick={async (e) => {
                 e.stopPropagation();
-                if (window.confirm(`Delete "${note.title || 'Untitled Note'}"?`)) {
+                const confirmed = await confirm({
+                  title: 'Delete note',
+                  message: `Delete "${note.title || 'Untitled Note'}"? This action cannot be undone.`,
+                  confirmLabel: 'Delete',
+                  tone: 'danger',
+                });
+                if (confirmed) {
                   onDelete(note);
                 }
               }}
@@ -417,6 +425,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
           )}
         </div>
       </div>
+      {confirmDialogElement}
     </div>
   );
 };

@@ -56,9 +56,8 @@ describe('NoteActionsMenu', () => {
     expect(screen.getByText('Unarchive note')).toBeInTheDocument();
   });
 
-  it('triggers delete callback with confirmation', () => {
+  it('triggers delete callback with in-app confirmation', async () => {
     const onDelete = vi.fn();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     render(
       <NoteActionsMenu
@@ -72,7 +71,14 @@ describe('NoteActionsMenu', () => {
 
     fireEvent.click(screen.getByTitle('Note options'));
     fireEvent.click(screen.getByText('Delete note'));
-    expect(onDelete).toHaveBeenCalled();
+
+    expect(screen.getByTestId('in-app-confirm-dialog')).toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await vi.waitFor(() => {
+      expect(onDelete).toHaveBeenCalled();
+    });
   });
 
   it('opens folder list and allows changing space', () => {

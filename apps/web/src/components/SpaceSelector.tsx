@@ -12,6 +12,7 @@ import {
   Check,
   X
 } from 'lucide-react';
+import { useConfirmDialog } from '../context/ConfirmContext';
 
 export const SPACE_DOT_PALETTE = ['#FF7A59', '#2BC7A0', '#FFC857', '#6366F1', '#EC4899'] as const;
 
@@ -74,6 +75,7 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const [creatingUnderParentId, setCreatingUnderParentId] = useState<string | null | undefined>(undefined);
   const [newSpaceName, setNewSpaceName] = useState('');
+  const { confirm, confirmDialogElement } = useConfirmDialog();
   const [editingSpaceId, setEditingSpaceId] = useState<string | null>(null);
   const [editSpaceName, setEditSpaceName] = useState('');
 
@@ -157,7 +159,13 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
 
   const handleDelete = async (space: SpaceDto, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm(`Delete space "${space.name}" and all its sub-spaces? Notes in this space will remain preserved.`)) {
+    const confirmed = await confirm({
+      title: 'Delete space',
+      message: `Delete space "${space.name}" and all its sub-spaces? Notes in this space will remain preserved.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (confirmed) {
       try {
         await onDeleteSpace(space.id);
         if (activeSpaceId === space.id) {
@@ -456,6 +464,7 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
           </button>
         </div>
       )}
+      {confirmDialogElement}
     </div>
   );
 };

@@ -12,6 +12,7 @@ import {
   Check,
   Maximize2
 } from 'lucide-react';
+import { useConfirmDialog } from '../../context/ConfirmContext';
 
 export interface NoteActionsMenuProps {
   note: NoteDto;
@@ -34,6 +35,7 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [showFolderSubmenu, setShowFolderSubmenu] = useState(false);
+  const { confirm, confirmDialogElement } = useConfirmDialog();
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -65,10 +67,16 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
     };
   }, [isOpen, showFolderSubmenu]);
 
-  const handleDelete = () => {
-    if (window.confirm(`Delete "${note.title || 'Untitled Note'}"?`)) {
+  const handleDelete = async () => {
+    setIsOpen(false);
+    const confirmed = await confirm({
+      title: 'Delete note',
+      message: `Delete "${note.title || 'Untitled Note'}"? This action cannot be undone.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (confirmed) {
       onDelete();
-      setIsOpen(false);
     }
   };
 
@@ -246,6 +254,7 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
           )}
         </div>
       )}
+      {confirmDialogElement}
     </div>
   );
 };
