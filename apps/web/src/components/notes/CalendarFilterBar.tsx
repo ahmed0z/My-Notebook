@@ -29,6 +29,8 @@ export interface CalendarFilterBarProps {
   tasks?: DueTaskItemDto[];
   tasksLoading?: boolean;
   onToggleTask?: (item: DueTaskItemDto) => void;
+  overdueTasks?: DueTaskItemDto[];
+  onDismissOverdueTask?: (item: DueTaskItemDto) => void;
   onOpenSourceNote?: (noteId: string) => void;
   existingDailyNote: NoteDto | null;
   onOpenDailyNote: (note: NoteDto) => void;
@@ -91,6 +93,8 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
   tasks = [],
   tasksLoading = false,
   onToggleTask,
+  overdueTasks = [],
+  onDismissOverdueTask,
   onOpenSourceNote,
   existingDailyNote,
   onOpenDailyNote,
@@ -100,6 +104,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
   isNoteOpen = false,
 }) => {
   const [collapsed, setCollapsed] = useState<boolean>(readInitialCollapsed);
+  const [overdueExpanded, setOverdueExpanded] = useState<boolean>(false);
   const prevNoteOpenRef = useRef(isNoteOpen);
   const todayIso = getTodayIsoDate();
   const activeDateIso = selectedDateIso ?? todayIso;
@@ -169,16 +174,20 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
       `}</style>
-      {/* Apple Glassy Header */}
-      <div
-        className={`flex items-center justify-between gap-2.5 bg-white/30 dark:bg-white/[0.02] transition-[padding] duration-200 ${
+      {/* Apple Glassy Header - clicking anywhere on header/icon toggles collapse */}
+      <button
+        type="button"
+        onClick={toggleCollapsed}
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? 'Expand calendar' : 'Collapse calendar'}
+        className={`w-full flex items-center justify-between gap-2.5 bg-white/30 dark:bg-white/[0.02] hover:bg-white/45 dark:hover:bg-white/[0.05] transition-[padding,background-color] duration-200 cursor-pointer text-left ${
           collapsed
             ? 'px-3.5 py-2.5'
             : 'px-4 py-3.5 border-b border-black/5 dark:border-white/10'
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-red-500/12 text-red-500 dark:text-red-400 flex items-center justify-center shrink-0 shadow-inner">
+          <div className="w-8 h-8 rounded-xl bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-notebook-accent flex items-center justify-center shrink-0 shadow-inner">
             <CalendarIcon className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -194,27 +203,108 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expand calendar' : 'Collapse calendar'}
-          className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-black/5 dark:bg-white/10 text-notebook-muted hover:text-notebook-ink transition-colors shrink-0"
+        <span
+          aria-hidden="true"
+          className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-black/5 dark:bg-white/10 text-notebook-muted shrink-0"
         >
           {collapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4 rotate-90" />}
-        </button>
-      </div>
+        </span>
+      </button>
 
       {!collapsed && (
         <div
           style={{ animation: 'calendarBodyEnter 240ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-          className="p-4 flex flex-col gap-4 flex-1 min-h-0"
+          className="p-4 flex flex-col gap-3 flex-1 min-h-0"
         >
+          {/* Collapsible Overdue Tasks Bar (above Today's tasks) */}
+          {overdueTasks.length > 0 && (
+            <div
+              data-testid="overdue-tasks-bar"
+              className="rounded-2xl border border-red-500/30 bg-red-500/8 dark:bg-red-500/12 overflow-hidden shrink-0"
+            >
+              <button
+                type="button"
+                onClick={() => setOverdueExpanded((prev) => !prev)}
+                aria-expanded={overdueExpanded}
+                aria-label={`Overdue tasks (${overdueTasks.length})`}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-red-500/10 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    Overdue
+                  </span>
+                  <span
+                    data-testid="overdue-tasks-count"
+                    className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold tabular-nums"
+                  >
+                    {overdueTasks.length}
+                  </span>
+                </div>
+                <span aria-hidden="true" className="text-red-500 dark:text-red-400 shrink-0">
+                  {overdueExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                </span>
+              </button>
+
+              {overdueExpanded && (
+                <div className="px-2.5 pb-2.5 pt-0.5 space-y-1.5 max-h-[156px] overflow-y-auto custom-scrollbar">
+                  {overdueTasks.map((task) => {
+                    const label = task.cells.filter(Boolean).join(' · ') || 'Untitled task';
+                    return (
+                      <div
+                        key={`overdue-${task.noteId}-${task.blockId}-${task.rowId}`}
+                        className="flex items-start gap-2 rounded-xl bg-white/75 dark:bg-zinc-900/60 px-2.5 py-1.5 border border-red-500/20"
+                      >
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={task.checked}
+                          aria-label={label}
+                          onClick={() => onToggleTask?.(task)}
+                          className="mt-0.5 w-[18px] h-[18px] rounded-full border-[1.5px] border-red-500 dark:border-red-400 inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors hover:border-red-600 focus:outline-none focus:ring-2 focus:ring-red-500"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs leading-snug break-words text-notebook-ink font-medium">
+                            {label}
+                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                            <span className="text-red-600 dark:text-red-400 font-medium tabular-nums">
+                              {formatDailyNoteTitle(task.dueDate)}
+                            </span>
+                            {onOpenSourceNote && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenSourceNote(task.noteId)}
+                                className="text-notebook-muted hover:text-[var(--accent)] transition-colors truncate"
+                              >
+                                · {task.noteTitle}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        {onDismissOverdueTask && (
+                          <button
+                            type="button"
+                            onClick={() => onDismissOverdueTask(task)}
+                            aria-label={`Dismiss overdue task ${label}`}
+                            title="Dismiss and don't remind again"
+                            className="p-0.5 rounded-full text-notebook-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Selected Day Tasks on Top of Calendar */}
           <div className="rounded-2xl bg-white/55 dark:bg-white/[0.04] border border-black/5 dark:border-white/10 p-3.5 flex flex-col gap-2.5 flex-1 min-h-[160px] shadow-sm">
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-red-500 dark:text-red-400">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-notebook-accent">
                   {activeDateIso === todayIso ? 'Today' : 'Selected Day'}
                 </p>
                 <p className="text-base font-semibold text-notebook-ink tabular-nums">
@@ -332,7 +422,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                 <button
                   type="button"
                   onClick={handleJumpToday}
-                  className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-red-500 dark:text-red-400 hover:bg-red-500/10 transition-colors"
+                  className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-notebook-accent hover:bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] transition-colors"
                 >
                   Today
                 </button>
@@ -388,9 +478,9 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                     <span
                       className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium tabular-nums transition-all ${
                         isSelected
-                          ? 'bg-red-500 text-white font-semibold shadow-sm'
+                          ? 'bg-[var(--accent)] text-white font-semibold shadow-sm'
                           : isToday
-                            ? 'ring-1 ring-red-500/70 text-red-500 dark:text-red-400 font-semibold group-hover:bg-black/5 dark:group-hover:bg-white/10'
+                            ? 'ring-1 ring-[color-mix(in_srgb,var(--accent)_70%,transparent)] text-notebook-accent font-semibold group-hover:bg-black/5 dark:group-hover:bg-white/10'
                             : 'text-notebook-ink group-hover:bg-black/5 dark:group-hover:bg-white/10'
                       }`}
                     >
@@ -400,7 +490,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                       {hasNote && (
                         <span
                           className={`w-1 h-1 rounded-full ${
-                            isSelected ? 'bg-red-500' : 'bg-notebook-muted/70'
+                            isSelected ? 'bg-[var(--accent)]' : 'bg-notebook-muted/70'
                           }`}
                         />
                       )}

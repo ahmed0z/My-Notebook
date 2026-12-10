@@ -226,4 +226,52 @@ describe('CalendarFilterBar', () => {
 
     expect(screen.queryByText('December 2026')).not.toBeInTheDocument();
   });
+
+  it('toggles collapse by clicking the calendar header/icon and renders overdue bar collapsed with red counter and dismiss button', () => {
+    const onDismissOverdueTask = vi.fn();
+    const overdueTasks = [
+      {
+        noteId: 'n-old',
+        noteTitle: '1/12/2026',
+        blockId: 'b-old',
+        nestedBlockId: null,
+        rowId: 'r-old',
+        checked: false,
+        cells: ['Late report'],
+        columns: ['Task'],
+        dueDate: '2026-12-01',
+      },
+    ];
+
+    render(
+      <CalendarFilterBar
+        selectedDateIso="2026-12-10"
+        onSelectDate={vi.fn()}
+        monthIso="2026-12"
+        onChangeMonth={vi.fn()}
+        summary={sampleSummary}
+        existingDailyNote={sampleNote}
+        onOpenDailyNote={vi.fn()}
+        onCreateDailyNote={vi.fn()}
+        overdueTasks={overdueTasks}
+        onDismissOverdueTask={onDismissOverdueTask}
+      />
+    );
+
+    // Overdue bar is collapsed by default with red counter
+    expect(screen.getByTestId('overdue-tasks-count')).toHaveTextContent('1');
+    expect(screen.queryByText('Late report')).not.toBeInTheDocument();
+
+    // Expand overdue bar and dismiss the late task
+    fireEvent.click(screen.getByRole('button', { name: /overdue tasks \(1\)/i }));
+    expect(screen.getByText('Late report')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /dismiss overdue task late report/i }));
+    expect(onDismissOverdueTask).toHaveBeenCalledWith(overdueTasks[0]);
+
+    // Clicking the whole calendar header/title collapses and expands the calendar
+    fireEvent.click(screen.getByText('Calendar'));
+    expect(screen.queryByText('December 2026')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Calendar'));
+    expect(screen.getByText('December 2026')).toBeInTheDocument();
+  });
 });

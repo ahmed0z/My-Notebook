@@ -15,6 +15,20 @@ import { QuickCaptureBar } from '../components/QuickCaptureBar';
 import { CalendarFilterBar } from '../components/notes/CalendarFilterBar';
 import { Header } from '../components/Header';
 import { Loader2 } from 'lucide-react';
+import { collectOverdueTasksFromNotes, makeOverdueTaskKey } from '../utils/overdueTasks';
+
+const DISMISSED_OVERDUE_STORAGE_KEY = 'notebook-dismissed-overdue-tasks';
+
+function readDismissedOverdueKeys(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DISMISSED_OVERDUE_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((k) => typeof k === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
 
 function toLocalIsoDate(timestamp: string): string | null {
   const date = new Date(timestamp);
@@ -78,6 +92,8 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [dueTaskNoteIds, setDueTaskNoteIds] = useState<Set<string>>(() => new Set());
   const [isCreatingDailyNote, setIsCreatingDailyNote] = useState(false);
   const [isCalendarCollapsed, setIsCalendarCollapsed] = useState(false);
+  const [dismissedOverdueKeys, setDismissedOverdueKeys] = useState<Set<string>>(readDismissedOverdueKeys);
+  const [optimisticCompletedOverdueKeys, setOptimisticCompletedOverdueKeys] = useState<Set<string>>(() => new Set());
 
   const isControlled = externalNotes !== undefined;
   const notes = isControlled ? externalNotes : internalNotes;
@@ -173,12 +189,34 @@ export const HomePage: React.FC<HomePageProps> = ({
           : t
       )
     );
+    const key = makeOverdueTaskKey(item);
+    if (nextChecked) {
+      setOptimisticCompletedOverdueKeys((prev) => new Set(prev).add(key));
+    } else {
+      setOptimisticCompletedOverdueKeys((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    }
     try {
       await ApiClient.patchTaskRow(item.noteId, item.blockId, item.rowId, {
         checked: nextChecked,
       });
+      if (isControlled) {
+        onRefresh?.();
+      } else {
+        void loadNotes();
+      }
     } catch (err) {
       console.error('Failed to toggle sidebar task', err);
+      setOptimisticCompletedOverdueKeys((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
       setSidebarTasks((prev) =>
         prev.map((t) =>
           t.noteId === item.noteId && t.blockId === item.blockId && t.rowId === item.rowId
@@ -187,7 +225,29 @@ export const HomePage: React.FC<HomePageProps> = ({
         )
       );
     }
+  }, [isControlled, loadNotes, onRefresh]);
+
+  const handleDismissOverdueTask = useCallback((item: DueTaskItemDto) => {
+    const key = makeOverdueTaskKey(item);
+    setDismissedOverdueKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      try {
+        localStorage.setItem(DISMISSED_OVERDUE_STORAGE_KEY, JSON.stringify(Array.from(next)));
+      } catch {
+        // Ignore storage write failures
+      }
+      return next;
+    });
   }, []);
+
+  const visibleOverdueTasks = useMemo(() => {
+    const todayIso = getTodayIsoDate();
+    return collectOverdueTasksFromNotes(notes, todayIso).filter((item) => {
+      const key = makeOverdueTaskKey(item);
+      return !dismissedOverdueKeys.has(key) && !optimisticCompletedOverdueKeys.has(key);
+    });
+  }, [notes, dismissedOverdueKeys, optimisticCompletedOverdueKeys]);
 
   const handleOpenSidebarSourceNote = useCallback(
     async (noteId: string) => {
@@ -501,6 +561,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             tasks={sidebarTasks}
             tasksLoading={sidebarTasksLoading}
             onToggleTask={handleToggleSidebarTask}
+            overdueTasks={visibleOverdueTasks}
+            onDismissOverdueTask={handleDismissOverdueTask}
             onOpenSourceNote={handleOpenSidebarSourceNote}
             existingDailyNote={existingDailyNote}
             onOpenDailyNote={onSelectNote}

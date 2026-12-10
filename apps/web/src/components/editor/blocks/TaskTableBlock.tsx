@@ -720,8 +720,8 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
   const todayIso = getTodayIsoDate();
   const getHighlightTone = (dueDate: string, checked: boolean): 'red' | 'blue' | null => {
     if (checked) return null;
-    if (dueDate === todayIso) return 'red';
-    if (highlightDueDate && dueDate === highlightDueDate) return 'blue';
+    if (dueDate < todayIso) return 'red';
+    if (dueDate === todayIso || (highlightDueDate && dueDate === highlightDueDate)) return 'blue';
     return null;
   };
 
