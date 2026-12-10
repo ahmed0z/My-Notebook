@@ -275,11 +275,24 @@ describe('CalendarFilterBar', () => {
     expect(screen.getByText('December 2026')).toBeInTheDocument();
   });
 
-  it('minimizes calendar to week view with week-navigation arrows, resizable barrier, and persisted preferences', () => {
+  it('minimizes calendar to week view at bottom with week-navigation arrows and resize handle between overdue and today tasks', () => {
     localStorage.clear();
     const onSelectDate = vi.fn();
     const onChangeMonth = vi.fn();
     const onPreferencesChange = vi.fn();
+    const overdueTasks = [
+      {
+        noteId: 'n-old',
+        noteTitle: '1/12/2026',
+        blockId: 'b-old',
+        nestedBlockId: null,
+        rowId: 'r-old',
+        checked: false,
+        cells: ['Late report'],
+        columns: ['Task'],
+        dueDate: '2026-12-01',
+      },
+    ];
 
     render(
       <CalendarFilterBar
@@ -291,19 +304,23 @@ describe('CalendarFilterBar', () => {
         existingDailyNote={sampleNote}
         onOpenDailyNote={vi.fn()}
         onCreateDailyNote={vi.fn()}
+        overdueTasks={overdueTasks}
         onPreferencesChange={onPreferencesChange}
       />
     );
+
+    // Resize handle is hidden while overdue bar is collapsed
+    expect(screen.queryByTestId('calendar-split-handle')).not.toBeInTheDocument();
 
     // Month mode initially: 31 days rendered and month arrows
     expect(screen.getByRole('button', { name: /previous month/i })).toBeInTheDocument();
     expect(screen.getByText('25')).toBeInTheDocument();
 
-    // Switch to week mode
+    // Switch to week mode -> minimized calendar pinned at bottom with mt-auto
     fireEvent.click(screen.getByTestId('calendar-view-mode-toggle'));
+    expect(screen.getByTestId('calendar-grid-pane').className).toContain('mt-auto');
     expect(screen.getByRole('button', { name: /previous week/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /next week/i })).toBeInTheDocument();
-    // Week containing 2026-12-10 (Thu) is Sun Dec 6 .. Sat Dec 12 -> 25 is hidden
     expect(screen.queryByText('25')).not.toBeInTheDocument();
     expect(screen.getByText('6')).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
@@ -312,8 +329,12 @@ describe('CalendarFilterBar', () => {
     fireEvent.click(screen.getByRole('button', { name: /next week/i }));
     expect(onSelectDate).toHaveBeenCalledWith('2026-12-17');
 
-    // Dragging the split handle resizes tasks/calendar panes and persists preferences
+    // Expand overdue bar -> resize handle appears between overdue and today's tasks
+    fireEvent.click(screen.getByRole('button', { name: /overdue tasks \(1\)/i }));
     const handle = screen.getByTestId('calendar-split-handle');
+    expect(handle).toBeInTheDocument();
+
+    // Dragging the split handle resizes overdue/today panes and persists preferences
     handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientY: 200 }));
     window.dispatchEvent(new MouseEvent('pointermove', { clientY: 260 }));
     window.dispatchEvent(new MouseEvent('pointerup'));

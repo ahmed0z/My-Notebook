@@ -374,24 +374,30 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
           style={{ animation: 'calendarBodyEnter 240ms cubic-bezier(0.22, 1, 0.36, 1)' }}
           className="p-4 flex flex-col flex-1 min-h-0"
         >
-          {/* Top Pane: Overdue Bar + Selected Day Tasks */}
+          {/* Top Pane: Overdue Bar + (Resize Handle when expanded) + Selected Day Tasks */}
           <div
             data-testid="calendar-tasks-pane"
-            style={{ flex: `${tasksRatio} 1 0%`, minHeight: '110px' }}
-            className="flex flex-col gap-2.5 min-h-0 overflow-hidden"
+            className="flex flex-col flex-1 min-h-0 overflow-hidden"
           >
           {/* Collapsible Overdue Tasks Bar (above Today's tasks) */}
           {overdueTasks.length > 0 && (
             <div
               data-testid="overdue-tasks-bar"
-              className="rounded-2xl border border-red-500/30 bg-red-500/8 dark:bg-red-500/12 overflow-hidden shrink-0"
+              style={
+                overdueExpanded
+                  ? { flex: `${tasksRatio} 1 0%`, minHeight: '76px' }
+                  : undefined
+              }
+              className={`rounded-2xl border border-red-500/30 bg-red-500/8 dark:bg-red-500/12 overflow-hidden flex flex-col ${
+                overdueExpanded ? 'min-h-0' : 'shrink-0 mb-2.5'
+              }`}
             >
               <button
                 type="button"
                 onClick={() => setOverdueExpanded((prev) => !prev)}
                 aria-expanded={overdueExpanded}
                 aria-label={`Overdue tasks (${overdueTasks.length})`}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-red-500/10 transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xs font-semibold text-red-600 dark:text-red-400">
@@ -410,7 +416,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
               </button>
 
               {overdueExpanded && (
-                <div className="px-2.5 pb-2.5 pt-0.5 space-y-1.5 max-h-[156px] overflow-y-auto custom-scrollbar">
+                <div className="px-2.5 pb-2.5 pt-0.5 space-y-1.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
                   {overdueTasks.map((task) => {
                     const label = task.cells.filter(Boolean).join(' · ') || 'Untitled task';
                     return (
@@ -464,8 +470,32 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
             </div>
           )}
 
+          {/* Draggable Barrier Between Overdue and Today's Tasks (shown when Overdue is expanded) */}
+          {overdueTasks.length > 0 && overdueExpanded && (
+            <div
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Resize overdue and today tasks"
+              data-testid="calendar-split-handle"
+              title="Drag to resize overdue and today tasks"
+              onPointerDown={handleSplitterPointerDown}
+              className="group/splitter py-1.5 flex items-center justify-center cursor-row-resize select-none shrink-0 touch-none"
+            >
+              <div className="w-10 h-1 rounded-full bg-black/15 dark:bg-white/20 group-hover/splitter:bg-[var(--accent)] transition-colors" />
+            </div>
+          )}
+
           {/* Selected Day Tasks on Top of Calendar */}
-          <div className="rounded-2xl bg-white/55 dark:bg-white/[0.04] border border-black/5 dark:border-white/10 p-3.5 flex flex-col gap-2.5 flex-1 min-h-[160px] shadow-sm">
+          <div
+            style={
+              overdueTasks.length > 0 && overdueExpanded
+                ? { flex: `${1 - tasksRatio} 1 0%`, minHeight: '110px' }
+                : undefined
+            }
+            className={`rounded-2xl bg-white/55 dark:bg-white/[0.04] border border-black/5 dark:border-white/10 p-3.5 flex flex-col gap-2.5 shadow-sm min-h-0 ${
+              overdueTasks.length > 0 && overdueExpanded ? '' : 'flex-1 min-h-[140px]'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-notebook-accent">
@@ -577,27 +607,10 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
 
           </div>
 
-          {/* Draggable Barrier Between Tasks Preview and Calendar */}
-          <div
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Resize tasks and calendar"
-            data-testid="calendar-split-handle"
-            title="Drag to resize tasks and calendar"
-            onPointerDown={handleSplitterPointerDown}
-            className="group/splitter py-1.5 flex items-center justify-center cursor-row-resize select-none shrink-0 touch-none"
-          >
-            <div className="w-10 h-1 rounded-full bg-black/15 dark:bg-white/20 group-hover/splitter:bg-[var(--accent)] transition-colors" />
-          </div>
-
-          {/* Bottom Pane: Apple Calendar Glassy Grid (Week or Month) */}
+          {/* Bottom Pane: Apple Calendar Glassy Grid (Week or Month) pinned at very bottom */}
           <div
             data-testid="calendar-grid-pane"
-            style={{
-              flex: `${1 - tasksRatio} 1 0%`,
-              minHeight: viewMode === 'week' ? '108px' : '215px',
-            }}
-            className="space-y-2.5 min-h-0 overflow-y-auto custom-scrollbar pt-0.5"
+            className="space-y-2.5 shrink-0 mt-auto pt-3"
           >
             <div className="flex items-center justify-between gap-1.5 px-1">
               <div className="flex items-center gap-1.5 min-w-0">
