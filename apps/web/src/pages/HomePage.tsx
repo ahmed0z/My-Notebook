@@ -32,6 +32,7 @@ export interface HomePageProps {
   notes?: NoteDto[];
   loading?: boolean;
   onRefresh?: () => void;
+  isRefreshing?: boolean;
   onNoteCreated?: (note: NoteDto) => void;
   onNoteUpdated?: (note: NoteDto) => void;
   onNoteDeleted?: (noteId: string) => void;
@@ -50,6 +51,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   notes: externalNotes,
   loading: externalLoading,
   onRefresh,
+  isRefreshing,
   onNoteCreated,
   onNoteUpdated,
   onNoteDeleted,
@@ -415,6 +417,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         activeSpace={activeSpace}
         onBackToAllNotes={() => onSelectSpace?.(null)}
         onOpenCommandPalette={onOpenCommandPalette}
+        onRefresh={loadNotes}
+        isRefreshing={isRefreshing ?? loading}
       />
 
       {/* Main Content */}

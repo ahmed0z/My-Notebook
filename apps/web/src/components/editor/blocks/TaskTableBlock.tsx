@@ -718,7 +718,8 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
   };
 
   const todayIso = getTodayIsoDate();
-  const getHighlightTone = (dueDate: string): 'red' | 'blue' | null => {
+  const getHighlightTone = (dueDate: string, checked: boolean): 'red' | 'blue' | null => {
+    if (checked) return null;
     if (dueDate === todayIso) return 'red';
     if (highlightDueDate && dueDate === highlightDueDate) return 'blue';
     return null;
@@ -981,7 +982,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
                 <tbody>
                   {syncedRows.map((item) => {
-                    const highlightTone = getHighlightTone(item.dueDate);
+                    const highlightTone = getHighlightTone(item.dueDate, item.checked);
                     const primaryLabel = item.cells.filter(Boolean).join(' ') || item.noteTitle;
                     const rowTextClass = item.checked
                       ? 'line-through opacity-60 text-notebook-muted'
@@ -1117,7 +1118,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                   })}
 
                   {rows.map((row, rowIndex) => {
-                    const highlightTone = getHighlightTone(row.dueDate);
+                    const highlightTone = getHighlightTone(row.dueDate, row.checked);
                     const primaryLabel =
                       row.cells.find((c) => c.trim().length > 0) || `task ${rowIndex + 1}`;
                     const rowTextClass = row.checked

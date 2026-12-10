@@ -11,6 +11,7 @@ export interface ArchivePageProps {
   notes?: NoteDto[];
   loading?: boolean;
   onRefresh?: () => void;
+  isRefreshing?: boolean;
   onNoteUpdated?: (note: NoteDto) => void;
   onNoteDeleted?: (noteId: string) => void;
   onBack?: () => void;
@@ -23,6 +24,7 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
   notes: externalNotes,
   loading: externalLoading,
   onRefresh,
+  isRefreshing,
   onNoteUpdated,
   onNoteDeleted,
   onBack,
@@ -145,6 +147,8 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
         sectionLabel="Archive"
         sectionIcon={<Archive className="w-4 h-4 text-[var(--accent)] shrink-0" aria-hidden="true" />}
         onOpenCommandPalette={onOpenCommandPalette}
+        onRefresh={loadNotes}
+        isRefreshing={isRefreshing ?? loading}
       />
 
       {/* Main Content */}

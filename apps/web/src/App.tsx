@@ -73,6 +73,8 @@ export const AppContent: React.FC = () => {
     }
   }, []);
 
+  const [isSyncing, setIsSyncing] = useState(false);
+
   const loadSpaces = useCallback(async () => {
     try {
       const data = await ApiClient.getSpaces();
@@ -81,6 +83,15 @@ export const AppContent: React.FC = () => {
       console.error('Failed to load spaces in App', err);
     }
   }, []);
+
+  const refreshAll = useCallback(async () => {
+    setIsSyncing(true);
+    try {
+      await Promise.all([loadNotes(), loadSpaces()]);
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [loadNotes, loadSpaces]);
 
   useEffect(() => {
     if (token) {
@@ -224,7 +235,8 @@ export const AppContent: React.FC = () => {
             <HomePage
               notes={notes}
               loading={notesLoading}
-              onRefresh={loadNotes}
+              onRefresh={refreshAll}
+              isRefreshing={isSyncing}
               onSelectNote={(note) => setSelectedNote(note)}
               onNoteCreated={handleNoteCreated}
               onNoteUpdated={handleNoteUpdated}
@@ -244,7 +256,8 @@ export const AppContent: React.FC = () => {
             <ArchivePage
               notes={notes}
               loading={notesLoading}
-              onRefresh={loadNotes}
+              onRefresh={refreshAll}
+              isRefreshing={isSyncing}
               onSelectNote={(note) => setSelectedNote(note)}
               onNoteUpdated={handleNoteUpdated}
               onNoteDeleted={handleDeleteNote}

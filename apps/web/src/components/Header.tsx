@@ -4,7 +4,7 @@ import { Avatar } from './Avatar';
 import { SearchBar } from './SearchBar';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { Sun, Moon, LogOut, Menu, ArrowLeft, Folder } from 'lucide-react';
+import { Sun, Moon, LogOut, Menu, ArrowLeft, Folder, RefreshCw } from 'lucide-react';
 
 export interface HeaderProps {
   onSearch: (query: string) => void;
@@ -18,6 +18,8 @@ export interface HeaderProps {
   sectionLabel?: string;
   sectionIcon?: React.ReactNode;
   onOpenCommandPalette?: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -32,6 +34,8 @@ export const Header: React.FC<HeaderProps> = ({
   sectionLabel,
   sectionIcon,
   onOpenCommandPalette,
+  onRefresh,
+  isRefreshing = false,
 }) => {
   const { isDark, toggleTheme } = useTheme();
   const { avatarUrl: contextAvatarUrl } = useAuth();
@@ -96,6 +100,19 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              title="Sync notes"
+              aria-label="Sync notes"
+              className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0 disabled:opacity-60"
+            >
+              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={toggleTheme}

@@ -181,6 +181,26 @@ export const NotesGridScreen: React.FC<NotesGridScreenProps> = ({
         </View>
         <View style={styles.headerActions}>
           <TouchableOpacity
+            onPress={handleRefresh}
+            disabled={refreshing}
+            style={[
+              styles.headerButton,
+              styles.themeToggleBtn,
+              { backgroundColor: colors.surface, opacity: refreshing ? 0.6 : 1 },
+              focusStyle('sync'),
+            ]}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Sync notes"
+            accessibilityRole="button"
+            {...focusProps('sync')}
+          >
+            {refreshing ? (
+              <ActivityIndicator size="small" color={colors.text} />
+            ) : (
+              <Text style={[styles.themeToggleText, { color: colors.text }]}>↻</Text>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
             onPress={toggleTheme}
             style={[
               styles.headerButton,
@@ -521,9 +541,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   spaceChip: {
-    minHeight: 44,
-    maxWidth: 220,
-    paddingHorizontal: 16,
+    minHeight: 48,
+    maxWidth: 180,
+    paddingHorizontal: 12,
     borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',

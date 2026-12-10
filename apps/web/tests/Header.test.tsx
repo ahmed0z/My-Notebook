@@ -96,4 +96,34 @@ describe('Header', () => {
 
     expect(screen.getByText('A')).toBeInTheDocument();
   });
+
+  it('renders sync button beside theme toggle when onRefresh is provided and triggers refresh', () => {
+    const handleRefresh = vi.fn();
+    const { rerender } = render(
+      <Header
+        onSearch={vi.fn()}
+        username="alice"
+        onLogout={vi.fn()}
+        onRefresh={handleRefresh}
+        isRefreshing={false}
+      />
+    );
+
+    const syncBtn = screen.getByRole('button', { name: /sync notes/i });
+    expect(syncBtn).toBeInTheDocument();
+    expect(syncBtn).not.toBeDisabled();
+    fireEvent.click(syncBtn);
+    expect(handleRefresh).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <Header
+        onSearch={vi.fn()}
+        username="alice"
+        onLogout={vi.fn()}
+        onRefresh={handleRefresh}
+        isRefreshing={true}
+      />
+    );
+    expect(screen.getByRole('button', { name: /sync notes/i })).toBeDisabled();
+  });
 });

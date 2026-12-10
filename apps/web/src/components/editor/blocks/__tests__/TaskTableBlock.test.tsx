@@ -166,6 +166,31 @@ describe('TaskTableBlock', () => {
     expect(otherDateBadge?.className).not.toContain('text-red-600');
   });
 
+  it('removes due-today highlight when the task is marked complete', () => {
+    const todayIso = getTodayIsoDate();
+    const todayFormatted = formatDailyNoteTitle(todayIso);
+
+    renderWithTheme(
+      <TaskTableBlock
+        content={makeContent({
+          rows: [
+            { id: 'r1', checked: true, cells: ['Completed today task'], dueDate: todayIso },
+            { id: 'r2', checked: false, cells: ['Open today task'], dueDate: todayIso },
+          ],
+        })}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows[0].className).not.toContain('border-l-red-500');
+    expect(rows[1].className).toContain('border-l-red-500');
+
+    const dateBadges = screen.getAllByText(todayFormatted).map((el) => el.parentElement);
+    expect(dateBadges[0]?.className).not.toContain('text-red-600');
+    expect(dateBadges[1]?.className).toContain('text-red-600');
+  });
+
   it('renders syncedRows first with source note link below the due date in mini text', () => {
     const onToggleSyncedRow = vi.fn();
     const onRescheduleSyncedRow = vi.fn();
