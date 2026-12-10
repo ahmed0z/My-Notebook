@@ -274,4 +274,54 @@ describe('CalendarFilterBar', () => {
     fireEvent.click(screen.getByText('Calendar'));
     expect(screen.getByText('December 2026')).toBeInTheDocument();
   });
+
+  it('minimizes calendar to week view with week-navigation arrows, resizable barrier, and persisted preferences', () => {
+    localStorage.clear();
+    const onSelectDate = vi.fn();
+    const onChangeMonth = vi.fn();
+    const onPreferencesChange = vi.fn();
+
+    render(
+      <CalendarFilterBar
+        selectedDateIso="2026-12-10"
+        onSelectDate={onSelectDate}
+        monthIso="2026-12"
+        onChangeMonth={onChangeMonth}
+        summary={sampleSummary}
+        existingDailyNote={sampleNote}
+        onOpenDailyNote={vi.fn()}
+        onCreateDailyNote={vi.fn()}
+        onPreferencesChange={onPreferencesChange}
+      />
+    );
+
+    // Month mode initially: 31 days rendered and month arrows
+    expect(screen.getByRole('button', { name: /previous month/i })).toBeInTheDocument();
+    expect(screen.getByText('25')).toBeInTheDocument();
+
+    // Switch to week mode
+    fireEvent.click(screen.getByTestId('calendar-view-mode-toggle'));
+    expect(screen.getByRole('button', { name: /previous week/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /next week/i })).toBeInTheDocument();
+    // Week containing 2026-12-10 (Thu) is Sun Dec 6 .. Sat Dec 12 -> 25 is hidden
+    expect(screen.queryByText('25')).not.toBeInTheDocument();
+    expect(screen.getByText('6')).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
+
+    // Clicking Next week shifts selectedDateIso by +7 days (2026-12-17)
+    fireEvent.click(screen.getByRole('button', { name: /next week/i }));
+    expect(onSelectDate).toHaveBeenCalledWith('2026-12-17');
+
+    // Dragging the split handle resizes tasks/calendar panes and persists preferences
+    const handle = screen.getByTestId('calendar-split-handle');
+    handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientY: 200 }));
+    window.dispatchEvent(new MouseEvent('pointermove', { clientY: 260 }));
+    window.dispatchEvent(new MouseEvent('pointerup'));
+
+    expect(onPreferencesChange).toHaveBeenCalled();
+    const lastCall = onPreferencesChange.mock.calls[onPreferencesChange.mock.calls.length - 1][0];
+    expect(lastCall.viewMode).toBe('week');
+    expect(lastCall.tasksRatio).toBeGreaterThan(0.7);
+    expect(localStorage.getItem('notebook-calendar-view-mode')).toBe('week');
+  });
 });

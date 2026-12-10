@@ -332,6 +332,20 @@ public class AuthService : IAuthService {
         return new UpdateProfileResult(true, new AuthResponse(token, user.Username, user.Email, user.AvatarUrl));
     }
 
+    public async Task<string?> GetCalendarPreferencesJsonAsync(Guid userId) {
+        var user = await _context.Users.FindAsync(userId);
+        return user?.CalendarPreferencesJson;
+    }
+
+    public async Task<bool> UpdateCalendarPreferencesJsonAsync(Guid userId, string preferencesJson) {
+        var user = await _context.Users.FindAsync(userId);
+        if (user == null) return false;
+        user.CalendarPreferencesJson = preferencesJson;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
     private string GenerateJwtToken(User user) {
         var secret = _configuration["Jwt:Key"] ?? "NoteBookSuperSecretKeyForDevelopment2026Secure123!";
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));

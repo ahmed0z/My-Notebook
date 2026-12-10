@@ -12,7 +12,7 @@ import { ApiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { NoteGrid } from '../components/NoteGrid';
 import { QuickCaptureBar } from '../components/QuickCaptureBar';
-import { CalendarFilterBar } from '../components/notes/CalendarFilterBar';
+import { CalendarFilterBar, CalendarPreferences } from '../components/notes/CalendarFilterBar';
 import { Header } from '../components/Header';
 import { Loader2 } from 'lucide-react';
 import { collectOverdueTasksFromNotes, makeOverdueTaskKey } from '../utils/overdueTasks';
@@ -92,6 +92,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [dueTaskNoteIds, setDueTaskNoteIds] = useState<Set<string>>(() => new Set());
   const [isCreatingDailyNote, setIsCreatingDailyNote] = useState(false);
   const [isCalendarCollapsed, setIsCalendarCollapsed] = useState(false);
+  const [calendarPrefs, setCalendarPrefs] = useState<CalendarPreferences | null>(null);
   const [dismissedOverdueKeys, setDismissedOverdueKeys] = useState<Set<string>>(readDismissedOverdueKeys);
   const [optimisticCompletedOverdueKeys, setOptimisticCompletedOverdueKeys] = useState<Set<string>>(() => new Set());
 
@@ -120,6 +121,31 @@ export const HomePage: React.FC<HomePageProps> = ({
       loadNotes();
     }
   }, [isControlled, loadNotes]);
+
+  useEffect(() => {
+    let cancelled = false;
+    ApiClient.getCalendarPreferences?.()
+      .then((prefs) => {
+        if (!cancelled && prefs && typeof prefs === 'object') {
+          setCalendarPrefs(prefs);
+        }
+      })
+      .catch(() => {
+        // Ignore offline/initial preference fetch failures; localStorage remains active
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleCalendarPreferencesChange = useCallback(
+    (next: { collapsed: boolean; viewMode: 'week' | 'month'; tasksRatio: number }) => {
+      ApiClient.updateCalendarPreferences?.(next).catch(() => {
+        // Ignore transient sync errors; localStorage remains persisted
+      });
+    },
+    [],
+  );
 
   const loadCalendarSummary = useCallback(async (monthIso: string) => {
     try {
@@ -570,6 +596,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             isCreatingDailyNote={isCreatingDailyNote}
             onCollapsedChange={setIsCalendarCollapsed}
             isNoteOpen={isNoteOpen}
+            initialPreferences={calendarPrefs}
+            onPreferencesChange={handleCalendarPreferencesChange}
           />
         </aside>
       </main>

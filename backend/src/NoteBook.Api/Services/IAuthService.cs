@@ -15,4 +15,6 @@ public interface IAuthService {
     Task<UserProfileResponse?> GetProfileAsync(Guid userId);
     Task<UpdateProfileResult> UpdateProfileAsync(Guid userId, UpdateProfileRequest request);
     Task<ForgotPasswordResponse> RequestPasswordCodeForUserAsync(Guid userId);
+    Task<string?> GetCalendarPreferencesJsonAsync(Guid userId);
+    Task<bool> UpdateCalendarPreferencesJsonAsync(Guid userId, string preferencesJson);
 }

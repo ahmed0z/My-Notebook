@@ -267,6 +267,29 @@ export class ApiClient {
     );
   }
 
+  public static async getCalendarPreferences(): Promise<{
+    collapsed?: boolean;
+    viewMode?: 'week' | 'month';
+    tasksRatio?: number;
+  }> {
+    return this.request('/auth/calendar-preferences');
+  }
+
+  public static async updateCalendarPreferences(prefs: {
+    collapsed?: boolean;
+    viewMode?: 'week' | 'month';
+    tasksRatio?: number;
+  }): Promise<{
+    collapsed?: boolean;
+    viewMode?: 'week' | 'month';
+    tasksRatio?: number;
+  }> {
+    return this.request('/auth/calendar-preferences', {
+      method: 'PUT',
+      body: JSON.stringify(prefs),
+    });
+  }
+
   public static async patchTaskRow(
     noteId: string,
     blockId: string,

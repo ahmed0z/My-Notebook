@@ -177,4 +177,41 @@ public class AuthController : ControllerBase {
 
         return Ok(new { success = true, email = request.Email.Trim().ToLower() });
     }
+
+    [HttpGet("calendar-preferences")]
+    [Authorize]
+    public async Task<IActionResult> GetCalendarPreferences() {
+        var idStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(idStr, out var userId)) {
+            return Unauthorized(new { error = "User not authenticated" });
+        }
+
+        var json = await _authService.GetCalendarPreferencesJsonAsync(userId);
+        if (string.IsNullOrWhiteSpace(json)) {
+            return Ok(new { });
+        }
+
+        return Content(json, "application/json");
+    }
+
+    [HttpPut("calendar-preferences")]
+    [Authorize]
+    public async Task<IActionResult> UpdateCalendarPreferences([FromBody] System.Text.Json.JsonElement payload) {
+        var idStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(idStr, out var userId)) {
+            return Unauthorized(new { error = "User not authenticated" });
+        }
+
+        var rawJson = payload.GetRawText();
+        if (rawJson.Length > 4096) {
+            return BadRequest(new { error = "Preferences payload too large" });
+        }
+
+        var updated = await _authService.UpdateCalendarPreferencesJsonAsync(userId, rawJson);
+        if (!updated) {
+            return NotFound(new { error = "User not found" });
+        }
+
+        return Content(rawJson, "application/json");
+    }
 }
