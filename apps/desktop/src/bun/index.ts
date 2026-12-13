@@ -11,6 +11,14 @@ import {
   savePillConfig,
   type DesktopPillConfig,
 } from "./pillConfig";
+import {
+  computeEdgeTriggerRect,
+  computeExpandedIslandRect,
+  computeFixedPillWindowFrame,
+  isPointInRect,
+  scaleMargin,
+  type Rect,
+} from "./pillGeometry";
 
 const DEFAULT_UPSTREAM = "https://mynotebook.runasp.net";
 const UPSTREAM_URL = (process.env["NOTEBOOK_SERVER_URL"] || DEFAULT_UPSTREAM).replace(/\/+$/, "");
@@ -98,39 +106,119 @@ function setWindowsTitleBarIcon(hwnd: Pointer | null): void {
   }
 }
 
-function hideFromWindowsTaskbar(hwnd: Pointer | null): void {
+const GWL_EXSTYLE = -20;
+const WS_EX_TRANSPARENT = 0x00000020n;
+const WS_EX_TOOLWINDOW = 0x00000080n;
+const WS_EX_NOACTIVATE = 0x08000000n;
+const WS_EX_APPWINDOW = 0x00040000n;
+const SWP_NOACTIVATE_FRAMECHANGED = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020;
+
+const cursorPointBuf = new Int32Array(2);
+const windowRectBuf = new Int32Array(4);
+
+type User32PillLibrary = ReturnType<typeof openUser32PillLibrary>;
+let cachedUser32Pill: User32PillLibrary | null | undefined;
+
+function openUser32PillLibrary() {
+  return dlopen("user32.dll", {
+    GetWindowLongPtrW: {
+      args: [FFIType.ptr, FFIType.i32],
+      returns: FFIType.i64,
+    },
+    SetWindowLongPtrW: {
+      args: [FFIType.ptr, FFIType.i32, FFIType.i64],
+      returns: FFIType.i64,
+    },
+    SetWindowPos: {
+      args: [FFIType.ptr, FFIType.ptr, FFIType.i32, FFIType.i32, FFIType.i32, FFIType.i32, FFIType.u32],
+      returns: FFIType.bool,
+    },
+    GetCursorPos: {
+      args: [FFIType.ptr],
+      returns: FFIType.bool,
+    },
+    GetWindowRect: {
+      args: [FFIType.ptr, FFIType.ptr],
+      returns: FFIType.bool,
+    },
+  });
+}
+
+function getUser32PillSymbols(): User32PillLibrary["symbols"] | null {
+  if (process.platform !== "win32") {
+    return null;
+  }
+  if (cachedUser32Pill === undefined) {
+    try {
+      cachedUser32Pill = openUser32PillLibrary();
+    } catch (error) {
+      console.warn("Could not load user32.dll for pill window:", error);
+      cachedUser32Pill = null;
+    }
+  }
+  return cachedUser32Pill?.symbols ?? null;
+}
+
+function setWindowClickThrough(hwnd: Pointer | null, clickThrough: boolean): void {
   if (process.platform !== "win32" || !hwnd) {
     return;
   }
+  const symbols = getUser32PillSymbols();
+  if (!symbols) {
+    return;
+  }
   try {
-    const user32 = dlopen("user32.dll", {
-      GetWindowLongPtrW: {
-        args: [FFIType.ptr, FFIType.i32],
-        returns: FFIType.i64,
-      },
-      SetWindowLongPtrW: {
-        args: [FFIType.ptr, FFIType.i32, FFIType.i64],
-        returns: FFIType.i64,
-      },
-      SetWindowPos: {
-        args: [FFIType.ptr, FFIType.ptr, FFIType.i32, FFIType.i32, FFIType.i32, FFIType.i32, FFIType.u32],
-        returns: FFIType.bool,
-      },
-    });
-
-    const GWL_EXSTYLE = -20;
-    const WS_EX_TOOLWINDOW = 0x00000080n;
-    const WS_EX_APPWINDOW = 0x00040000n;
-    const SWP_FLAGS = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020; // NOSIZE | NOMOVE | NOZORDER | NOACTIVATE | FRAMECHANGED
-
-    const exStyle = BigInt(user32.symbols.GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
-    const nextStyle = (exStyle | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW;
+    const exStyle = BigInt(symbols.GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
+    const baseStyle = (exStyle | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) & ~WS_EX_APPWINDOW;
+    const nextStyle = clickThrough
+      ? baseStyle | WS_EX_TRANSPARENT
+      : baseStyle & ~WS_EX_TRANSPARENT;
     if (nextStyle !== exStyle) {
-      user32.symbols.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nextStyle);
-      user32.symbols.SetWindowPos(hwnd, null, 0, 0, 0, 0, SWP_FLAGS);
+      symbols.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nextStyle);
+      symbols.SetWindowPos(hwnd, null, 0, 0, 0, 0, SWP_NOACTIVATE_FRAMECHANGED);
     }
   } catch (error) {
-    console.warn("Could not hide pill window from Windows taskbar:", error);
+    console.warn("Could not update pill window click-through style:", error);
+  }
+}
+
+function getCursorPos(): { x: number; y: number } | null {
+  const symbols = getUser32PillSymbols();
+  if (!symbols) {
+    return null;
+  }
+  try {
+    if (!symbols.GetCursorPos(ptr(cursorPointBuf))) {
+      return null;
+    }
+    return { x: cursorPointBuf[0]!, y: cursorPointBuf[1]! };
+  } catch {
+    return null;
+  }
+}
+
+function getWindowRect(hwnd: Pointer | null): Rect | null {
+  if (!hwnd) {
+    return null;
+  }
+  const symbols = getUser32PillSymbols();
+  if (!symbols) {
+    return null;
+  }
+  try {
+    if (!symbols.GetWindowRect(hwnd, ptr(windowRectBuf))) {
+      return null;
+    }
+    const left = windowRectBuf[0]!;
+    const top = windowRectBuf[1]!;
+    const width = windowRectBuf[2]! - left;
+    const height = windowRectBuf[3]! - top;
+    if (width <= 0 || height <= 0) {
+      return null;
+    }
+    return { x: left, y: top, width, height };
+  } catch {
+    return null;
   }
 }
 
@@ -250,7 +338,7 @@ function resolvePillConfigPath(): string {
   return path.join(userDataBase, "NoteBook", "desktop-pill-config.json");
 }
 
-function getWorkArea(): { x: number; y: number; width: number; height: number } {
+function getWorkArea(): Rect {
   try {
     const display = Screen.getPrimaryDisplay();
     const area =
@@ -264,19 +352,28 @@ function getWorkArea(): { x: number; y: number; width: number; height: number } 
   return { x: 0, y: 0, width: 1280, height: 800 };
 }
 
-function computePillFrame(
-  config: DesktopPillConfig,
-  expanded: boolean,
-  workArea: { x: number; y: number; width: number; height: number },
-): { x: number; y: number; width: number; height: number } {
-  const width = expanded ? 228 : config.triggerWidthPx;
-  const maxHeight = Math.max(160, workArea.height - 48);
-  const height = expanded
-    ? Math.min(maxHeight, config.pinnedNoteIds.length * 44 + 92)
-    : config.triggerHeightPx;
-  const x = config.side === "left" ? workArea.x : workArea.x + workArea.width - width;
-  const y = Math.round(workArea.y + (workArea.height - height) / 2);
-  return { x, y, width, height };
+function getDisplayScaleFactor(): number {
+  try {
+    const factor = Screen.getPrimaryDisplay().scaleFactor;
+    if (typeof factor === "number" && Number.isFinite(factor) && factor > 0) {
+      return factor;
+    }
+  } catch {
+    // Fallback if Screen FFI is unavailable
+  }
+  return 1;
+}
+
+function scaleRect(rect: Rect, factor: number): Rect {
+  if (factor === 1) {
+    return rect;
+  }
+  return {
+    x: Math.round(rect.x * factor),
+    y: Math.round(rect.y * factor),
+    width: Math.round(rect.width * factor),
+    height: Math.round(rect.height * factor),
+  };
 }
 
 async function readJsonBody(req: Request): Promise<Record<string, unknown> | null> {
@@ -331,22 +428,112 @@ let mainWindow: BrowserWindow;
 let pillWindow: BrowserWindow;
 let appUrl = "";
 let isShuttingDown = false;
+let hoverEnterTimestamp: number | null = null;
+let hoverExitTimestamp: number | null = null;
+let clickThroughRestoreTimer: ReturnType<typeof setTimeout> | null = null;
+let cursorPollInterval: ReturnType<typeof setInterval> | null = null;
+
+function clearClickThroughRestoreTimer(): void {
+  if (clickThroughRestoreTimer) {
+    clearTimeout(clickThroughRestoreTimer);
+    clickThroughRestoreTimer = null;
+  }
+}
+
+function openPill(): void {
+  clearClickThroughRestoreTimer();
+  hoverEnterTimestamp = null;
+  hoverExitTimestamp = null;
+  if (pillExpanded || !pillConfig.enabled) {
+    return;
+  }
+  pillExpanded = true;
+  if (pillWindow) {
+    setWindowClickThrough(pillWindow.ptr, false);
+  }
+  broadcastDesktopEvent({ type: "pill-state", expanded: true });
+}
+
+function closePill(): void {
+  hoverEnterTimestamp = null;
+  hoverExitTimestamp = null;
+  if (!pillExpanded) {
+    return;
+  }
+  pillExpanded = false;
+  broadcastDesktopEvent({ type: "pill-state", expanded: false });
+  clearClickThroughRestoreTimer();
+  clickThroughRestoreTimer = setTimeout(() => {
+    clickThroughRestoreTimer = null;
+    if (!isShuttingDown && !pillExpanded && pillWindow) {
+      setWindowClickThrough(pillWindow.ptr, true);
+    }
+  }, 220);
+}
+
+function pollPillCursor(): void {
+  if (isShuttingDown || !pillWindow || !pillConfig.enabled) {
+    hoverEnterTimestamp = null;
+    hoverExitTimestamp = null;
+    return;
+  }
+  const cursor = getCursorPos();
+  if (!cursor) {
+    return;
+  }
+  const windowRect =
+    getWindowRect(pillWindow.ptr) ??
+    scaleRect(computeFixedPillWindowFrame(pillConfig, getWorkArea()), getDisplayScaleFactor());
+  const now = Date.now();
+
+  if (!pillExpanded) {
+    const triggerRect = computeEdgeTriggerRect(pillConfig, windowRect);
+    if (isPointInRect(cursor.x, cursor.y, triggerRect)) {
+      if (hoverEnterTimestamp === null) {
+        hoverEnterTimestamp = now;
+      }
+      if (now - hoverEnterTimestamp >= pillConfig.hoverSensitivityMs) {
+        openPill();
+      }
+    } else {
+      hoverEnterTimestamp = null;
+    }
+    return;
+  }
+
+  const islandRect = computeExpandedIslandRect(pillConfig, windowRect);
+  if (isPointInRect(cursor.x, cursor.y, islandRect, scaleMargin(windowRect, 12))) {
+    hoverExitTimestamp = null;
+  } else {
+    if (hoverExitTimestamp === null) {
+      hoverExitTimestamp = now;
+    }
+    if (now - hoverExitTimestamp >= 160) {
+      closePill();
+    }
+  }
+}
 
 function syncPillWindow(): void {
   if (isShuttingDown || !pillWindow) {
     return;
   }
-  if (!pillConfig.enabled) {
+  if (!pillConfig.enabled && pillExpanded) {
     pillExpanded = false;
+    hoverEnterTimestamp = null;
+    hoverExitTimestamp = null;
+    clearClickThroughRestoreTimer();
+    broadcastDesktopEvent({ type: "pill-state", expanded: false });
   }
-  const frame = computePillFrame(pillConfig, pillExpanded, getWorkArea());
+  const frame = computeFixedPillWindowFrame(pillConfig, getWorkArea());
   try {
     pillWindow.setFrame(frame.x, frame.y, frame.width, frame.height);
     if (pillConfig.enabled) {
       pillWindow.showInactive();
       pillWindow.setAlwaysOnTop(true);
-      hideFromWindowsTaskbar(pillWindow.ptr);
+      setWindowClickThrough(pillWindow.ptr, !pillExpanded);
     } else {
+      setWindowClickThrough(pillWindow.ptr, true);
       pillWindow.hide();
     }
   } catch {
@@ -404,7 +591,10 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
   const method = req.method.toUpperCase();
 
   if (method === "GET" && pathname === "/__desktop/status") {
-    return Response.json({ isDesktop: true });
+    return Response.json({
+      isDesktop: true,
+      nativeHover: process.platform === "win32",
+    });
   }
 
   if (method === "GET" && pathname === "/__desktop/events") {
@@ -441,27 +631,18 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
     }
     pillConfig = sanitizePillConfig(body, pillConfig);
     savePillConfig(pillConfigPath, pillConfig);
-    if (!pillConfig.enabled) {
-      pillExpanded = false;
-    }
     syncPillWindow();
     broadcastDesktopEvent({ type: "pill-config-updated", config: pillConfig });
     return Response.json(pillConfig);
   }
 
   if (method === "POST" && pathname === "/__desktop/pill-open") {
-    if (!pillExpanded) {
-      pillExpanded = true;
-      syncPillWindow();
-    }
-    return Response.json({ expanded: true });
+    openPill();
+    return Response.json({ expanded: pillExpanded });
   }
 
   if (method === "POST" && pathname === "/__desktop/pill-close") {
-    if (pillExpanded) {
-      pillExpanded = false;
-      syncPillWindow();
-    }
+    closePill();
     return Response.json({ expanded: false });
   }
 
@@ -554,15 +735,16 @@ mainWindow = new BrowserWindow({
 });
 
 setWindowsTitleBarIcon(mainWindow.ptr);
-setTimeout(() => setWindowsTitleBarIcon(mainWindow.ptr), 150);
+const startupTitleBarIconTimer = setTimeout(() => setWindowsTitleBarIcon(mainWindow.ptr), 150);
 
-const initialPillFrame = computePillFrame(pillConfig, false, getWorkArea());
+const initialPillFrame = computeFixedPillWindowFrame(pillConfig, getWorkArea());
 pillWindow = new BrowserWindow({
   title: "NoteBook Pill",
   url: `${appUrl}?desktopMode=pill`,
   frame: initialPillFrame,
   titleBarStyle: "hidden",
   transparent: true,
+  passthrough: true,
   hidden: !pillConfig.enabled,
   activate: false,
   styleMask: {
@@ -575,11 +757,26 @@ pillWindow = new BrowserWindow({
 });
 pillWindow.setAlwaysOnTop(true);
 pillWindow.setVisibleOnAllWorkspaces(true);
-hideFromWindowsTaskbar(pillWindow.ptr);
-setTimeout(() => hideFromWindowsTaskbar(pillWindow.ptr), 150);
+setWindowClickThrough(pillWindow.ptr, true);
+const startupClickThroughTimer = setTimeout(() => {
+  if (!isShuttingDown) {
+    setWindowClickThrough(pillWindow.ptr, !pillExpanded);
+  }
+}, 150);
+
+if (process.platform === "win32") {
+  cursorPollInterval = setInterval(pollPillCursor, 32);
+}
 
 mainWindow.on("close", () => {
   isShuttingDown = true;
+  clearTimeout(startupTitleBarIconTimer);
+  clearTimeout(startupClickThroughTimer);
+  if (cursorPollInterval) {
+    clearInterval(cursorPollInterval);
+    cursorPollInterval = null;
+  }
+  clearClickThroughRestoreTimer();
   for (const controller of sseClients) {
     try {
       controller.close();

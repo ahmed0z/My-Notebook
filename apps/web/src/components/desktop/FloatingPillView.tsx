@@ -5,21 +5,31 @@ import { ApiClient } from '../../api/client';
 import { DesktopApi, DesktopPillConfig, DEFAULT_PILL_CONFIG } from '../../api/desktop';
 import { StickyNoteIcon } from './StickyNoteIcon';
 
+function getDockScale(index: number, hoveredIndex: number | null): number {
+  if (hoveredIndex === null) return 1;
+  if (index === hoveredIndex) return 1.07;
+  if (Math.abs(index - hoveredIndex) === 1) return 1.02;
+  return 1;
+}
+
 /**
  * macOS Dynamic Island-inspired edge-hover floating dock (`?desktopMode=pill`).
- * Collapsed trigger is visually invisible (1/255 alpha for Windows hit-testing).
- * On hover, morphs smoothly into an obsidian Dynamic Island capsule with inline floating labels.
+ * Drives expansion from native `pill-state` SSE events on Windows, with an
+ * invisible edge-trigger strip fallback for non-win32 platforms and unit tests.
  */
 export const FloatingPillView: React.FC = () => {
   const [config, setConfig] = useState<DesktopPillConfig>(DEFAULT_PILL_CONFIG);
   const [notes, setNotes] = useState<NoteDto[]>([]);
   const [expanded, setExpanded] = useState(false);
-  const [hoveredNoteId, setHoveredNoteId] = useState<string | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const expandFrameRef = useRef<number | null>(null);
+  const nativeDrivenRef = useRef(false);
+  const hoverGenerationRef = useRef(0);
 
-  const clearTimers = () => {
+  const clearTimers = useCallback(() => {
+    hoverGenerationRef.current += 1;
     if (hoverTimerRef.current !== null) {
       window.clearTimeout(hoverTimerRef.current);
       hoverTimerRef.current = null;
@@ -32,7 +42,7 @@ export const FloatingPillView: React.FC = () => {
       window.cancelAnimationFrame(expandFrameRef.current);
       expandFrameRef.current = null;
     }
-  };
+  }, []);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -67,11 +77,15 @@ export const FloatingPillView: React.FC = () => {
     let active = true;
     const loadData = async () => {
       try {
-        const [loadedConfig, loadedNotes] = await Promise.all([
+        const [status, loadedConfig, loadedNotes] = await Promise.all([
+          DesktopApi.getStatus(),
           DesktopApi.getPillConfig(),
           ApiClient.getNotes(),
         ]);
         if (!active) return;
+        if (status.nativeHover) {
+          nativeDrivenRef.current = true;
+        }
         setConfig(loadedConfig);
         setNotes(loadedNotes);
       } catch (err) {
@@ -84,6 +98,15 @@ export const FloatingPillView: React.FC = () => {
       if (event.type === 'pill-config-updated') {
         setConfig(event.config);
         void refreshNotes();
+      } else if (event.type === 'pill-state') {
+        nativeDrivenRef.current = true;
+        clearTimers();
+        setExpanded(event.expanded);
+        if (event.expanded) {
+          void refreshNotes();
+        } else {
+          setHoveredIndex(null);
+        }
       }
     });
 
@@ -92,23 +115,44 @@ export const FloatingPillView: React.FC = () => {
       clearTimers();
       unsubscribe();
     };
-  }, [refreshNotes]);
+  }, [clearTimers, refreshNotes]);
 
-  const handleMouseEnter = () => {
+  const cancelPendingClose = () => {
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+  };
+
+  const handleContainerMouseEnter = () => {
+    if (nativeDrivenRef.current) {
+      return;
+    }
+    cancelPendingClose();
+  };
+
+  const handleTriggerMouseEnter = () => {
+    if (nativeDrivenRef.current) {
+      return;
+    }
+    cancelPendingClose();
     if (expanded || hoverTimerRef.current !== null) {
       return;
     }
+    const generation = hoverGenerationRef.current;
     const delay = Math.max(0, config.hoverSensitivityMs);
     hoverTimerRef.current = window.setTimeout(() => {
       hoverTimerRef.current = null;
       void DesktopApi.openPill()
         .then(() => {
+          if (hoverGenerationRef.current !== generation) {
+            return;
+          }
           expandFrameRef.current = window.requestAnimationFrame(() => {
             expandFrameRef.current = null;
+            if (hoverGenerationRef.current !== generation) {
+              return;
+            }
             setExpanded(true);
           });
         })
@@ -118,8 +162,11 @@ export const FloatingPillView: React.FC = () => {
   };
 
   const handleMouseLeave = () => {
+    if (nativeDrivenRef.current) {
+      return;
+    }
     clearTimers();
-    setHoveredNoteId(null);
+    setHoveredIndex(null);
     setExpanded(false);
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
@@ -152,34 +199,45 @@ export const FloatingPillView: React.FC = () => {
   return (
     <div
       data-testid="floating-pill-container"
-      onMouseEnter={handleMouseEnter}
+      onMouseEnter={handleContainerMouseEnter}
       onMouseLeave={handleMouseLeave}
-      style={{ backgroundColor: 'rgba(0, 0, 0, 0.01)' }}
-      className={`h-screen w-screen flex items-center ${
+      className={`relative h-screen w-screen flex items-center ${
         isLeft ? 'justify-start pl-2.5' : 'justify-end pr-2.5'
-      } select-none overflow-hidden`}
+      } select-none overflow-hidden ${expanded ? 'pointer-events-auto' : 'pointer-events-none'}`}
     >
+      {/* Invisible edge-trigger strip fallback for non-win32 / unit tests */}
+      <div
+        data-testid="floating-pill-trigger"
+        onMouseEnter={handleTriggerMouseEnter}
+        style={{
+          width: `${config.triggerWidthPx}px`,
+          height: `${config.triggerHeightPx}px`,
+          backgroundColor: 'rgba(0, 0, 0, 0.01)',
+        }}
+        className={`absolute top-1/2 -translate-y-1/2 z-10 pointer-events-auto ${
+          isLeft ? 'left-0' : 'right-0'
+        }`}
+      />
+
       {/* Dynamic Island Obsidian Capsule */}
       <div
         data-testid="floating-pill-panel"
-        style={{
-          transformOrigin: isLeft ? 'left center' : 'right center',
-          transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)',
-        }}
-        className={`relative flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-[28px] bg-[#0a0b0f]/[0.94] backdrop-blur-2xl border border-white/[0.14] ring-1 ring-black/40 shadow-[0_22px_54px_-10px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.16)] transition-[opacity,transform] duration-200 ${
+        onMouseEnter={handleContainerMouseEnter}
+        style={{ transformOrigin: isLeft ? 'left center' : 'right center' }}
+        className={`relative z-20 flex flex-col items-center gap-1.5 w-[204px] py-2.5 px-2 rounded-[26px] bg-[#0a0b0f]/[0.94] backdrop-blur-2xl border border-white/[0.14] ring-1 ring-black/40 shadow-[0_22px_54px_-10px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.16)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] ${
           expanded
-            ? 'w-[70px] opacity-100 scale-100 pointer-events-auto'
-            : 'w-[70px] opacity-0 scale-[0.78] pointer-events-none'
+            ? 'opacity-100 scale-100 pointer-events-auto'
+            : 'opacity-0 scale-[0.86] pointer-events-none'
         }`}
       >
-        {/* Top Utility Row: Home & Settings in one compact Dynamic Island pill */}
+        {/* Top Utility Row: Home & Settings in one compact capsule */}
         <div className="flex items-center justify-center gap-0.5 rounded-full bg-white/[0.08] p-0.5 ring-1 ring-white/[0.06]">
           <button
             type="button"
             title="Home"
             aria-label="Home"
             onClick={() => void DesktopApi.focusHome().catch(() => {})}
-            className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.16] hover:text-white transition-all duration-150 hover:scale-105 active:scale-95"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.16] hover:text-white transition-all duration-150 hover:scale-105 active:scale-95"
           >
             <Home className="w-3.5 h-3.5" />
           </button>
@@ -189,7 +247,7 @@ export const FloatingPillView: React.FC = () => {
             title="Settings"
             aria-label="Settings"
             onClick={() => void DesktopApi.openSettings().catch(() => {})}
-            className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.16] hover:text-white transition-all duration-150 hover:scale-105 active:scale-95"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.16] hover:text-white transition-all duration-150 hover:scale-105 active:scale-95"
           >
             <Settings className="w-3.5 h-3.5" />
           </button>
@@ -197,48 +255,41 @@ export const FloatingPillView: React.FC = () => {
 
         {pinnedNotes.length > 0 && (
           <>
-            <div className="w-8 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent my-0.5 shrink-0" />
-            <div className="flex flex-col items-center gap-1 overflow-visible max-h-[calc(100vh-84px)] py-0.5 w-full">
-              {pinnedNotes.map((note) => {
+            <div className="w-full h-px bg-gradient-to-r from-transparent via-white/15 to-transparent my-0.5 shrink-0" />
+            <div
+              className="flex flex-col gap-0.5 w-full max-h-[calc(100vh-84px)] overflow-y-auto overflow-x-hidden px-1 py-0.5"
+              onMouseLeave={() => setHoveredIndex(null)}
+            >
+              {pinnedNotes.map((note, index) => {
                 const label = note.title?.trim() || 'Untitled Note';
-                const isHovered = hoveredNoteId === note.id;
+                const scale = getDockScale(index, hoveredIndex);
                 return (
-                  <div
+                  <button
                     key={note.id}
-                    className="relative flex items-center justify-center w-full"
-                    onMouseEnter={() => setHoveredNoteId(note.id)}
-                    onMouseLeave={() => setHoveredNoteId((prev) => (prev === note.id ? null : prev))}
+                    type="button"
+                    title={label}
+                    aria-label={label}
+                    onMouseEnter={() => setHoveredIndex(index)}
+                    onMouseLeave={() =>
+                      setHoveredIndex((prev) => (prev === index ? null : prev))
+                    }
+                    onClick={() => void DesktopApi.openStickyNote(note.id).catch(() => {})}
+                    onContextMenu={(e) => void handleUnpinNote(e, note.id)}
+                    style={{
+                      transform: `scale(${scale})`,
+                      transformOrigin: 'center center',
+                    }}
+                    className="group flex items-center gap-2 w-[calc(100%-10px)] mx-auto px-2 py-1.5 rounded-xl text-left hover:bg-white/[0.11] active:scale-95 transition-transform duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform"
                   >
-                    <button
-                      type="button"
+                    <StickyNoteIcon
+                      color={note.color}
                       title={label}
-                      aria-label={label}
-                      onClick={() => void DesktopApi.openStickyNote(note.id).catch(() => {})}
-                      onContextMenu={(e) => void handleUnpinNote(e, note.id)}
-                      className="group relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl hover:bg-white/[0.12] transition-all duration-150 hover:scale-110 active:scale-95"
-                    >
-                      <StickyNoteIcon
-                        color={note.color}
-                        title={label}
-                        className="w-[22px] h-[22px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] transition-transform duration-150 group-hover:-rotate-3"
-                      />
-                    </button>
-
-                    {/* Dynamic Island Floating Label Pill */}
-                    <div
-                      aria-hidden="true"
-                      style={{ transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)' }}
-                      className={`pointer-events-none absolute top-1/2 -translate-y-1/2 z-20 max-w-[132px] truncate whitespace-nowrap rounded-full bg-[#0a0b0f]/[0.95] border border-white/[0.14] px-2.5 py-1 text-[11px] font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.55)] transition-all duration-150 ${
-                        isLeft ? 'left-[calc(100%+8px)]' : 'right-[calc(100%+8px)]'
-                      } ${
-                        isHovered && expanded
-                          ? 'opacity-100 translate-x-0 scale-100'
-                          : `opacity-0 scale-95 ${isLeft ? '-translate-x-1.5' : 'translate-x-1.5'}`
-                      }`}
-                    >
+                      className="w-[18px] h-[18px] shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
+                    />
+                    <span className="text-[12px] font-medium text-zinc-100 truncate">
                       {label}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 );
               })}
             </div>

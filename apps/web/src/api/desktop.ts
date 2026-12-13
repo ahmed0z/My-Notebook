@@ -11,7 +11,8 @@ export interface DesktopPillConfig {
 
 export type DesktopEvent =
   | { type: 'navigate'; target: 'home' | 'settings' }
-  | { type: 'pill-config-updated'; config: DesktopPillConfig };
+  | { type: 'pill-config-updated'; config: DesktopPillConfig }
+  | { type: 'pill-state'; expanded: boolean };
 
 export const DEFAULT_PILL_CONFIG: DesktopPillConfig = {
   enabled: true,
@@ -22,8 +23,13 @@ export const DEFAULT_PILL_CONFIG: DesktopPillConfig = {
   pinnedNoteIds: [],
 };
 
+export interface DesktopStatus {
+  isDesktop: boolean;
+  nativeHover: boolean;
+}
+
 // Module-level caches & shared reference-counted subscriptions
-let isDesktopAppPromise: Promise<boolean> | null = null;
+let desktopStatusPromise: Promise<DesktopStatus> | null = null;
 
 let sharedEventSource: EventSource | null = null;
 const eventListeners = new Set<(event: DesktopEvent) => void>();
@@ -100,7 +106,7 @@ function subscribePillConfigStore(listener: (config: DesktopPillConfig) => void)
  * Resets module-level desktop detection, SSE, and pill-config caches (for unit tests).
  */
 export function resetDesktopCacheForTests(): void {
-  isDesktopAppPromise = null;
+  desktopStatusPromise = null;
   if (sharedEventSource) {
     sharedEventSource.close();
     sharedEventSource = null;
@@ -137,24 +143,35 @@ async function desktopFetchJson<T>(url: string, init?: RequestInit): Promise<T> 
 
 export const DesktopApi = {
   /**
+   * Fetches and caches desktop host status (`isDesktop` and `nativeHover`).
+   */
+  getStatus(): Promise<DesktopStatus> {
+    if (!desktopStatusPromise) {
+      desktopStatusPromise = (async () => {
+        try {
+          const data = await desktopFetchJson<{ isDesktop?: boolean; nativeHover?: boolean }>(
+            '/__desktop/status',
+            { method: 'GET' },
+          );
+          return {
+            isDesktop: data?.isDesktop === true,
+            nativeHover: data?.nativeHover === true,
+          };
+        } catch {
+          return { isDesktop: false, nativeHover: false };
+        }
+      })();
+    }
+    return desktopStatusPromise;
+  },
+
+  /**
    * Detects whether the web app is running inside the desktop Electrobun host.
    * Gracefully returns false in standard web browsers (including SPA HTML fallbacks).
    * Caches the status request at module level so `/__desktop/status` is fetched only once.
    */
   isDesktopApp(): Promise<boolean> {
-    if (!isDesktopAppPromise) {
-      isDesktopAppPromise = (async () => {
-        try {
-          const data = await desktopFetchJson<{ isDesktop?: boolean }>('/__desktop/status', {
-            method: 'GET',
-          });
-          return data?.isDesktop === true;
-        } catch {
-          return false;
-        }
-      })();
-    }
-    return isDesktopAppPromise;
+    return this.getStatus().then((status) => status.isDesktop);
   },
 
   async getPillConfig(): Promise<DesktopPillConfig> {

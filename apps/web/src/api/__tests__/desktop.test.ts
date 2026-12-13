@@ -119,6 +119,21 @@ describe('DesktopApi', () => {
       await DesktopApi.isDesktopApp();
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
+
+    it('exposes nativeHover via getStatus()', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ isDesktop: true, nativeHover: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(DesktopApi.getStatus()).resolves.toEqual({
+        isDesktop: true,
+        nativeHover: true,
+      });
+    });
   });
 
   describe('subscribeDesktopEvents', () => {

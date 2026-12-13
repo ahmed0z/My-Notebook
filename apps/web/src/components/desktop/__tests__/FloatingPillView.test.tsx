@@ -4,7 +4,7 @@ import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NoteDto } from '@notebook/shared';
 import { FloatingPillView } from '../FloatingPillView';
-import { DesktopApi, DesktopPillConfig } from '../../../api/desktop';
+import { DesktopApi, DesktopPillConfig, DesktopEvent } from '../../../api/desktop';
 import { ApiClient } from '../../../api/client';
 
 const sampleNotes: NoteDto[] = [
@@ -30,6 +30,17 @@ const sampleNotes: NoteDto[] = [
     updatedAt: '2026-12-10T08:00:00.000Z',
     blocks: [],
   },
+  {
+    id: 'note-3',
+    title: 'Reading List',
+    color: '#bbf7d0',
+    position: 2,
+    isPinned: false,
+    isArchived: false,
+    createdAt: '2026-12-10T08:00:00.000Z',
+    updatedAt: '2026-12-10T08:00:00.000Z',
+    blocks: [],
+  },
 ];
 
 const defaultConfig: DesktopPillConfig = {
@@ -38,12 +49,13 @@ const defaultConfig: DesktopPillConfig = {
   triggerWidthPx: 10,
   triggerHeightPx: 160,
   hoverSensitivityMs: 120,
-  pinnedNoteIds: ['note-1', 'note-2'],
+  pinnedNoteIds: ['note-1', 'note-2', 'note-3'],
 };
 
 describe('FloatingPillView', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(DesktopApi, 'getStatus').mockResolvedValue({ isDesktop: true, nativeHover: false });
     vi.spyOn(DesktopApi, 'getPillConfig').mockResolvedValue(defaultConfig);
     vi.spyOn(DesktopApi, 'updatePillConfig').mockImplementation(async (patch) => ({
       ...defaultConfig,
@@ -67,7 +79,40 @@ describe('FloatingPillView', () => {
     vi.useRealTimers();
   });
 
-  it('renders permanent Home and Settings buttons and pinned note icons tinted with note color and title tooltip', async () => {
+  it('renders collapsed state until pill-state SSE { expanded: true } arrives, and collapses on { expanded: false }', async () => {
+    let sseCallback: ((event: DesktopEvent) => void) | null = null;
+    vi.spyOn(DesktopApi, 'subscribeDesktopEvents').mockImplementation((cb) => {
+      sseCallback = cb;
+      return () => {};
+    });
+
+    await act(async () => {
+      render(<FloatingPillView />);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    await screen.findByRole('button', { name: /grocery list/i });
+
+    const pillPanel = screen.getByTestId('floating-pill-panel');
+    expect(pillPanel.className).toContain('opacity-0');
+    expect(pillPanel.className).toContain('pointer-events-none');
+
+    act(() => {
+      sseCallback?.({ type: 'pill-state', expanded: true });
+    });
+
+    expect(pillPanel.className).toContain('opacity-100');
+    expect(pillPanel.className).toContain('pointer-events-auto');
+
+    act(() => {
+      sseCallback?.({ type: 'pill-state', expanded: false });
+    });
+
+    expect(pillPanel.className).toContain('opacity-0');
+    expect(pillPanel.className).toContain('pointer-events-none');
+  });
+
+  it('renders compact 1-row Home and Settings buttons and pinned note rows with color-matched icon and single-line title', async () => {
     render(<FloatingPillView />);
 
     await waitFor(() => {
@@ -81,6 +126,13 @@ describe('FloatingPillView', () => {
     expect(note1Btn).toHaveAttribute('title', 'Grocery List');
     expect(note2Btn).toHaveAttribute('title', 'Project Ideas');
 
+    // Note title must be rendered visibly beside the icon inside the button
+    expect(note1Btn).toHaveTextContent('Grocery List');
+    expect(note2Btn).toHaveTextContent('Project Ideas');
+
+    const titleEl1 = screen.getByText('Grocery List', { selector: 'span' });
+    expect(titleEl1.className).toContain('truncate');
+
     const icon1 = note1Btn.querySelector('svg[data-testid="sticky-note-icon"]');
     const icon2 = note2Btn.querySelector('svg[data-testid="sticky-note-icon"]');
     expect(icon1).toBeInTheDocument();
@@ -92,7 +144,37 @@ describe('FloatingPillView', () => {
     expect(path2).toHaveAttribute('fill', '#bae6fd');
   });
 
-  it('waits hoverSensitivityMs on trigger hover before calling openPill, and calls closePill on mouse leave', async () => {
+  it('applies dock-style cursor zoom magnification on hovered and adjacent note rows and resets on mouse leave', async () => {
+    render(<FloatingPillView />);
+
+    const note1Btn = await screen.findByRole('button', { name: /grocery list/i });
+    const note2Btn = await screen.findByRole('button', { name: /project ideas/i });
+    const note3Btn = await screen.findByRole('button', { name: /reading list/i });
+
+    expect(note1Btn.style.transform).toBe('scale(1)');
+    expect(note2Btn.style.transform).toBe('scale(1)');
+    expect(note3Btn.style.transform).toBe('scale(1)');
+
+    // Hover the first note: index 0 -> 1.07, index 1 -> 1.02, index 2 -> 1
+    fireEvent.mouseEnter(note1Btn);
+    expect(note1Btn.style.transform).toBe('scale(1.07)');
+    expect(note2Btn.style.transform).toBe('scale(1.02)');
+    expect(note3Btn.style.transform).toBe('scale(1)');
+
+    // Hover the middle note: index 0 -> 1.02, index 1 -> 1.07, index 2 -> 1.02
+    fireEvent.mouseEnter(note2Btn);
+    expect(note1Btn.style.transform).toBe('scale(1.02)');
+    expect(note2Btn.style.transform).toBe('scale(1.07)');
+    expect(note3Btn.style.transform).toBe('scale(1.02)');
+
+    // Mouse leave resets all to scale(1)
+    fireEvent.mouseLeave(note2Btn);
+    expect(note1Btn.style.transform).toBe('scale(1)');
+    expect(note2Btn.style.transform).toBe('scale(1)');
+    expect(note3Btn.style.transform).toBe('scale(1)');
+  });
+
+  it('waits hoverSensitivityMs on edge trigger hover before calling openPill, and calls closePill on mouse leave', async () => {
     vi.useFakeTimers();
 
     await act(async () => {
@@ -107,9 +189,11 @@ describe('FloatingPillView', () => {
     const pillPanel = screen.getByTestId('floating-pill-panel');
     expect(pillPanel.className).toContain('opacity-0');
 
-    const pillContainer = screen.getByTestId('floating-pill-container');
-    fireEvent.mouseEnter(pillContainer);
+    const triggerStrip = screen.getByTestId('floating-pill-trigger');
+    expect(triggerStrip.style.width).toBe('10px');
+    expect(triggerStrip.style.height).toBe('160px');
 
+    fireEvent.mouseEnter(triggerStrip);
     expect(DesktopApi.openPill).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -122,8 +206,10 @@ describe('FloatingPillView', () => {
     });
     expect(DesktopApi.openPill).toHaveBeenCalledTimes(1);
 
+    const pillContainer = screen.getByTestId('floating-pill-container');
     fireEvent.mouseLeave(pillContainer);
     expect(DesktopApi.closePill).not.toHaveBeenCalled();
+
     await act(async () => {
       vi.advanceTimersByTime(200);
     });
@@ -161,7 +247,9 @@ describe('FloatingPillView', () => {
     fireEvent.contextMenu(note1Btn);
 
     await waitFor(() => {
-      expect(DesktopApi.updatePillConfig).toHaveBeenCalledWith({ pinnedNoteIds: ['note-2'] });
+      expect(DesktopApi.updatePillConfig).toHaveBeenCalledWith({
+        pinnedNoteIds: ['note-2', 'note-3'],
+      });
       expect(screen.queryByRole('button', { name: /grocery list/i })).not.toBeInTheDocument();
     });
     expect(screen.getByRole('button', { name: /project ideas/i })).toBeInTheDocument();
@@ -180,7 +268,7 @@ describe('FloatingPillView', () => {
   });
 
   it('refreshes notes when pill-config-updated SSE arrives so newly created, renamed, or recolored notes appear', async () => {
-    let sseCallback: ((event: any) => void) | null = null;
+    let sseCallback: ((event: DesktopEvent) => void) | null = null;
     vi.spyOn(DesktopApi, 'subscribeDesktopEvents').mockImplementation((cb) => {
       sseCallback = cb;
       return () => {};
@@ -188,7 +276,10 @@ describe('FloatingPillView', () => {
 
     const getNotesSpy = vi.spyOn(ApiClient, 'getNotes').mockResolvedValue(sampleNotes);
 
-    render(<FloatingPillView />);
+    await act(async () => {
+      render(<FloatingPillView />);
+      await new Promise((r) => setTimeout(r, 0));
+    });
 
     await screen.findByRole('button', { name: /grocery list/i });
     expect(getNotesSpy).toHaveBeenCalledTimes(1);
@@ -235,5 +326,107 @@ describe('FloatingPillView', () => {
       'fill',
       '#bbf7d0',
     );
+  });
+
+  it('cancels pending openPill() expansion if mouseleave fires before openPill resolves', async () => {
+    vi.useFakeTimers();
+
+    let resolveOpenPill: ((val: { expanded: boolean }) => void) | null = null;
+    vi.spyOn(DesktopApi, 'openPill').mockImplementation(
+      () =>
+        new Promise<{ expanded: boolean }>((resolve) => {
+          resolveOpenPill = resolve;
+        }),
+    );
+
+    await act(async () => {
+      render(<FloatingPillView />);
+      await Promise.resolve();
+    });
+
+    const triggerStrip = screen.getByTestId('floating-pill-trigger');
+    const pillContainer = screen.getByTestId('floating-pill-container');
+    const pillPanel = screen.getByTestId('floating-pill-panel');
+
+    fireEvent.mouseEnter(triggerStrip);
+    await act(async () => {
+      vi.advanceTimersByTime(125);
+    });
+    expect(DesktopApi.openPill).toHaveBeenCalledTimes(1);
+
+    // Leave before openPill() resolves
+    fireEvent.mouseLeave(pillContainer);
+
+    // Now openPill() resolves and rAF runs — should NOT expand
+    await act(async () => {
+      resolveOpenPill?.({ expanded: true });
+      await Promise.resolve();
+      vi.advanceTimersByTime(50);
+    });
+
+    expect(pillPanel.className).toContain('opacity-0');
+  });
+
+  it('cancels pending closePill() timer when pointer re-enters during the 200ms exit grace (DOM fallback)', async () => {
+    vi.useFakeTimers();
+
+    await act(async () => {
+      render(<FloatingPillView />);
+      await Promise.resolve();
+    });
+
+    const triggerStrip = screen.getByTestId('floating-pill-trigger');
+    const pillContainer = screen.getByTestId('floating-pill-container');
+
+    fireEvent.mouseEnter(triggerStrip);
+    await act(async () => {
+      vi.advanceTimersByTime(125);
+      await Promise.resolve();
+    });
+
+    fireEvent.mouseLeave(pillContainer);
+    await act(async () => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(DesktopApi.closePill).not.toHaveBeenCalled();
+
+    // Re-enter container during 200ms exit grace -> cancels closePill()
+    fireEvent.mouseEnter(pillContainer);
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(DesktopApi.closePill).not.toHaveBeenCalled();
+  });
+
+  it('does not collapse or call closePill() on DOM mouseleave when driven by native pill-state SSE', async () => {
+    vi.useFakeTimers();
+
+    let sseCallback: ((event: DesktopEvent) => void) | null = null;
+    vi.spyOn(DesktopApi, 'subscribeDesktopEvents').mockImplementation((cb) => {
+      sseCallback = cb;
+      return () => {};
+    });
+
+    await act(async () => {
+      render(<FloatingPillView />);
+      await Promise.resolve();
+    });
+
+    act(() => {
+      sseCallback?.({ type: 'pill-state', expanded: true });
+    });
+
+    const pillPanel = screen.getByTestId('floating-pill-panel');
+    const pillContainer = screen.getByTestId('floating-pill-container');
+    expect(pillPanel.className).toContain('opacity-100');
+
+    // DOM mouseleave must be ignored once pill-state SSE drives state
+    fireEvent.mouseLeave(pillContainer);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(pillPanel.className).toContain('opacity-100');
+    expect(DesktopApi.closePill).not.toHaveBeenCalled();
   });
 });
