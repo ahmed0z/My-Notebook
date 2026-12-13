@@ -20,6 +20,11 @@
     <script>
       (function () {
         try {
+          if (location.search.indexOf('desktopMode=pill') !== -1) {
+            document.documentElement.classList.add('pill-mode');
+            document.documentElement.style.background = 'transparent';
+            document.documentElement.style.backgroundColor = 'transparent';
+          }
           var theme = localStorage.getItem('notebook_theme');
           var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
           var isDark = theme === 'dark' || (!theme && prefersDark) || (theme === 'system' && prefersDark);

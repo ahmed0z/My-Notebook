@@ -6,14 +6,15 @@ import { DesktopApi, DesktopPillConfig, DEFAULT_PILL_CONFIG } from '../../api/de
 import { StickyNoteIcon } from './StickyNoteIcon';
 
 /**
- * Screen-edge hover-activated floating pill window (`?desktopMode=pill`).
- * Keeps html/body transparent so the collapsed trigger zone is visually invisible
- * (using 1/255 alpha hit-testing on Windows WebView2) and animates smoothly on expand/collapse.
+ * macOS Dynamic Island-inspired edge-hover floating dock (`?desktopMode=pill`).
+ * Collapsed trigger is visually invisible (1/255 alpha for Windows hit-testing).
+ * On hover, morphs smoothly into an obsidian Dynamic Island capsule with inline floating labels.
  */
 export const FloatingPillView: React.FC = () => {
   const [config, setConfig] = useState<DesktopPillConfig>(DEFAULT_PILL_CONFIG);
   const [notes, setNotes] = useState<NoteDto[]>([]);
   const [expanded, setExpanded] = useState(false);
+  const [hoveredNoteId, setHoveredNoteId] = useState<string | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const expandFrameRef = useRef<number | null>(null);
@@ -34,18 +35,19 @@ export const FloatingPillView: React.FC = () => {
   };
 
   useEffect(() => {
-    // Ensure html/body are completely transparent in the pill BrowserWindow
     const html = document.documentElement;
     const body = document.body;
     const prevHtmlBg = html.style.background;
     const prevBodyBgColor = body.style.backgroundColor;
     const prevBodyBgImage = body.style.backgroundImage;
 
+    html.classList.add('pill-mode');
     html.style.background = 'transparent';
     body.style.backgroundColor = 'transparent';
     body.style.backgroundImage = 'none';
 
     return () => {
+      html.classList.remove('pill-mode');
       html.style.background = prevHtmlBg;
       body.style.backgroundColor = prevBodyBgColor;
       body.style.backgroundImage = prevBodyBgImage;
@@ -117,8 +119,8 @@ export const FloatingPillView: React.FC = () => {
 
   const handleMouseLeave = () => {
     clearTimers();
+    setHoveredNoteId(null);
     setExpanded(false);
-    // Wait for the CSS fade/scale-out transition before shrinking the OS window
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
       void DesktopApi.closePill().catch(() => {});
@@ -154,30 +156,30 @@ export const FloatingPillView: React.FC = () => {
       onMouseLeave={handleMouseLeave}
       style={{ backgroundColor: 'rgba(0, 0, 0, 0.01)' }}
       className={`h-screen w-screen flex items-center ${
-        isLeft ? 'justify-start pl-2' : 'justify-end pr-2'
+        isLeft ? 'justify-start pl-2.5' : 'justify-end pr-2.5'
       } select-none overflow-hidden`}
     >
+      {/* Dynamic Island Obsidian Capsule */}
       <div
         data-testid="floating-pill-panel"
         style={{
           transformOrigin: isLeft ? 'left center' : 'right center',
-          backdropFilter: 'blur(28px) saturate(1.9)',
-          WebkitBackdropFilter: 'blur(28px) saturate(1.9)',
+          transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)',
         }}
-        className={`flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-[26px] bg-white/80 dark:bg-[#181a20]/84 border border-white/65 dark:border-white/15 ring-1 ring-black/[0.06] dark:ring-white/[0.08] shadow-[0_18px_44px_-10px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_18px_44px_-10px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.14)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-[28px] bg-[#0a0b0f]/[0.94] backdrop-blur-2xl border border-white/[0.14] ring-1 ring-black/40 shadow-[0_22px_54px_-10px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.16)] transition-[opacity,transform] duration-200 ${
           expanded
-            ? 'w-[74px] opacity-100 scale-100 pointer-events-auto'
-            : 'w-[74px] opacity-0 scale-90 pointer-events-none'
+            ? 'w-[70px] opacity-100 scale-100 pointer-events-auto'
+            : 'w-[70px] opacity-0 scale-[0.78] pointer-events-none'
         }`}
       >
-        {/* Compact single-row Home & Settings capsule */}
-        <div className="flex items-center justify-center gap-0.5 rounded-full bg-black/[0.045] dark:bg-white/[0.07] p-0.5">
+        {/* Top Utility Row: Home & Settings in one compact Dynamic Island pill */}
+        <div className="flex items-center justify-center gap-0.5 rounded-full bg-white/[0.08] p-0.5 ring-1 ring-white/[0.06]">
           <button
             type="button"
             title="Home"
             aria-label="Home"
             onClick={() => void DesktopApi.focusHome().catch(() => {})}
-            className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full text-stone-700 dark:text-stone-200 hover:bg-white/90 dark:hover:bg-white/15 hover:text-stone-950 dark:hover:text-white hover:shadow-sm transition-all duration-150 hover:scale-105 active:scale-95"
+            className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.16] hover:text-white transition-all duration-150 hover:scale-105 active:scale-95"
           >
             <Home className="w-3.5 h-3.5" />
           </button>
@@ -187,7 +189,7 @@ export const FloatingPillView: React.FC = () => {
             title="Settings"
             aria-label="Settings"
             onClick={() => void DesktopApi.openSettings().catch(() => {})}
-            className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full text-stone-700 dark:text-stone-200 hover:bg-white/90 dark:hover:bg-white/15 hover:text-stone-950 dark:hover:text-white hover:shadow-sm transition-all duration-150 hover:scale-105 active:scale-95"
+            className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.16] hover:text-white transition-all duration-150 hover:scale-105 active:scale-95"
           >
             <Settings className="w-3.5 h-3.5" />
           </button>
@@ -195,26 +197,48 @@ export const FloatingPillView: React.FC = () => {
 
         {pinnedNotes.length > 0 && (
           <>
-            <div className="w-9 h-px bg-gradient-to-r from-transparent via-stone-400/40 dark:via-white/15 to-transparent my-0.5 shrink-0" />
-            <div className="flex flex-col items-center gap-1 overflow-y-auto custom-scrollbar max-h-[calc(100vh-84px)] py-0.5 w-full">
+            <div className="w-8 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent my-0.5 shrink-0" />
+            <div className="flex flex-col items-center gap-1 overflow-visible max-h-[calc(100vh-84px)] py-0.5 w-full">
               {pinnedNotes.map((note) => {
                 const label = note.title?.trim() || 'Untitled Note';
+                const isHovered = hoveredNoteId === note.id;
                 return (
-                  <button
+                  <div
                     key={note.id}
-                    type="button"
-                    title={label}
-                    aria-label={label}
-                    onClick={() => void DesktopApi.openStickyNote(note.id).catch(() => {})}
-                    onContextMenu={(e) => void handleUnpinNote(e, note.id)}
-                    className="group relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-all duration-150 hover:scale-110 active:scale-95"
+                    className="relative flex items-center justify-center w-full"
+                    onMouseEnter={() => setHoveredNoteId(note.id)}
+                    onMouseLeave={() => setHoveredNoteId((prev) => (prev === note.id ? null : prev))}
                   >
-                    <StickyNoteIcon
-                      color={note.color}
+                    <button
+                      type="button"
                       title={label}
-                      className="w-6 h-6 drop-shadow-sm transition-transform duration-150 group-hover:-rotate-3"
-                    />
-                  </button>
+                      aria-label={label}
+                      onClick={() => void DesktopApi.openStickyNote(note.id).catch(() => {})}
+                      onContextMenu={(e) => void handleUnpinNote(e, note.id)}
+                      className="group relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl hover:bg-white/[0.12] transition-all duration-150 hover:scale-110 active:scale-95"
+                    >
+                      <StickyNoteIcon
+                        color={note.color}
+                        title={label}
+                        className="w-[22px] h-[22px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] transition-transform duration-150 group-hover:-rotate-3"
+                      />
+                    </button>
+
+                    {/* Dynamic Island Floating Label Pill */}
+                    <div
+                      aria-hidden="true"
+                      style={{ transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)' }}
+                      className={`pointer-events-none absolute top-1/2 -translate-y-1/2 z-20 max-w-[132px] truncate whitespace-nowrap rounded-full bg-[#0a0b0f]/[0.95] border border-white/[0.14] px-2.5 py-1 text-[11px] font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.55)] transition-all duration-150 ${
+                        isLeft ? 'left-[calc(100%+8px)]' : 'right-[calc(100%+8px)]'
+                      } ${
+                        isHovered && expanded
+                          ? 'opacity-100 translate-x-0 scale-100'
+                          : `opacity-0 scale-95 ${isLeft ? '-translate-x-1.5' : 'translate-x-1.5'}`
+                      }`}
+                    >
+                      {label}
+                    </div>
+                  </div>
                 );
               })}
             </div>

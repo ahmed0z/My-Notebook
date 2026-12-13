@@ -11,6 +11,14 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+html.pill-mode,
+html.pill-mode body {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  overflow: hidden !important;
+}
+
 :root {
   color-scheme: light;
   --bg: #f2f2f7;
