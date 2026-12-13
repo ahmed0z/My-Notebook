@@ -104,6 +104,9 @@ describe('FloatingPillView', () => {
       await Promise.resolve();
     });
 
+    const pillPanel = screen.getByTestId('floating-pill-panel');
+    expect(pillPanel.className).toContain('opacity-0');
+
     const pillContainer = screen.getByTestId('floating-pill-container');
     fireEvent.mouseEnter(pillContainer);
 
@@ -120,6 +123,10 @@ describe('FloatingPillView', () => {
     expect(DesktopApi.openPill).toHaveBeenCalledTimes(1);
 
     fireEvent.mouseLeave(pillContainer);
+    expect(DesktopApi.closePill).not.toHaveBeenCalled();
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
     expect(DesktopApi.closePill).toHaveBeenCalledTimes(1);
   });
 

@@ -24,7 +24,7 @@ const RESIZE_HANDLES: Array<{ dir: ResizeDir; className: string }> = [
 
 function computeStickyScale(width: number, height: number): number {
   const ratio = Math.min(width / 420, height / 480);
-  return Math.max(0.82, Math.min(1.22, Number.isFinite(ratio) ? ratio : 1));
+  return Math.max(0.84, Math.min(1.18, Number.isFinite(ratio) ? ratio : 1));
 }
 
 /**
@@ -190,8 +190,13 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
     <div className="h-screen w-screen relative overflow-hidden bg-[var(--bg)] text-[var(--ink)]">
       <div
         data-testid="sticky-scaled-content"
-        className="w-full h-full"
-        style={{ zoom: scale }}
+        className="w-full h-full flex flex-col overflow-hidden"
+        style={
+          {
+            '--sticky-scale': String(scale),
+            fontSize: `${Math.round(14 * scale)}px`,
+          } as React.CSSProperties
+        }
       >
         <BlockEditorModal
           note={note}

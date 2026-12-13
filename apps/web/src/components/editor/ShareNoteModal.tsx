@@ -133,7 +133,7 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
         aria-labelledby="share-note-modal-title"
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-notebook-line bg-notebook-card text-notebook-ink shadow-[0_24px_64px_rgba(0,0,0,0.28)] overflow-hidden"
+        className="w-full max-w-md rounded-2xl border border-notebook-line bg-white dark:bg-[#1e2128] text-notebook-ink shadow-[0_24px_64px_rgba(0,0,0,0.32)] overflow-hidden"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-notebook-line">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -166,14 +166,14 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
                 if (error) setError(null);
               }}
               disabled={submitting}
-              className="flex-1 min-w-0 px-3 py-2 text-sm rounded-xl border border-notebook-line bg-notebook-bg text-notebook-ink placeholder:text-notebook-muted focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="flex-1 min-w-0 px-3 py-2 text-sm rounded-xl border border-notebook-line bg-[#f2f2f7] dark:bg-[#15171c] text-notebook-ink placeholder:text-notebook-muted focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
             <select
               aria-label="Permission"
               value={permission}
               onChange={(e) => setPermission(e.target.value as SharePermission)}
               disabled={submitting}
-              className="px-2.5 py-2 text-sm rounded-xl border border-notebook-line bg-notebook-bg text-notebook-ink focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="px-2.5 py-2 text-sm rounded-xl border border-notebook-line bg-[#f2f2f7] dark:bg-[#15171c] text-notebook-ink focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
             >
               <option value="view">View only</option>
               <option value="edit">Can edit</option>
@@ -195,7 +195,7 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
           )}
         </form>
 
-        <div className="p-5 max-h-64 overflow-y-auto space-y-2.5 bg-notebook-card">
+        <div className="p-5 max-h-64 overflow-y-auto space-y-2.5 bg-white dark:bg-[#1e2128]">
           {loading ? (
             <p className="text-xs text-notebook-muted">Loading collaborators...</p>
           ) : shares.length === 0 ? (
@@ -206,7 +206,7 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
             shares.map((share) => (
               <div
                 key={share.id}
-                className="flex items-center justify-between gap-2 py-2 px-3 rounded-xl border border-notebook-line bg-notebook-bg"
+                className="flex items-center justify-between gap-2 py-2 px-3 rounded-xl border border-notebook-line bg-[#f2f2f7] dark:bg-[#15171c]"
               >
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium truncate text-notebook-ink">{share.name || share.email}</div>
@@ -217,7 +217,7 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
                     aria-label={`Permission for ${share.email}`}
                     value={share.permission}
                     onChange={(e) => handlePermissionChange(share, e.target.value as SharePermission)}
-                    className="px-2 py-1 text-xs rounded-lg border border-notebook-line bg-notebook-card text-notebook-ink focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                    className="px-2 py-1 text-xs rounded-lg border border-notebook-line bg-white dark:bg-[#1e2128] text-notebook-ink focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   >
                     <option value="view">View only</option>
                     <option value="edit">Can edit</option>

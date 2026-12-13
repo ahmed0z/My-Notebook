@@ -269,10 +269,10 @@ function computePillFrame(
   expanded: boolean,
   workArea: { x: number; y: number; width: number; height: number },
 ): { x: number; y: number; width: number; height: number } {
-  const width = expanded ? 84 : config.triggerWidthPx;
+  const width = expanded ? 96 : config.triggerWidthPx;
   const maxHeight = Math.max(160, workArea.height - 48);
   const height = expanded
-    ? Math.min(maxHeight, config.pinnedNoteIds.length * 46 + 76)
+    ? Math.min(maxHeight, config.pinnedNoteIds.length * 46 + 88)
     : config.triggerHeightPx;
   const x = config.side === "left" ? workArea.x : workArea.x + workArea.width - width;
   const y = Math.round(workArea.y + (workArea.height - height) / 2);
@@ -450,14 +450,18 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
   }
 
   if (method === "POST" && pathname === "/__desktop/pill-open") {
-    pillExpanded = true;
-    syncPillWindow();
+    if (!pillExpanded) {
+      pillExpanded = true;
+      syncPillWindow();
+    }
     return Response.json({ expanded: true });
   }
 
   if (method === "POST" && pathname === "/__desktop/pill-close") {
-    pillExpanded = false;
-    syncPillWindow();
+    if (pillExpanded) {
+      pillExpanded = false;
+      syncPillWindow();
+    }
     return Response.json({ expanded: false });
   }
 

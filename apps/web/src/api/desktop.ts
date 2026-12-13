@@ -13,7 +13,7 @@ export type DesktopEvent =
   | { type: 'navigate'; target: 'home' | 'settings' }
   | { type: 'pill-config-updated'; config: DesktopPillConfig };
 
-const DEFAULT_PILL_CONFIG: DesktopPillConfig = {
+export const DEFAULT_PILL_CONFIG: DesktopPillConfig = {
   enabled: true,
   side: 'right',
   triggerWidthPx: 10,
