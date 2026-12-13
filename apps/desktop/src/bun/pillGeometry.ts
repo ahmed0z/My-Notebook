@@ -7,20 +7,20 @@ export interface Rect {
   height: number;
 }
 
-export const PILL_WINDOW_WIDTH_PX = 240;
-export const EXPANDED_ISLAND_WIDTH_PX = 208;
-export const EXPANDED_ISLAND_EDGE_INSET_PX = 12;
+export const PILL_WINDOW_WIDTH_PX = 264;
+export const EXPANDED_ISLAND_WIDTH_PX = 228;
+export const EXPANDED_ISLAND_EDGE_INSET_PX = 14;
 
 /**
- * Computes the fixed-width (240px) pill window frame docked to the configured screen edge.
+ * Computes the fixed-width (264px) pill window frame docked to the configured screen edge.
  */
 export function computeFixedPillWindowFrame(config: DesktopPillConfig, workArea: Rect): Rect {
   const width = PILL_WINDOW_WIDTH_PX;
-  const maxHeight = Math.max(160, workArea.height - 48);
+  const maxHeight = Math.max(240, workArea.height - 48);
   const desiredHeight = Math.max(
-    config.triggerHeightPx,
-    config.pinnedNoteIds.length * 44 + 92,
-    160,
+    config.triggerHeightPx + 40,
+    config.pinnedNoteIds.length * 48 + 124,
+    240,
   );
   const height = Math.min(maxHeight, desiredHeight);
   const x = config.side === "left" ? workArea.x : workArea.x + workArea.width - width;
@@ -55,7 +55,7 @@ export function computeEdgeTriggerRect(config: DesktopPillConfig, windowRect: Re
 }
 
 /**
- * Computes the expanded island hit-test rect covering the 208px capsule plus 12px edge inset.
+ * Computes the expanded island hit-test rect covering the 228px capsule plus 14px edge inset.
  */
 export function computeExpandedIslandRect(config: DesktopPillConfig, windowRect: Rect): Rect {
   const scale = getWindowScale(windowRect);

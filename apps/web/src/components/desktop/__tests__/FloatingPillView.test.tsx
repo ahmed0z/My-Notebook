@@ -91,7 +91,7 @@ describe('FloatingPillView', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
 
-    await screen.findByRole('button', { name: /grocery list/i });
+    await screen.findByRole('button', { name: 'Grocery List' });
 
     const pillPanel = screen.getByTestId('floating-pill-panel');
     expect(pillPanel.className).toContain('opacity-0');
@@ -120,8 +120,8 @@ describe('FloatingPillView', () => {
       expect(screen.getByRole('button', { name: /settings/i })).toBeInTheDocument();
     });
 
-    const note1Btn = await screen.findByRole('button', { name: /grocery list/i });
-    const note2Btn = await screen.findByRole('button', { name: /project ideas/i });
+    const note1Btn = await screen.findByRole('button', { name: 'Grocery List' });
+    const note2Btn = await screen.findByRole('button', { name: 'Project Ideas' });
 
     expect(note1Btn).toHaveAttribute('title', 'Grocery List');
     expect(note2Btn).toHaveAttribute('title', 'Project Ideas');
@@ -147,31 +147,31 @@ describe('FloatingPillView', () => {
   it('applies dock-style cursor zoom magnification on hovered and adjacent note rows and resets on mouse leave', async () => {
     render(<FloatingPillView />);
 
-    const note1Btn = await screen.findByRole('button', { name: /grocery list/i });
-    const note2Btn = await screen.findByRole('button', { name: /project ideas/i });
-    const note3Btn = await screen.findByRole('button', { name: /reading list/i });
+    const note1Row = (await screen.findByRole('button', { name: 'Grocery List' })).parentElement!;
+    const note2Row = (await screen.findByRole('button', { name: 'Project Ideas' })).parentElement!;
+    const note3Row = (await screen.findByRole('button', { name: 'Reading List' })).parentElement!;
 
-    expect(note1Btn.style.transform).toBe('scale(1)');
-    expect(note2Btn.style.transform).toBe('scale(1)');
-    expect(note3Btn.style.transform).toBe('scale(1)');
+    expect(note1Row.style.transform).toBe('translateX(0px) scale(1)');
+    expect(note2Row.style.transform).toBe('translateX(0px) scale(1)');
+    expect(note3Row.style.transform).toBe('translateX(0px) scale(1)');
 
-    // Hover the first note: index 0 -> 1.07, index 1 -> 1.02, index 2 -> 1
-    fireEvent.mouseEnter(note1Btn);
-    expect(note1Btn.style.transform).toBe('scale(1.07)');
-    expect(note2Btn.style.transform).toBe('scale(1.02)');
-    expect(note3Btn.style.transform).toBe('scale(1)');
+    // Hover the first note: index 0 -> 1.06 (+ nudge), index 1 -> 1.02, index 2 -> 1
+    fireEvent.mouseEnter(note1Row);
+    expect(note1Row.style.transform).toBe('translateX(-2px) scale(1.06)');
+    expect(note2Row.style.transform).toBe('translateX(0px) scale(1.02)');
+    expect(note3Row.style.transform).toBe('translateX(0px) scale(1)');
 
-    // Hover the middle note: index 0 -> 1.02, index 1 -> 1.07, index 2 -> 1.02
-    fireEvent.mouseEnter(note2Btn);
-    expect(note1Btn.style.transform).toBe('scale(1.02)');
-    expect(note2Btn.style.transform).toBe('scale(1.07)');
-    expect(note3Btn.style.transform).toBe('scale(1.02)');
+    // Hover the middle note: index 0 -> 1.02, index 1 -> 1.06 (+ nudge), index 2 -> 1.02
+    fireEvent.mouseEnter(note2Row);
+    expect(note1Row.style.transform).toBe('translateX(0px) scale(1.02)');
+    expect(note2Row.style.transform).toBe('translateX(-2px) scale(1.06)');
+    expect(note3Row.style.transform).toBe('translateX(0px) scale(1.02)');
 
     // Mouse leave resets all to scale(1)
-    fireEvent.mouseLeave(note2Btn);
-    expect(note1Btn.style.transform).toBe('scale(1)');
-    expect(note2Btn.style.transform).toBe('scale(1)');
-    expect(note3Btn.style.transform).toBe('scale(1)');
+    fireEvent.mouseLeave(note2Row);
+    expect(note1Row.style.transform).toBe('translateX(0px) scale(1)');
+    expect(note2Row.style.transform).toBe('translateX(0px) scale(1)');
+    expect(note3Row.style.transform).toBe('translateX(0px) scale(1)');
   });
 
   it('waits hoverSensitivityMs on edge trigger hover before calling openPill, and calls closePill on mouse leave', async () => {
@@ -219,7 +219,7 @@ describe('FloatingPillView', () => {
   it('calls DesktopApi.openStickyNote(note.id) when clicking a pinned note', async () => {
     render(<FloatingPillView />);
 
-    const note1Btn = await screen.findByRole('button', { name: /grocery list/i });
+    const note1Btn = await screen.findByRole('button', { name: 'Grocery List' });
     fireEvent.click(note1Btn);
 
     expect(DesktopApi.openStickyNote).toHaveBeenCalledWith('note-1');
@@ -241,8 +241,8 @@ describe('FloatingPillView', () => {
   it('unpins a note on right-click (contextmenu) and rolls back if updatePillConfig fails', async () => {
     render(<FloatingPillView />);
 
-    const note1Btn = await screen.findByRole('button', { name: /grocery list/i });
-    expect(screen.getByRole('button', { name: /project ideas/i })).toBeInTheDocument();
+    const note1Btn = await screen.findByRole('button', { name: 'Grocery List' });
+    expect(screen.getByRole('button', { name: 'Project Ideas' })).toBeInTheDocument();
 
     fireEvent.contextMenu(note1Btn);
 
@@ -250,21 +250,35 @@ describe('FloatingPillView', () => {
       expect(DesktopApi.updatePillConfig).toHaveBeenCalledWith({
         pinnedNoteIds: ['note-2', 'note-3'],
       });
-      expect(screen.queryByRole('button', { name: /grocery list/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Grocery List' })).not.toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /project ideas/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Project Ideas' })).toBeInTheDocument();
 
     // Now simulate updatePillConfig failure on note-2 -> should roll back
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(DesktopApi, 'updatePillConfig').mockRejectedValueOnce(new Error('Network error'));
 
-    const note2Btn = screen.getByRole('button', { name: /project ideas/i });
+    const note2Btn = screen.getByRole('button', { name: 'Project Ideas' });
     fireEvent.contextMenu(note2Btn);
 
     await waitFor(() => {
       expect(consoleErrorSpy).toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: /project ideas/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Project Ideas' })).toBeInTheDocument();
     });
+  });
+
+  it('unpins a note via the reveal-on-hover unpin button without opening sticky note', async () => {
+    render(<FloatingPillView />);
+
+    const unpinBtn = await screen.findByRole('button', { name: 'Unpin Grocery List' });
+    fireEvent.click(unpinBtn);
+
+    await waitFor(() => {
+      expect(DesktopApi.updatePillConfig).toHaveBeenCalledWith({
+        pinnedNoteIds: ['note-2', 'note-3'],
+      });
+    });
+    expect(DesktopApi.openStickyNote).not.toHaveBeenCalled();
   });
 
   it('refreshes notes when pill-config-updated SSE arrives so newly created, renamed, or recolored notes appear', async () => {
@@ -281,7 +295,7 @@ describe('FloatingPillView', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
 
-    await screen.findByRole('button', { name: /grocery list/i });
+    await screen.findByRole('button', { name: 'Grocery List' });
     expect(getNotesSpy).toHaveBeenCalledTimes(1);
 
     const updatedNotes: NoteDto[] = [
@@ -314,8 +328,8 @@ describe('FloatingPillView', () => {
       });
     });
 
-    const renamedBtn = await screen.findByRole('button', { name: /renamed grocery list/i });
-    const newBtn = await screen.findByRole('button', { name: /brand new sticky/i });
+    const renamedBtn = await screen.findByRole('button', { name: 'Renamed Grocery List' });
+    const newBtn = await screen.findByRole('button', { name: 'Brand New Sticky' });
 
     expect(getNotesSpy).toHaveBeenCalledTimes(2);
     expect(renamedBtn.querySelector('[data-testid="sticky-note-body"]')).toHaveAttribute(

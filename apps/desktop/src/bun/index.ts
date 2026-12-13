@@ -431,6 +431,7 @@ let isShuttingDown = false;
 let hoverEnterTimestamp: number | null = null;
 let hoverExitTimestamp: number | null = null;
 let clickThroughRestoreTimer: ReturnType<typeof setTimeout> | null = null;
+let openRevealTimer: ReturnType<typeof setTimeout> | null = null;
 let cursorPollInterval: ReturnType<typeof setInterval> | null = null;
 
 function clearClickThroughRestoreTimer(): void {
@@ -440,8 +441,16 @@ function clearClickThroughRestoreTimer(): void {
   }
 }
 
+function clearOpenRevealTimer(): void {
+  if (openRevealTimer) {
+    clearTimeout(openRevealTimer);
+    openRevealTimer = null;
+  }
+}
+
 function openPill(): void {
   clearClickThroughRestoreTimer();
+  clearOpenRevealTimer();
   hoverEnterTimestamp = null;
   hoverExitTimestamp = null;
   if (pillExpanded || !pillConfig.enabled) {
@@ -449,12 +458,30 @@ function openPill(): void {
   }
   pillExpanded = true;
   if (pillWindow) {
-    setWindowClickThrough(pillWindow.ptr, false);
+    try {
+      if (process.platform === "win32") {
+        pillWindow.showInactive();
+        pillWindow.setAlwaysOnTop(true);
+      }
+      setWindowClickThrough(pillWindow.ptr, false);
+    } catch {
+      // Ignore if closing
+    }
   }
-  broadcastDesktopEvent({ type: "pill-state", expanded: true });
+  if (process.platform === "win32") {
+    openRevealTimer = setTimeout(() => {
+      openRevealTimer = null;
+      if (!isShuttingDown && pillExpanded) {
+        broadcastDesktopEvent({ type: "pill-state", expanded: true });
+      }
+    }, 16);
+  } else {
+    broadcastDesktopEvent({ type: "pill-state", expanded: true });
+  }
 }
 
 function closePill(): void {
+  clearOpenRevealTimer();
   hoverEnterTimestamp = null;
   hoverExitTimestamp = null;
   if (!pillExpanded) {
@@ -467,6 +494,13 @@ function closePill(): void {
     clickThroughRestoreTimer = null;
     if (!isShuttingDown && !pillExpanded && pillWindow) {
       setWindowClickThrough(pillWindow.ptr, true);
+      if (process.platform === "win32") {
+        try {
+          pillWindow.hide();
+        } catch {
+          // Ignore if closing
+        }
+      }
     }
   }, 220);
 }
@@ -529,8 +563,17 @@ function syncPillWindow(): void {
   try {
     pillWindow.setFrame(frame.x, frame.y, frame.width, frame.height);
     if (pillConfig.enabled) {
-      pillWindow.showInactive();
-      pillWindow.setAlwaysOnTop(true);
+      if (process.platform === "win32") {
+        if (pillExpanded) {
+          pillWindow.showInactive();
+          pillWindow.setAlwaysOnTop(true);
+        } else {
+          pillWindow.hide();
+        }
+      } else {
+        pillWindow.showInactive();
+        pillWindow.setAlwaysOnTop(true);
+      }
       setWindowClickThrough(pillWindow.ptr, !pillExpanded);
     } else {
       setWindowClickThrough(pillWindow.ptr, true);
@@ -745,7 +788,7 @@ pillWindow = new BrowserWindow({
   titleBarStyle: "hidden",
   transparent: true,
   passthrough: true,
-  hidden: !pillConfig.enabled,
+  hidden: process.platform === "win32" ? true : !pillConfig.enabled,
   activate: false,
   styleMask: {
     Borderless: true,
@@ -777,6 +820,7 @@ mainWindow.on("close", () => {
     cursorPollInterval = null;
   }
   clearClickThroughRestoreTimer();
+  clearOpenRevealTimer();
   for (const controller of sseClients) {
     try {
       controller.close();
