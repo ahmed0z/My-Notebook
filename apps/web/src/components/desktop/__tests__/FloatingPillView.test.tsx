@@ -144,34 +144,38 @@ describe('FloatingPillView', () => {
     expect(path2).toHaveAttribute('fill', '#bae6fd');
   });
 
-  it('applies dock-style cursor zoom magnification on hovered and adjacent note rows and resets on mouse leave', async () => {
+  it('applies dock-style cursor zoom magnification and shared highlight pill on hovered and adjacent note rows', async () => {
     render(<FloatingPillView />);
 
-    const note1Row = (await screen.findByRole('button', { name: 'Grocery List' })).parentElement!;
-    const note2Row = (await screen.findByRole('button', { name: 'Project Ideas' })).parentElement!;
-    const note3Row = (await screen.findByRole('button', { name: 'Reading List' })).parentElement!;
+    const note1Row = await screen.findByTestId('dock-note-row-note-1');
+    const note2Row = await screen.findByTestId('dock-note-row-note-2');
+    const note3Row = await screen.findByTestId('dock-note-row-note-3');
 
-    expect(note1Row.style.transform).toBe('translateX(0px) scale(1)');
-    expect(note2Row.style.transform).toBe('translateX(0px) scale(1)');
-    expect(note3Row.style.transform).toBe('translateX(0px) scale(1)');
+    expect(note1Row).toHaveAttribute('data-scale', '1');
+    expect(note2Row).toHaveAttribute('data-scale', '1');
+    expect(note3Row).toHaveAttribute('data-scale', '1');
+    expect(screen.queryByTestId('dropedge-active-pill')).not.toBeInTheDocument();
 
-    // Hover the first note: index 0 -> 1.06 (+ nudge), index 1 -> 1.02, index 2 -> 1
+    // Hover the first note: index 0 -> 1.06, index 1 -> 1.02, index 2 -> 1
     fireEvent.mouseEnter(note1Row);
-    expect(note1Row.style.transform).toBe('translateX(-2px) scale(1.06)');
-    expect(note2Row.style.transform).toBe('translateX(0px) scale(1.02)');
-    expect(note3Row.style.transform).toBe('translateX(0px) scale(1)');
+    expect(note1Row).toHaveAttribute('data-scale', '1.06');
+    expect(note2Row).toHaveAttribute('data-scale', '1.02');
+    expect(note3Row).toHaveAttribute('data-scale', '1');
+    expect(note1Row.querySelector('[data-testid="dropedge-active-pill"]')).toBeInTheDocument();
 
-    // Hover the middle note: index 0 -> 1.02, index 1 -> 1.06 (+ nudge), index 2 -> 1.02
+    // Hover the middle note: index 0 -> 1.02, index 1 -> 1.06, index 2 -> 1.02
     fireEvent.mouseEnter(note2Row);
-    expect(note1Row.style.transform).toBe('translateX(0px) scale(1.02)');
-    expect(note2Row.style.transform).toBe('translateX(-2px) scale(1.06)');
-    expect(note3Row.style.transform).toBe('translateX(0px) scale(1.02)');
+    expect(note1Row).toHaveAttribute('data-scale', '1.02');
+    expect(note2Row).toHaveAttribute('data-scale', '1.06');
+    expect(note3Row).toHaveAttribute('data-scale', '1.02');
+    expect(note2Row.querySelector('[data-testid="dropedge-active-pill"]')).toBeInTheDocument();
 
-    // Mouse leave resets all to scale(1)
+    // Mouse leave resets all to 1 and hides active pill
     fireEvent.mouseLeave(note2Row);
-    expect(note1Row.style.transform).toBe('translateX(0px) scale(1)');
-    expect(note2Row.style.transform).toBe('translateX(0px) scale(1)');
-    expect(note3Row.style.transform).toBe('translateX(0px) scale(1)');
+    expect(note1Row).toHaveAttribute('data-scale', '1');
+    expect(note2Row).toHaveAttribute('data-scale', '1');
+    expect(note3Row).toHaveAttribute('data-scale', '1');
+    expect(screen.queryByTestId('dropedge-active-pill')).not.toBeInTheDocument();
   });
 
   it('waits hoverSensitivityMs on edge trigger hover before calling openPill, and calls closePill on mouse leave', async () => {

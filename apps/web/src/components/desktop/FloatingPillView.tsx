@@ -1,11 +1,16 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  motion,
+  MotionConfig,
+} from 'framer-motion';
 import { Home, Settings, X } from 'lucide-react';
 import { NoteDto } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { DesktopApi, DesktopPillConfig, DEFAULT_PILL_CONFIG } from '../../api/desktop';
+import { formatRelativeTime } from '../NoteCard';
 import { StickyNoteIcon } from './StickyNoteIcon';
 
-function getDockScale(index: number, hoveredIndex: number | null): number {
+function getDiscreteDockScale(index: number, hoveredIndex: number | null): number {
   if (hoveredIndex === null) return 1;
   if (index === hoveredIndex) return 1.06;
   if (Math.abs(index - hoveredIndex) === 1) return 1.02;
@@ -16,16 +21,163 @@ function resolveNoteTint(color?: string | null): string {
   return color && color !== 'default' ? color : '#fef08a';
 }
 
+interface EdgeFlareProps {
+  side: 'left' | 'right';
+  position: 'top' | 'bottom';
+}
+
 /**
- * macOS Dynamic Island + Edge-Drop floating drawer (`?desktopMode=pill`).
- * Drives expansion from native `pill-state` SSE events on Windows, with an
- * invisible edge-trigger strip fallback for non-win32 platforms and unit tests.
+ * Concave SVG fillet connecting the flush DropEdge shelf seamlessly to the screen bezel.
+ */
+const EdgeFlare: React.FC<EdgeFlareProps> = ({ side, position }) => {
+  const isLeft = side === 'left';
+  const isTop = position === 'top';
+  const d = isTop
+    ? isLeft
+      ? 'M0 0 L0 18 Q0 0 18 0 Z'
+      : 'M18 0 L18 18 Q18 0 0 0 Z'
+    : isLeft
+      ? 'M0 18 L0 0 Q0 18 18 18 Z'
+      : 'M18 18 L18 0 Q18 18 0 18 Z';
+
+  return (
+    <svg
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      className={`pointer-events-none absolute ${
+        isTop ? '-bottom-[18px]' : '-top-[18px]'
+      } ${isLeft ? 'left-0' : 'right-0'}`}
+    >
+      <path d={d} fill="rgba(10, 12, 18, 0.94)" />
+    </svg>
+  );
+};
+
+interface DockNoteRowProps {
+  note: NoteDto;
+  index: number;
+  isLeft: boolean;
+  hoveredIndex: number | null;
+  onHoverChange: (index: number | null) => void;
+  onOpen: (noteId: string) => void;
+  onUnpin: (e: React.MouseEvent, noteId: string) => void;
+}
+
+const DockNoteRow: React.FC<DockNoteRowProps> = ({
+  note,
+  index,
+  isLeft,
+  hoveredIndex,
+  onHoverChange,
+  onOpen,
+  onUnpin,
+}) => {
+  const label = note.title?.trim() || 'Untitled Note';
+  const tint = resolveNoteTint(note.color);
+  const isRowHovered = hoveredIndex === index;
+  const discreteScale = getDiscreteDockScale(index, hoveredIndex);
+  const nudgeX = isRowHovered ? (isLeft ? 3 : -3) : 0;
+  const relativeUpdated = formatRelativeTime(note.updatedAt) || 'Pinned';
+
+  return (
+    <motion.div
+      data-testid={`dock-note-row-${note.id}`}
+      data-scale={discreteScale}
+      onMouseEnter={() => onHoverChange(index)}
+      onMouseLeave={() => onHoverChange(null)}
+      animate={{
+        scale: discreteScale,
+        x: nudgeX,
+      }}
+      style={{
+        transformOrigin: isLeft ? 'left center' : 'right center',
+      }}
+      transition={{
+        type: 'spring',
+        stiffness: 460,
+        damping: 26,
+        mass: 0.65,
+      }}
+      className="group relative flex items-center w-[calc(100%-8px)] mx-auto rounded-2xl will-change-transform"
+    >
+      {/* Shared-element spring highlight pill gliding between hovered notes */}
+      {isRowHovered && (
+        <motion.div
+          layoutId="dropedge-active-pill"
+          data-testid="dropedge-active-pill"
+          aria-hidden="true"
+          transition={{ type: 'spring', stiffness: 520, damping: 34 }}
+          className="pointer-events-none absolute inset-0 rounded-2xl bg-white/[0.11] ring-1 ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+        />
+      )}
+
+      <button
+        type="button"
+        title={label}
+        aria-label={label}
+        onClick={() => onOpen(note.id)}
+        onContextMenu={(e) => onUnpin(e, note.id)}
+        className="relative z-10 flex items-center gap-2.5 w-full min-w-0 px-2.5 py-2 pr-8 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+      >
+        {/* Subtle color spine */}
+        <span
+          aria-hidden="true"
+          className="w-[3px] h-6 rounded-full shrink-0 transition-opacity duration-150 opacity-75 group-hover:opacity-100"
+          style={{ backgroundColor: tint }}
+        />
+
+        {/* Folded-corner sticky note icon in color-tinted squircle */}
+        <span
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105"
+          style={{
+            backgroundColor: `${tint}22`,
+            border: `1px solid ${tint}45`,
+          }}
+        >
+          <StickyNoteIcon
+            color={note.color}
+            title={label}
+            className="w-[17px] h-[17px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
+          />
+        </span>
+
+        {/* Compact 2-line DropEdge card text */}
+        <span className="flex flex-col min-w-0 flex-1">
+          <span className="text-[12.5px] font-medium leading-tight text-zinc-100 truncate">
+            {label}
+          </span>
+          <span className="text-[10px] leading-tight text-zinc-400/90 truncate mt-0.5">
+            {relativeUpdated}
+          </span>
+        </span>
+      </button>
+
+      {/* Reveal-on-hover unpin action */}
+      <button
+        type="button"
+        title={`Unpin ${label}`}
+        aria-label={`Unpin ${label}`}
+        onClick={(e) => onUnpin(e, note.id)}
+        className="absolute right-2 top-1/2 -translate-y-1/2 z-20 flex h-5 w-5 items-center justify-center rounded-full text-zinc-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white/[0.18] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
+      >
+        <X className="w-3 h-3" />
+      </button>
+    </motion.div>
+  );
+};
+
+/**
+ * DropEdge-inspired macOS Dynamic Island edge-hover shelf (`?desktopMode=pill`).
+ * Powered by Framer Motion spring physics, shared-layout hover pills, and continuous cursor magnification.
  */
 export const FloatingPillView: React.FC = () => {
   const [config, setConfig] = useState<DesktopPillConfig>(DEFAULT_PILL_CONFIG);
   const [notes, setNotes] = useState<NoteDto[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
   const hoverTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const expandFrameRef = useRef<number | null>(null);
@@ -201,179 +353,157 @@ export const FloatingPillView: React.FC = () => {
 
   const isLeft = config.side === 'left';
   const hoveredNote = hoveredIndex !== null ? pinnedNotes[hoveredIndex] : undefined;
-  const ambientTint = hoveredNote ? resolveNoteTint(hoveredNote.color) : '#60a5fa';
+  const ambientTint = hoveredNote ? resolveNoteTint(hoveredNote.color) : '#38bdf8';
 
   return (
-    <div
-      data-testid="floating-pill-container"
-      onMouseEnter={handleContainerMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      className={`relative h-screen w-screen flex items-center ${
-        isLeft ? 'justify-start pl-3' : 'justify-end pr-3'
-      } select-none overflow-hidden ${expanded ? 'pointer-events-auto' : 'pointer-events-none'}`}
-    >
-      {/* Invisible edge-trigger strip fallback for non-win32 / unit tests */}
+    <MotionConfig reducedMotion="user">
       <div
-        data-testid="floating-pill-trigger"
-        onMouseEnter={handleTriggerMouseEnter}
-        style={{
-          width: `${config.triggerWidthPx}px`,
-          height: `${config.triggerHeightPx}px`,
-          backgroundColor: 'rgba(0, 0, 0, 0.01)',
-        }}
-        className={`absolute top-1/2 -translate-y-1/2 z-10 pointer-events-auto ${
-          isLeft ? 'left-0' : 'right-0'
-        }`}
-      />
-
-      {/* Dynamic Island Liquid-Obsidian Drawer */}
-      <div
-        data-testid="floating-pill-panel"
+        data-testid="floating-pill-container"
         onMouseEnter={handleContainerMouseEnter}
-        style={{ transformOrigin: isLeft ? 'left center' : 'right center' }}
-        className={`relative z-20 flex flex-col w-[228px] p-2.5 rounded-[26px] bg-[#0b0d12]/[0.93] backdrop-blur-2xl border border-white/[0.13] ring-1 ring-black/50 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.18)] overflow-hidden transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none motion-reduce:transform-none ${
-          expanded
-            ? 'opacity-100 scale-100 translate-x-0 pointer-events-auto'
-            : `opacity-0 scale-[0.86] pointer-events-none ${
-                isLeft ? '-translate-x-2' : 'translate-x-2'
-              }`
-        }`}
+        onMouseLeave={handleMouseLeave}
+        className={`relative h-screen w-screen flex items-center ${
+          isLeft ? 'justify-start' : 'justify-end'
+        } select-none overflow-hidden ${expanded ? 'pointer-events-auto' : 'pointer-events-none'}`}
       >
-        {/* Dynamic ambient aura tinted by hovered note */}
+        {/* Invisible edge-trigger strip fallback for non-win32 / unit tests */}
         <div
-          aria-hidden="true"
+          data-testid="floating-pill-trigger"
+          onMouseEnter={handleTriggerMouseEnter}
           style={{
-            background: `radial-gradient(140px circle at ${
-              isLeft ? '25% 15%' : '75% 15%'
-            }, ${ambientTint}24, transparent 72%)`,
+            width: `${config.triggerWidthPx}px`,
+            height: `${config.triggerHeightPx}px`,
+            backgroundColor: 'rgba(0, 0, 0, 0.01)',
           }}
-          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          className={`absolute top-1/2 -translate-y-1/2 z-10 pointer-events-auto ${
+            isLeft ? 'left-0' : 'right-0'
+          }`}
         />
 
-        {/* Compact Dynamic Island Header: Label + 1-Row Home & Settings */}
-        <div className="relative flex items-center justify-between gap-2 px-1 pb-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span
-              className="h-2 w-2 rounded-full shrink-0 transition-colors duration-200"
-              style={{
-                backgroundColor: ambientTint,
-                boxShadow: `0 0 10px ${ambientTint}aa`,
-              }}
-            />
-            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-300/90 truncate">
-              Quick Notes
-            </span>
-            {pinnedNotes.length > 0 && (
-              <span className="inline-flex items-center justify-center min-w-[18px] h-[16px] px-1 rounded-full bg-white/[0.09] text-[10px] font-semibold tabular-nums text-zinc-300">
-                {pinnedNotes.length}
-              </span>
-            )}
-          </div>
+        {/* DropEdge-style Flush Obsidian Notch Shelf */}
+        <motion.aside
+          data-testid="floating-pill-panel"
+          onMouseEnter={handleContainerMouseEnter}
+          initial={false}
+          animate={
+            expanded
+              ? {
+                  opacity: 1,
+                  x: 0,
+                  scale: 1,
+                  transition: { type: 'spring', stiffness: 460, damping: 32, mass: 0.75 },
+                }
+              : {
+                  opacity: 0,
+                  x: isLeft ? -44 : 44,
+                  scale: 0.94,
+                  transition: { duration: 0.16, ease: [0.4, 0, 1, 1] },
+                }
+          }
+          style={{ transformOrigin: isLeft ? 'left center' : 'right center' }}
+          className={`relative z-20 flex flex-col w-[236px] p-3 bg-[#0a0c12]/[0.94] backdrop-blur-2xl border border-white/[0.13] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.16)] ${
+            isLeft ? 'rounded-r-[24px] border-l-0' : 'rounded-l-[24px] border-r-0'
+          } ${expanded ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+        >
+          {/* Concave screen-bezel flares */}
+          <EdgeFlare side={config.side} position="top" />
+          <EdgeFlare side={config.side} position="bottom" />
 
-          <div className="flex items-center gap-0.5 rounded-full bg-white/[0.08] p-0.5 ring-1 ring-white/[0.08] shrink-0">
-            <button
-              type="button"
-              title="Home"
-              aria-label="Home"
-              onClick={() => void DesktopApi.focusHome().catch(() => {})}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150 hover:scale-105 active:scale-95"
-            >
-              <Home className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              title="Settings"
-              aria-label="Settings"
-              onClick={() => void DesktopApi.openSettings().catch(() => {})}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150 hover:scale-105 active:scale-95"
-            >
-              <Settings className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="relative w-full h-px bg-gradient-to-r from-transparent via-white/[0.14] to-transparent mb-1.5 shrink-0" />
-
-        {/* Pinned Notes List with Dock Cursor Magnification */}
-        {pinnedNotes.length > 0 ? (
+          {/* Live ambient glow tinted by hovered note */}
           <div
-            className="relative flex flex-col gap-1 w-full max-h-[calc(100vh-96px)] overflow-y-auto overflow-x-hidden px-1 py-0.5"
-            onMouseLeave={() => setHoveredIndex(null)}
-          >
-            {pinnedNotes.map((note, index) => {
-              const label = note.title?.trim() || 'Untitled Note';
-              const tint = resolveNoteTint(note.color);
-              const scale = getDockScale(index, hoveredIndex);
-              const isRowHovered = hoveredIndex === index;
-              const nudgeX = isRowHovered ? (isLeft ? 2 : -2) : 0;
+            aria-hidden="true"
+            style={{
+              background: `radial-gradient(150px circle at ${
+                isLeft ? '20% 18%' : '80% 18%'
+              }, ${ambientTint}24, transparent 74%)`,
+            }}
+            className="pointer-events-none absolute inset-0 rounded-[inherit] transition-all duration-300"
+          />
 
-              return (
-                <div
+          {/* Compact Header Row: Shelf Title + 1-Row Home & Settings */}
+          <div className="relative flex items-center justify-between gap-2 pb-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className="h-2 w-2 rounded-full shrink-0 transition-colors duration-200"
+                style={{
+                  backgroundColor: ambientTint,
+                  boxShadow: `0 0 10px ${ambientTint}aa`,
+                }}
+              />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-zinc-200 truncate">
+                Edge Shelf
+              </span>
+              {pinnedNotes.length > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[16px] px-1.5 rounded-full bg-white/[0.09] text-[10px] font-semibold tabular-nums text-zinc-300">
+                  {pinnedNotes.length}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-0.5 rounded-full bg-white/[0.08] p-0.5 ring-1 ring-white/[0.08] shrink-0">
+              <button
+                type="button"
+                title="Home"
+                aria-label="Home"
+                onClick={() => void DesktopApi.focusHome().catch(() => {})}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150 hover:scale-105 active:scale-95"
+              >
+                <Home className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                title="Settings"
+                aria-label="Settings"
+                onClick={() => void DesktopApi.openSettings().catch(() => {})}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150 hover:scale-105 active:scale-95"
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="relative w-full h-px bg-gradient-to-r from-transparent via-white/[0.14] to-transparent mb-2 shrink-0" />
+
+          {/* Pinned Notes Shelf with Continuous Dock Magnification */}
+          {pinnedNotes.length > 0 ? (
+            <div
+              className="relative flex flex-col gap-1 w-full max-h-[calc(100vh-120px)] overflow-y-auto overflow-x-hidden py-0.5"
+              onMouseLeave={() => {
+                setHoveredIndex(null);
+              }}
+            >
+              {pinnedNotes.map((note, index) => (
+                <DockNoteRow
                   key={note.id}
-                  onMouseEnter={() => setHoveredIndex(index)}
-                  onMouseLeave={() =>
-                    setHoveredIndex((prev) => (prev === index ? null : prev))
-                  }
-                  style={{
-                    transform: `translateX(${nudgeX}px) scale(${scale})`,
-                    transformOrigin: 'center center',
-                  }}
-                  className="group relative flex items-center w-[calc(100%-10px)] mx-auto rounded-2xl transition-transform duration-200 ease-[cubic-bezier(0.22,1.35,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none will-change-transform"
-                >
-                  <button
-                    type="button"
-                    title={label}
-                    aria-label={label}
-                    onClick={() => void DesktopApi.openStickyNote(note.id).catch(() => {})}
-                    onContextMenu={(e) => void handleUnpinNote(e, note.id)}
-                    className={`flex items-center gap-2.5 w-full min-w-0 px-2 py-1.5 pr-7 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors duration-150 ${
-                      isRowHovered
-                        ? 'bg-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                        : 'hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105"
-                      style={{
-                        backgroundColor: `${tint}22`,
-                        border: `1px solid ${tint}40`,
-                      }}
-                    >
-                      <StickyNoteIcon
-                        color={note.color}
-                        title={label}
-                        className="w-[17px] h-[17px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
-                      />
-                    </span>
-                    <span className="text-[12.5px] font-medium text-zinc-100 truncate">
-                      {label}
-                    </span>
-                  </button>
+                  note={note}
+                  index={index}
+                  isLeft={isLeft}
+                  hoveredIndex={hoveredIndex}
+                  onHoverChange={(idx) => setHoveredIndex(idx)}
+                  onOpen={(id) => void DesktopApi.openStickyNote(id).catch(() => {})}
+                  onUnpin={(e, id) => void handleUnpinNote(e, id)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="relative flex flex-col items-center justify-center gap-2 py-5 px-2 text-center">
+              <StickyNoteIcon color="#fef08a" title="No pinned notes" className="w-7 h-7 opacity-65" />
+              <p className="text-[11px] text-zinc-400 leading-snug">
+                Pin notes from the <span className="text-zinc-200 font-medium">⋮</span> menu
+              </p>
+            </div>
+          )}
 
-                  {/* Reveal-on-hover unpin action */}
-                  <button
-                    type="button"
-                    title={`Unpin ${label}`}
-                    aria-label={`Unpin ${label}`}
-                    onClick={(e) => void handleUnpinNote(e, note.id)}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full text-zinc-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="relative flex flex-col items-center justify-center gap-1.5 py-4 px-2 text-center">
-            <StickyNoteIcon color="#fef08a" title="No pinned notes" className="w-6 h-6 opacity-60" />
-            <p className="text-[11px] text-zinc-400 leading-snug">
-              Pin notes from the <span className="text-zinc-200 font-medium">⋮</span> menu
-            </p>
-          </div>
-        )}
+          {/* Subtle Footer Micro-Hint */}
+          {pinnedNotes.length > 0 && (
+            <div className="relative mt-2 pt-1.5 border-t border-white/[0.08] text-center">
+              <span className="text-[10px] text-zinc-500 tracking-wide">
+                Click to open · Right-click to unpin
+              </span>
+            </div>
+          )}
+        </motion.aside>
       </div>
-    </div>
+    </MotionConfig>
   );
 };
