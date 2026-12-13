@@ -2,8 +2,8 @@ import React from 'react';
 import { StickyNote, Plus, Archive } from 'lucide-react';
 
 export interface MobileTabBarProps {
-  currentPage: 'home' | 'archive' | 'settings';
-  onNavigate: (page: 'home' | 'archive' | 'settings') => void;
+  currentPage: 'home' | 'shared' | 'archive' | 'settings';
+  onNavigate: (page: 'home' | 'shared' | 'archive' | 'settings') => void;
   onNewNote: () => void;
 }
 

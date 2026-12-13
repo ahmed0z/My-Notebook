@@ -58,6 +58,7 @@ export interface HomePageProps {
   onReorderNotes?: (reorderedSectionNotes: NoteDto[]) => void;
   onOpenCommandPalette?: () => void;
   isNoteOpen?: boolean;
+  showSharedOnly?: boolean;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -77,6 +78,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onReorderNotes,
   onOpenCommandPalette,
   isNoteOpen = false,
+  showSharedOnly = false,
 }) => {
   const { logout, username } = useAuth();
   const [internalNotes, setInternalNotes] = useState<NoteDto[]>([]);
@@ -463,13 +465,23 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   const activeSpace = activeSpaceId ? spaces.find(s => s.id === activeSpaceId) : null;
-  const spaceFilteredNotes = activeSpaceId ? notes.filter(n => n.spaceId === activeSpaceId) : notes;
+  const baseNotes = showSharedOnly
+    ? notes.filter(n => n.accessLevel && n.accessLevel !== 'owner')
+    : activeSpaceId
+      ? notes.filter(n => (!n.accessLevel || n.accessLevel === 'owner') && n.spaceId === activeSpaceId)
+      : notes.filter(n => !n.accessLevel || n.accessLevel === 'owner');
+  const spaceFilteredNotes = baseNotes;
 
   const existingDailyNote = useMemo(() => {
     if (!selectedDateIso) {
       return null;
     }
-    return notes.find((n) => !n.isArchived && parseDailyNoteTitle(n.title) === selectedDateIso) ?? null;
+    return notes.find(
+      (n) =>
+        (!n.accessLevel || n.accessLevel === 'owner') &&
+        !n.isArchived &&
+        parseDailyNoteTitle(n.title) === selectedDateIso
+    ) ?? null;
   }, [notes, selectedDateIso]);
 
   const filteredNotes = useMemo(() => {
@@ -501,7 +513,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         onLogout={logout}
         onToggleSideMenu={onToggleSideMenu}
         activeSpace={activeSpace}
-        onBackToAllNotes={() => onSelectSpace?.(null)}
+        sectionLabel={showSharedOnly ? 'Shared with me' : undefined}
+        onBackToAllNotes={showSharedOnly ? undefined : () => onSelectSpace?.(null)}
         onOpenCommandPalette={onOpenCommandPalette}
         onRefresh={loadNotes}
         isRefreshing={isRefreshing ?? loading}
@@ -514,7 +527,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         }`}
       >
         <div className="min-w-0">
-          <QuickCaptureBar onCreate={handleCreate} />
+          {!showSharedOnly && <QuickCaptureBar onCreate={handleCreate} />}
 
           {loading || searchLoading ? (
             <div className="flex flex-col items-center justify-center gap-2 py-20 text-notebook-muted">
@@ -546,7 +559,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           ) : (
             <section aria-labelledby="notes-heading" className="space-y-5">
               <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
-                My notes
+                {showSharedOnly ? 'Shared with me' : 'My notes'}
               </h2>
               <NoteGrid
                 notes={filteredNotes}
@@ -557,13 +570,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                 onDeleteNote={handleDelete}
                 spaces={spaces}
                 onMoveNote={onMoveNote}
-                onReorderNotes={handleReorderNotes}
+                onReorderNotes={showSharedOnly ? undefined : handleReorderNotes}
                 emptyMessage={
-                  isFilteringByDate && selectedDateIso
-                    ? `No notes for ${formatDailyNoteTitle(selectedDateIso)}`
-                    : activeSpace
-                      ? `No notes in "${activeSpace.name}" yet`
-                      : undefined
+                  showSharedOnly
+                    ? 'No notes have been shared with you yet'
+                    : isFilteringByDate && selectedDateIso
+                      ? `No notes for ${formatDailyNoteTitle(selectedDateIso)}`
+                      : activeSpace
+                        ? `No notes in "${activeSpace.name}" yet`
+                        : undefined
                 }
               />
             </section>

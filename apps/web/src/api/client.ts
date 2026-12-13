@@ -1,5 +1,7 @@
 import {
   NoteDto,
+  NoteShareDto,
+  SharePermission,
   BlockDto,
   SpaceDto,
   DueTaskItemDto,
@@ -312,6 +314,39 @@ export class ApiClient {
     return this.request<{ url: string; filename: string; sizeBytes: number }>('/uploads', {
       method: 'POST',
       body: formData
+    });
+  }
+
+  // Note Sharing
+  public static async getNoteShares(noteId: string): Promise<NoteShareDto[]> {
+    return this.request<NoteShareDto[]>(`/notes/${noteId}/shares`);
+  }
+
+  public static async shareNote(
+    noteId: string,
+    email: string,
+    permission: SharePermission
+  ): Promise<NoteShareDto> {
+    return this.request<NoteShareDto>(`/notes/${noteId}/shares`, {
+      method: 'POST',
+      body: JSON.stringify({ email, permission }),
+    });
+  }
+
+  public static async updateNoteShare(
+    noteId: string,
+    shareId: string,
+    permission: SharePermission
+  ): Promise<NoteShareDto> {
+    return this.request<NoteShareDto>(`/notes/${noteId}/shares/${shareId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ permission }),
+    });
+  }
+
+  public static async revokeNoteShare(noteId: string, shareId: string): Promise<void> {
+    return this.request<void>(`/notes/${noteId}/shares/${shareId}`, {
+      method: 'DELETE',
     });
   }
 }

@@ -1,9 +1,16 @@
 import { dlopen, FFIType, ptr, type Pointer } from "bun:ffi";
-import { existsSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, statSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { BrowserWindow } from "electrobun/main";
+import { BrowserWindow, Screen } from "electrobun/main";
 import { setApplicationMenu } from "electrobun/main/app-menu";
 import { RESOURCES_FOLDER, VIEWS_FOLDER } from "electrobun/main/paths";
+import {
+  loadPillConfig,
+  sanitizePillConfig,
+  savePillConfig,
+  type DesktopPillConfig,
+} from "./pillConfig";
 
 const DEFAULT_UPSTREAM = "https://mynotebook.runasp.net";
 const UPSTREAM_URL = (process.env["NOTEBOOK_SERVER_URL"] || DEFAULT_UPSTREAM).replace(/\/+$/, "");
@@ -121,18 +128,36 @@ async function proxyToUpstream(req: Request, url: URL): Promise<Response> {
   }
 }
 
-function startLocalServer(webRoot: string): ReturnType<typeof Bun.serve> {
+type DesktopRequestHandler = (req: Request, url: URL) => Promise<Response | null>;
+
+function startLocalServer(
+  webRoot: string,
+  onDesktopRequest: DesktopRequestHandler,
+): ReturnType<typeof Bun.serve> {
   const resolvedRoot = path.resolve(webRoot);
   const indexHtmlPath = path.join(resolvedRoot, "index.html");
 
   const handler = async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
 
+    if (url.pathname.startsWith("/__desktop/")) {
+      const desktopRes = await onDesktopRequest(req, url);
+      if (desktopRes) {
+        return desktopRes;
+      }
+      return Response.json({ error: "Not found" }, { status: 404 });
+    }
+
     if (url.pathname.startsWith("/api/") || url.pathname === "/api" || url.pathname.startsWith("/uploads/")) {
       return proxyToUpstream(req, url);
     }
 
-    const decodedPath = decodeURIComponent(url.pathname);
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(url.pathname);
+    } catch {
+      return Response.json({ error: "Invalid URL encoding" }, { status: 400 });
+    }
     const relativePath = decodedPath === "/" ? "index.html" : decodedPath.replace(/^\/+/, "");
     const candidate = path.resolve(resolvedRoot, relativePath);
 
@@ -165,6 +190,68 @@ function startLocalServer(webRoot: string): ReturnType<typeof Bun.serve> {
   throw new Error("Failed to bind local NoteBook desktop server on localhost");
 }
 
+function resolvePillConfigPath(): string {
+  const bundledPath = path.join(RESOURCES_FOLDER, "..", "desktop-pill-config.json");
+  const bundledDir = path.dirname(bundledPath);
+  try {
+    if (existsSync(bundledPath)) {
+      accessSync(bundledPath, constants.W_OK);
+      return bundledPath;
+    }
+    if (existsSync(bundledDir)) {
+      accessSync(bundledDir, constants.W_OK);
+      return bundledPath;
+    }
+  } catch {
+    // Fall back to user data directory when bundle folder is read-only
+  }
+  const userDataBase =
+    process.platform === "win32"
+      ? process.env["APPDATA"] || os.homedir()
+      : process.platform === "darwin"
+        ? path.join(os.homedir(), "Library", "Application Support")
+        : process.env["XDG_CONFIG_HOME"] || path.join(os.homedir(), ".config");
+  return path.join(userDataBase, "NoteBook", "desktop-pill-config.json");
+}
+
+function getWorkArea(): { x: number; y: number; width: number; height: number } {
+  try {
+    const display = Screen.getPrimaryDisplay();
+    const area =
+      display.workArea.width > 0 && display.workArea.height > 0 ? display.workArea : display.bounds;
+    if (area.width > 0 && area.height > 0) {
+      return area;
+    }
+  } catch {
+    // Fallback if Screen FFI is unavailable
+  }
+  return { x: 0, y: 0, width: 1280, height: 800 };
+}
+
+function computePillFrame(
+  config: DesktopPillConfig,
+  expanded: boolean,
+  workArea: { x: number; y: number; width: number; height: number },
+): { x: number; y: number; width: number; height: number } {
+  const width = expanded ? 64 : config.triggerWidthPx;
+  const maxHeight = Math.max(160, workArea.height - 48);
+  const height = expanded
+    ? Math.min(maxHeight, config.pinnedNoteIds.length * 48 + 112)
+    : config.triggerHeightPx;
+  const x = config.side === "left" ? workArea.x : workArea.x + workArea.width - width;
+  const y = Math.round(workArea.y + (workArea.height - height) / 2);
+  return { x, y, width, height };
+}
+
+async function readJsonBody(req: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const data = await req.json();
+    return data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
 if (process.platform === "darwin") {
   setApplicationMenu([
     {
@@ -185,11 +272,213 @@ if (process.platform === "darwin") {
   ]);
 }
 
-const webRoot = resolveWebRoot();
-const server = startLocalServer(webRoot);
-const appUrl = `http://127.0.0.1:${server.port}/`;
+const pillConfigPath = resolvePillConfigPath();
+let pillConfig = loadPillConfig(pillConfigPath);
+let pillExpanded = false;
 
-const mainWindow = new BrowserWindow({
+const stickyWindows = new Map<string, { window: BrowserWindow; alwaysOnTop: boolean }>();
+const sseClients = new Set<ReadableStreamDefaultController<Uint8Array>>();
+const textEncoder = new TextEncoder();
+
+function broadcastDesktopEvent(payload: Record<string, unknown>): void {
+  const encoded = textEncoder.encode(`data: ${JSON.stringify(payload)}\n\n`);
+  for (const controller of sseClients) {
+    try {
+      controller.enqueue(encoded);
+    } catch {
+      sseClients.delete(controller);
+    }
+  }
+}
+
+let mainWindow: BrowserWindow;
+let pillWindow: BrowserWindow;
+let appUrl = "";
+let isShuttingDown = false;
+
+function syncPillWindow(): void {
+  if (isShuttingDown || !pillWindow) {
+    return;
+  }
+  const frame = computePillFrame(pillConfig, pillExpanded, getWorkArea());
+  try {
+    pillWindow.setFrame(frame.x, frame.y, frame.width, frame.height);
+    if (pillConfig.enabled) {
+      pillWindow.showInactive();
+      pillWindow.setAlwaysOnTop(true);
+    } else {
+      pillWindow.hide();
+    }
+  } catch {
+    // Ignore FFI errors if pillWindow is closing/disposed during shutdown
+  }
+}
+
+function focusMainWindowAndNavigate(target: "home" | "settings"): void {
+  mainWindow.show();
+  mainWindow.activate();
+  broadcastDesktopEvent({ type: "navigate", target });
+}
+
+function openOrFocusStickyWindow(noteId: string): { alwaysOnTop: boolean; focused: boolean } {
+  const existing = stickyWindows.get(noteId);
+  if (existing) {
+    existing.window.show();
+    existing.window.activate();
+    return { alwaysOnTop: existing.alwaysOnTop, focused: true };
+  }
+
+  const workArea = getWorkArea();
+  const offset = (stickyWindows.size % 8) * 24;
+  const width = 420;
+  const height = 480;
+  const x = Math.round(workArea.x + Math.max(40, (workArea.width - width) / 2) + offset);
+  const y = Math.round(workArea.y + Math.max(40, (workArea.height - height) / 2) + offset);
+
+  const stickyWin = new BrowserWindow({
+    title: "NoteBook Sticky",
+    url: `${appUrl}?desktopMode=sticky&noteId=${encodeURIComponent(noteId)}`,
+    frame: { x, y, width, height },
+    titleBarStyle: "hidden",
+    styleMask: {
+      Borderless: false,
+      Titled: false,
+      Closable: true,
+      Miniaturizable: false,
+      Resizable: true,
+    },
+  });
+  stickyWin.setAlwaysOnTop(true);
+  stickyWindows.set(noteId, { window: stickyWin, alwaysOnTop: true });
+  stickyWin.on("close", () => {
+    if (stickyWindows.get(noteId)?.window === stickyWin) {
+      stickyWindows.delete(noteId);
+    }
+  });
+
+  return { alwaysOnTop: true, focused: false };
+}
+
+const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
+  const { pathname } = url;
+  const method = req.method.toUpperCase();
+
+  if (method === "GET" && pathname === "/__desktop/status") {
+    return Response.json({ isDesktop: true });
+  }
+
+  if (method === "GET" && pathname === "/__desktop/events") {
+    let streamController: ReadableStreamDefaultController<Uint8Array> | null = null;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller;
+        sseClients.add(controller);
+        controller.enqueue(textEncoder.encode(": connected\n\n"));
+      },
+      cancel() {
+        if (streamController) {
+          sseClients.delete(streamController);
+        }
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      },
+    });
+  }
+
+  if (method === "GET" && pathname === "/__desktop/pill-config") {
+    return Response.json(pillConfig);
+  }
+
+  if (method === "PUT" && pathname === "/__desktop/pill-config") {
+    const body = (await readJsonBody(req)) as Partial<DesktopPillConfig> | null;
+    if (!body) {
+      return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+    pillConfig = sanitizePillConfig(body, pillConfig);
+    savePillConfig(pillConfigPath, pillConfig);
+    if (!pillConfig.enabled) {
+      pillExpanded = false;
+    }
+    syncPillWindow();
+    broadcastDesktopEvent({ type: "pill-config-updated", config: pillConfig });
+    return Response.json(pillConfig);
+  }
+
+  if (method === "POST" && pathname === "/__desktop/pill-open") {
+    pillExpanded = true;
+    syncPillWindow();
+    return Response.json({ expanded: true });
+  }
+
+  if (method === "POST" && pathname === "/__desktop/pill-close") {
+    pillExpanded = false;
+    syncPillWindow();
+    return Response.json({ expanded: false });
+  }
+
+  if (method === "POST" && pathname === "/__desktop/focus-home") {
+    focusMainWindowAndNavigate("home");
+    return Response.json({ ok: true, target: "home" });
+  }
+
+  if (method === "POST" && pathname === "/__desktop/open-settings") {
+    focusMainWindowAndNavigate("settings");
+    return Response.json({ ok: true, target: "settings" });
+  }
+
+  const stickyPrefix = "/__desktop/sticky/";
+  if (method === "POST" && pathname.startsWith(stickyPrefix)) {
+    const rest = pathname.slice(stickyPrefix.length);
+    const segments = rest.split("/").filter(Boolean);
+    if (segments.length === 0) {
+      return Response.json({ error: "Missing noteId" }, { status: 400 });
+    }
+    let noteId: string;
+    try {
+      noteId = decodeURIComponent(segments[0]!);
+    } catch {
+      return Response.json({ error: "Invalid noteId encoding" }, { status: 400 });
+    }
+
+    if (segments.length === 1) {
+      const result = openOrFocusStickyWindow(noteId);
+      return Response.json({ ok: true, noteId, ...result });
+    }
+
+    const entry = stickyWindows.get(noteId);
+    if (!entry) {
+      return Response.json({ error: "Sticky window not found" }, { status: 404 });
+    }
+
+    if (segments.length === 2 && segments[1] === "always-on-top") {
+      const body = await readJsonBody(req);
+      const nextAlwaysOnTop =
+        typeof body?.["alwaysOnTop"] === "boolean" ? body["alwaysOnTop"] : !entry.alwaysOnTop;
+      entry.alwaysOnTop = nextAlwaysOnTop;
+      entry.window.setAlwaysOnTop(nextAlwaysOnTop);
+      return Response.json({ alwaysOnTop: nextAlwaysOnTop });
+    }
+
+    if (segments.length === 2 && segments[1] === "close") {
+      stickyWindows.delete(noteId);
+      entry.window.close();
+      return Response.json({ ok: true, noteId });
+    }
+  }
+
+  return null;
+};
+
+const webRoot = resolveWebRoot();
+const server = startLocalServer(webRoot, handleDesktopRequest);
+appUrl = `http://127.0.0.1:${server.port}/`;
+
+mainWindow = new BrowserWindow({
   title: "NoteBook",
   url: appUrl,
   frame: {
@@ -203,7 +492,52 @@ const mainWindow = new BrowserWindow({
 setWindowsTitleBarIcon(mainWindow.ptr);
 setTimeout(() => setWindowsTitleBarIcon(mainWindow.ptr), 150);
 
+const initialPillFrame = computePillFrame(pillConfig, false, getWorkArea());
+pillWindow = new BrowserWindow({
+  title: "NoteBook Pill",
+  url: `${appUrl}?desktopMode=pill`,
+  frame: initialPillFrame,
+  titleBarStyle: "hidden",
+  transparent: true,
+  hidden: !pillConfig.enabled,
+  activate: false,
+  styleMask: {
+    Borderless: true,
+    Titled: false,
+    Closable: false,
+    Miniaturizable: false,
+    Resizable: false,
+  },
+});
+pillWindow.setAlwaysOnTop(true);
+pillWindow.setVisibleOnAllWorkspaces(true);
+
 mainWindow.on("close", () => {
+  isShuttingDown = true;
+  for (const controller of sseClients) {
+    try {
+      controller.close();
+    } catch {
+      // Ignore already-closed stream
+    }
+  }
+  sseClients.clear();
+
+  for (const entry of stickyWindows.values()) {
+    try {
+      entry.window.close();
+    } catch {
+      // Ignore close errors during shutdown
+    }
+  }
+  stickyWindows.clear();
+
+  try {
+    pillWindow.close();
+  } catch {
+    // Ignore close errors during shutdown
+  }
+
   server.stop(true);
 });
 

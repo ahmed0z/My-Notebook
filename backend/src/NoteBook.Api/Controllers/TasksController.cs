@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NoteBook.Api.Data;
+using NoteBook.Api.Services;
 
 namespace NoteBook.Api.Controllers;
 
@@ -44,9 +45,11 @@ public class TasksController : ControllerBase {
     private static readonly Regex DailyNoteTitleRegex = new(@"\A(\d{1,2})/(\d{1,2})/(\d{4})\z", RegexOptions.Compiled);
 
     private readonly AppDbContext _context;
+    private readonly NoteAccessService _noteAccessService;
 
-    public TasksController(AppDbContext context) {
+    public TasksController(AppDbContext context, NoteAccessService noteAccessService) {
         _context = context;
+        _noteAccessService = noteAccessService;
     }
 
     private Guid GetCurrentUserId() {
@@ -63,7 +66,7 @@ public class TasksController : ControllerBase {
         var userId = GetCurrentUserId();
         var notes = await _context.Notes
             .AsNoTracking()
-            .Where(n => n.UserId == userId && !n.IsArchived)
+            .Where(n => (n.UserId == userId || n.Shares.Any(s => s.SharedWithUserId == userId)) && !n.IsArchived)
             .Include(n => n.Blocks.OrderBy(b => b.Position))
             .ToListAsync();
 
@@ -111,7 +114,7 @@ public class TasksController : ControllerBase {
         var userId = GetCurrentUserId();
         var notes = await _context.Notes
             .AsNoTracking()
-            .Where(n => n.UserId == userId && !n.IsArchived)
+            .Where(n => (n.UserId == userId || n.Shares.Any(s => s.SharedWithUserId == userId)) && !n.IsArchived)
             .Include(n => n.Blocks)
             .ToListAsync();
 
@@ -179,11 +182,14 @@ public class TasksController : ControllerBase {
         }
 
         var userId = GetCurrentUserId();
-        var note = await _context.Notes
-            .FirstOrDefaultAsync(n => n.Id == noteId && n.UserId == userId);
-        if (note == null) {
+        var access = await _noteAccessService.GetAccessAsync(noteId, userId);
+        if (access.Level == NoteAccessLevel.None) {
             return NotFound(new { error = "Note not found" });
         }
+        if (!access.CanEdit) {
+            return StatusCode(403, new { error = "You do not have permission to edit this note" });
+        }
+        var note = access.Note!;
 
         var block = await _context.Blocks
             .FirstOrDefaultAsync(b => b.Id == blockId && b.NoteId == noteId);

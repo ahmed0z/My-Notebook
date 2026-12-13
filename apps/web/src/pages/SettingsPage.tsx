@@ -19,12 +19,14 @@ import {
   AlertCircle,
   ShieldCheck,
   Send,
-  Upload
+  Upload,
+  PanelRight
 } from 'lucide-react';
 import { useTheme, ACCENT_PALETTES, AccentColor } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import { ApiClient } from '../api/client';
+import { DesktopApi, DesktopPillConfig } from '../api/desktop';
 import { Avatar, GEOMETRIC_AVATAR_PRESETS } from '../components/Avatar';
 
 export interface SettingsPageProps {
@@ -74,6 +76,44 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [pwConfirmPassword, setPwConfirmPassword] = useState('');
   const [pwLoading, setPwLoading] = useState(false);
   const [pwMessage, setPwMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Desktop Floating Pill settings (hidden on web browsers)
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [pillConfig, setPillConfig] = useState<DesktopPillConfig | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+    void DesktopApi.isDesktopApp().then(async (desktop) => {
+      if (!active || !desktop) return;
+      setIsDesktop(true);
+      const cfg = await DesktopApi.getPillConfig();
+      if (!active) return;
+      setPillConfig(cfg);
+      unsubscribe = DesktopApi.subscribeDesktopEvents((event) => {
+        if (event.type === 'pill-config-updated') {
+          setPillConfig(event.config);
+        }
+      });
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, []);
+
+  const handleUpdatePillConfig = async (patch: Partial<DesktopPillConfig>) => {
+    if (!pillConfig) return;
+    const previousConfig = pillConfig;
+    setPillConfig({ ...pillConfig, ...patch });
+    try {
+      const updated = await DesktopApi.updatePillConfig(patch);
+      setPillConfig(updated);
+    } catch (err) {
+      setPillConfig(previousConfig);
+      console.error('Failed to update floating pill config', err);
+    }
+  };
 
   // Avatar file upload handler
   const handleAvatarFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -384,6 +424,140 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
           </div>
         </section>
+
+        {/* Desktop Floating Pill Section */}
+        {isDesktop && pillConfig && (
+          <section
+            data-testid="settings-section-floating-pill"
+            className="glass rounded-[22px] p-6 shadow-[var(--shadow)]"
+          >
+            <div className="flex items-start gap-4">
+              <div className="rounded-xl bg-[var(--soft)] p-2.5 text-[var(--accent)]">
+                <PanelRight className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="flex-1 space-y-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-base font-semibold text-[var(--ink)]">
+                      Floating Pill
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[var(--muted)]">
+                      Configure the always-on-top edge launcher for quick home, settings, and sticky notes
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="Enable floating pill"
+                    aria-checked={pillConfig.enabled}
+                    onClick={() => void handleUpdatePillConfig({ enabled: !pillConfig.enabled })}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                      pillConfig.enabled ? 'bg-[var(--accent)]' : 'bg-stone-300 dark:bg-stone-700'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition duration-200 ${
+                        pillConfig.enabled ? 'translate-x-4' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Screen Edge Side */}
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-[var(--ink)]">
+                    Screen Edge
+                  </span>
+                  <div className="grid grid-cols-2 gap-3 max-w-xs">
+                    {(['left', 'right'] as const).map((side) => {
+                      const active = pillConfig.side === side;
+                      return (
+                        <button
+                          key={side}
+                          type="button"
+                          onClick={() => void handleUpdatePillConfig({ side })}
+                          className={`px-3 py-2 rounded-xl border text-xs font-medium capitalize transition ${
+                            active
+                              ? 'border-[var(--accent)] bg-[var(--soft)] text-[var(--ink)] shadow-sm'
+                              : 'border-[var(--line)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--ink)]'
+                          }`}
+                        >
+                          {side}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Active Area Width */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor="pill-trigger-width" className="font-medium text-[var(--ink)]">
+                      Active Area Width
+                    </label>
+                    <span className="font-mono text-[var(--muted)]">{pillConfig.triggerWidthPx}px</span>
+                  </div>
+                  <input
+                    id="pill-trigger-width"
+                    type="range"
+                    min={4}
+                    max={40}
+                    step={1}
+                    value={pillConfig.triggerWidthPx}
+                    onChange={(e) =>
+                      void handleUpdatePillConfig({ triggerWidthPx: Number(e.target.value) })
+                    }
+                    className="w-full accent-[var(--accent)]"
+                  />
+                </div>
+
+                {/* Active Area Height */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor="pill-trigger-height" className="font-medium text-[var(--ink)]">
+                      Active Area Height
+                    </label>
+                    <span className="font-mono text-[var(--muted)]">{pillConfig.triggerHeightPx}px</span>
+                  </div>
+                  <input
+                    id="pill-trigger-height"
+                    type="range"
+                    min={60}
+                    max={600}
+                    step={10}
+                    value={pillConfig.triggerHeightPx}
+                    onChange={(e) =>
+                      void handleUpdatePillConfig({ triggerHeightPx: Number(e.target.value) })
+                    }
+                    className="w-full accent-[var(--accent)]"
+                  />
+                </div>
+
+                {/* Hover Sensitivity */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor="pill-hover-sensitivity" className="font-medium text-[var(--ink)]">
+                      Hover Sensitivity
+                    </label>
+                    <span className="font-mono text-[var(--muted)]">{pillConfig.hoverSensitivityMs}ms</span>
+                  </div>
+                  <input
+                    id="pill-hover-sensitivity"
+                    type="range"
+                    min={0}
+                    max={1000}
+                    step={20}
+                    value={pillConfig.hoverSensitivityMs}
+                    onChange={(e) =>
+                      void handleUpdatePillConfig({ hoverSensitivityMs: Number(e.target.value) })
+                    }
+                    className="w-full accent-[var(--accent)]"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Profile & Account Section */}
         <section

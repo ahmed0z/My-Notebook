@@ -7,7 +7,8 @@ import {
   ChevronRight,
   ChevronDown,
   FileText,
-  Plus
+  Plus,
+  Users
 } from 'lucide-react';
 import { SpaceDto, NoteDto } from '@notebook/shared';
 import { SpaceSelector, getSpaceDotColor } from './SpaceSelector';
@@ -17,8 +18,8 @@ import { useAuth } from '../context/AuthContext';
 export interface SideMenuProps {
   isOpen: boolean;
   onClose: () => void;
-  onNavigate: (page: 'home' | 'archive' | 'settings') => void;
-  currentPage: 'home' | 'archive' | 'settings';
+  onNavigate: (page: 'home' | 'shared' | 'archive' | 'settings') => void;
+  currentPage: 'home' | 'shared' | 'archive' | 'settings';
   spaces?: SpaceDto[];
   notes?: NoteDto[];
   activeSpaceId?: string | null;
@@ -32,13 +33,14 @@ export interface SideMenuProps {
 }
 
 interface NavItem {
-  id: 'home' | 'archive' | 'settings';
+  id: 'home' | 'shared' | 'archive' | 'settings';
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'home', label: 'Notes', icon: StickyNote },
+  { id: 'shared', label: 'Shared with me', icon: Users },
   { id: 'archive', label: 'Archive', icon: Archive },
   { id: 'settings', label: 'Settings', icon: Settings }
 ];
@@ -97,7 +99,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
     });
   };
 
-  const activeNotes = notes.filter(n => !n.isArchived);
+  const activeNotes = notes.filter(n => !n.isArchived && (!n.accessLevel || n.accessLevel === 'owner'));
   const tree = buildSpaceTree(spaces);
   const unassignedNotes = activeNotes.filter(n => !n.spaceId);
 

@@ -11,6 +11,7 @@ public class AppDbContext : DbContext {
     public DbSet<Block> Blocks => Set<Block>();
     public DbSet<NoteLink> NoteLinks => Set<NoteLink>();
     public DbSet<Space> Spaces => Set<Space>();
+    public DbSet<NoteShare> NoteShares => Set<NoteShare>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
         base.OnModelCreating(modelBuilder);
@@ -91,6 +92,22 @@ public class AppDbContext : DbContext {
                   .WithMany()
                   .HasForeignKey(nl => nl.TargetNoteId)
                   .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<NoteShare>(entity => {
+            entity.HasKey(ns => ns.Id);
+            entity.HasIndex(ns => new { ns.NoteId, ns.SharedWithUserId }).IsUnique();
+            entity.HasIndex(ns => ns.SharedWithUserId);
+
+            entity.HasOne(ns => ns.Note)
+                  .WithMany(n => n.Shares)
+                  .HasForeignKey(ns => ns.NoteId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(ns => ns.SharedWithUser)
+                  .WithMany()
+                  .HasForeignKey(ns => ns.SharedWithUserId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

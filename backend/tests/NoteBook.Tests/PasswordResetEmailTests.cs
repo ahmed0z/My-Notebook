@@ -21,6 +21,10 @@ public class PasswordResetEmailTests {
             SentEmails.Add((toEmail, resetCode, username));
             return Task.FromResult(ReturnValue);
         }
+
+        public Task<bool> SendNoteSharedEmailAsync(string toEmail, string recipientUsername, string sharedByUsername, string noteTitle, string permission) {
+            return Task.FromResult(ReturnValue);
+        }
     }
 
     private (AppDbContext db, IConfiguration config) CreateInMemoryContext() {

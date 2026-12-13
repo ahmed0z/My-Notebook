@@ -368,4 +368,84 @@ describe('TaskTableBlock', () => {
     const bgUpdated = onChange.mock.calls[1][0] as TaskTableBlockContent;
     expect(bgUpdated.cellBackgrounds).toEqual({ '0,0': 'yellow' });
   });
+
+  it('vertically centers data cells containing TableCell with align-middle', () => {
+    const syncedRows: DueTaskItemDto[] = [
+      {
+        noteId: 'n-src',
+        noteTitle: '8/12/2026',
+        blockId: 'b-src',
+        nestedBlockId: null,
+        rowId: 'sr-1',
+        checked: false,
+        columns: ['Task'],
+        cells: ['Synced task'],
+        dueDate: '2026-12-10',
+      },
+    ];
+
+    renderWithTheme(
+      <TaskTableBlock
+        content={makeContent()}
+        onChange={vi.fn()}
+        syncedRows={syncedRows}
+        onEditSyncedRowCells={vi.fn()}
+      />,
+    );
+
+    const localCellTd = screen.getByText('Buy milk').closest('td')!;
+    expect(localCellTd.className).toContain('align-middle');
+    expect(localCellTd.className).not.toContain('align-top');
+
+    const syncedCellTd = screen.getByText('Synced task').closest('td')!;
+    expect(syncedCellTd.className).toContain('align-middle');
+    expect(syncedCellTd.className).not.toContain('align-top');
+  });
+
+  it('renders Table options button inside the first header th at left-1 top-1 and opens menu without left clipping', () => {
+    const { container } = renderWithTheme(
+      <TaskTableBlock content={makeContent()} onChange={vi.fn()} />,
+    );
+
+    const headers = screen.getAllByRole('columnheader');
+    const firstHeader = headers[0];
+    const lastHeader = headers[headers.length - 1];
+
+    const optionsBtn = within(firstHeader).getByRole('button', { name: 'Options' });
+    expect(optionsBtn).toHaveAttribute('title', 'Table options');
+    expect(optionsBtn.parentElement?.className).toContain('left-1');
+    expect(optionsBtn.parentElement?.className).toContain('top-1');
+    expect(optionsBtn.parentElement?.className).not.toContain('right-1');
+    expect(within(lastHeader).queryByRole('button', { name: 'Options' })).not.toBeInTheDocument();
+
+    // Mock rects to simulate a non-zero left inset for the first column trigger
+    const blockEl = container.querySelector('[data-testid="task-table-block"]') as HTMLElement;
+    vi.spyOn(blockEl, 'getBoundingClientRect').mockReturnValue({
+      top: 100,
+      left: 50,
+      right: 550,
+      bottom: 300,
+      width: 500,
+      height: 200,
+      x: 50,
+      y: 100,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(optionsBtn, 'getBoundingClientRect').mockReturnValue({
+      top: 110,
+      left: 70,
+      right: 90,
+      bottom: 130,
+      width: 20,
+      height: 20,
+      x: 70,
+      y: 110,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.click(optionsBtn);
+    const menu = screen.getByRole('menu', { name: 'Table options' });
+    const menuWrapper = menu.parentElement as HTMLElement;
+    expect(menuWrapper.style.left).toBe('20px');
+  });
 });

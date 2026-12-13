@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { NoteDto, SpaceDto } from '@notebook/shared';
-import { Pin, Palette, Archive, Trash2, Folder, FolderInput, ChevronRight } from 'lucide-react';
+import { Pin, Palette, Archive, Trash2, Folder, FolderInput, ChevronRight, StickyNote, Users } from 'lucide-react';
 import { ColorPicker } from './ColorPicker';
 import { getNoteCardBackgrounds, isDarkColorHex } from '../utils/noteColor';
 import { getSpaceDotColor } from './SpaceSelector';
 import { useConfirmDialog } from '../context/ConfirmContext';
+import { useDesktopPillPin } from '../api/desktop';
 
 export function formatRelativeTime(isoDate: string): string {
   if (!isoDate) return '';
@@ -58,11 +59,14 @@ export const NoteCard: React.FC<NoteCardProps> = ({
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showSpacePicker, setShowSpacePicker] = useState(false);
   const { confirm, confirmDialogElement } = useConfirmDialog();
+  const { isDesktop, isPinnedToPill, togglePinToPill } = useDesktopPillPin(note.id);
 
   const { light: lightCardBg, dark: darkCardBg } = getNoteCardBackgrounds(note.color);
   const isLightDarkBg = isDarkColorHex(lightCardBg);
   const currentSpace = spaces.find(s => s.id === note.spaceId);
   const relativeUpdated = formatRelativeTime(note.updatedAt);
+  const isOwner = !note.accessLevel || note.accessLevel === 'owner';
+  const isViewOnly = note.accessLevel === 'view';
 
   return (
     <div
@@ -95,21 +99,35 @@ export const NoteCard: React.FC<NoteCardProps> = ({
             <h3 className="break-words text-[17px] font-semibold leading-[1.25] tracking-[-0.015em] text-stone-900 dark:text-stone-100 line-clamp-2 [overflow-wrap:anywhere]">
               {note.title || 'Untitled Note'}
             </h3>
+            {!isOwner && (
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="inline-flex items-center rounded-full bg-black/10 dark:bg-white/15 px-2 py-0.5 font-medium text-stone-800 dark:text-stone-100">
+                  {isViewOnly ? 'View only' : 'Can edit'}
+                </span>
+                {(note.ownerName || note.ownerEmail) && (
+                  <span className="truncate text-stone-600 dark:text-stone-300">
+                    by {note.ownerName || note.ownerEmail}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
-          <button
-            type="button"
-            title={note.isPinned ? 'Unpin' : 'Pin note'}
-            aria-label={note.isPinned ? 'Unpin' : 'Pin note'}
-            onClick={(e) => {
-              e.stopPropagation();
-              onPinToggle(note);
-            }}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-stone-600 transition-opacity hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-300 dark:hover:bg-white/10 dark:hover:text-white ${
-              note.isPinned ? 'opacity-100 text-[var(--accent)]' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
-            }`}
-          >
-            <Pin className={`w-4 h-4 ${note.isPinned ? 'fill-[var(--accent)] text-[var(--accent)]' : ''}`} />
-          </button>
+          {isOwner && (
+            <button
+              type="button"
+              title={note.isPinned ? 'Unpin' : 'Pin note'}
+              aria-label={note.isPinned ? 'Unpin' : 'Pin note'}
+              onClick={(e) => {
+                e.stopPropagation();
+                onPinToggle(note);
+              }}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-stone-600 transition-opacity hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-300 dark:hover:bg-white/10 dark:hover:text-white ${
+                note.isPinned ? 'opacity-100 text-[var(--accent)]' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+              }`}
+            >
+              <Pin className={`w-4 h-4 ${note.isPinned ? 'fill-[var(--accent)] text-[var(--accent)]' : ''}`} />
+            </button>
+          )}
         </div>
 
         {note.blocks && note.blocks.length > 0 ? (
@@ -287,9 +305,19 @@ export const NoteCard: React.FC<NoteCardProps> = ({
           )}
           {currentSpace && relativeUpdated && <span aria-hidden="true">·</span>}
           {relativeUpdated && <span className="shrink-0">{relativeUpdated}</span>}
+          {isOwner && (note.shareCount ?? 0) > 0 && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-black/5 dark:bg-white/10 px-1.5 py-0.5 text-[10px] font-medium"
+              title={`Shared with ${note.shareCount} ${note.shareCount === 1 ? 'person' : 'people'}`}
+            >
+              <Users className="w-2.5 h-2.5" />
+              {note.shareCount}
+            </span>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+          {!isViewOnly && (
           <div className="relative">
             <button
               type="button"
@@ -324,8 +352,9 @@ export const NoteCard: React.FC<NoteCardProps> = ({
               </>
             )}
           </div>
+          )}
 
-          {onMoveNote && (
+          {isOwner && onMoveNote && (
             <div className="relative">
               <button
                 type="button"
@@ -389,19 +418,51 @@ export const NoteCard: React.FC<NoteCardProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            title={note.isArchived ? 'Unarchive' : 'Archive'}
-            aria-label={note.isArchived ? 'Unarchive' : 'Archive'}
-            onClick={(e) => {
-              e.stopPropagation();
-              onArchiveToggle(note);
-            }}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-stone-700 transition hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-200 dark:hover:bg-white/10 dark:hover:text-white"
-          >
-            <Archive className="w-3.5 h-3.5" />
-          </button>
-          {onDelete && (
+          {isDesktop && (
+            <button
+              type="button"
+              title={isPinnedToPill ? 'Unpin from floating pill' : 'Pin to floating pill'}
+              aria-label={isPinnedToPill ? 'Unpin from floating pill' : 'Pin to floating pill'}
+              onClick={(e) => {
+                e.stopPropagation();
+                void togglePinToPill();
+              }}
+              className={`flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-black/5 focus-visible:opacity-100 dark:hover:bg-white/10 ${
+                isPinnedToPill
+                  ? 'text-[var(--accent)]'
+                  : 'text-stone-700 hover:text-stone-900 dark:text-stone-200 dark:hover:text-white'
+              }`}
+            >
+              <StickyNote className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {isOwner && (
+            <button
+              type="button"
+              title={note.isArchived ? 'Unarchive' : 'Archive'}
+              aria-label={note.isArchived ? 'Unarchive' : 'Archive'}
+              onClick={async (e) => {
+                e.stopPropagation();
+                if (!note.isArchived && (note.shareCount ?? 0) > 0) {
+                  const confirmed = await confirm({
+                    title: 'Archive shared note',
+                    message: `This note is currently shared with ${note.shareCount} ${note.shareCount === 1 ? 'person' : 'people'}. Archiving it will remove all shares.`,
+                    confirmLabel: 'Archive',
+                    tone: 'danger',
+                  });
+                  if (!confirmed) {
+                    return;
+                  }
+                }
+                onArchiveToggle(note);
+              }}
+              className="flex h-7 w-7 items-center justify-center rounded-md text-stone-700 transition hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 dark:text-stone-200 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <Archive className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {isOwner && onDelete && (
             <button
               type="button"
               title="Delete note"

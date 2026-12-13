@@ -808,6 +808,34 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                     >
                       <span className="sr-only">Done</span>
                       <div
+                        className={`absolute left-1 top-1 z-30 flex items-center transition-opacity duration-150 ${
+                          activeMenu?.type === 'options'
+                            ? 'opacity-100'
+                            : 'opacity-0 group-hover/task-table:opacity-100 focus-within:opacity-100'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          aria-label="Options"
+                          title="Table options"
+                          aria-haspopup="menu"
+                          aria-expanded={activeMenu?.type === 'options'}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const pos = getRelativeAnchor(e.currentTarget);
+                            setActiveMenu((prev) =>
+                              prev?.type === 'options'
+                                ? null
+                                : { type: 'options', top: pos.top, left: pos.left },
+                            );
+                          }}
+                          className="p-1 rounded text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                        >
+                          <SlidersHorizontal className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <div
                         role="separator"
                         aria-orientation="vertical"
                         title="Drag to resize column (Double-click to reset)"
@@ -933,34 +961,6 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                     >
                       Due Date
                       <div
-                        className={`absolute right-1 top-1 z-30 flex items-center transition-opacity duration-150 ${
-                          activeMenu?.type === 'options'
-                            ? 'opacity-100'
-                            : 'opacity-0 group-hover/task-table:opacity-100 focus-within:opacity-100'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          aria-label="Options"
-                          title="Table options"
-                          aria-haspopup="menu"
-                          aria-expanded={activeMenu?.type === 'options'}
-                          onMouseDown={(e) => e.stopPropagation()}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const pos = getRelativeAnchor(e.currentTarget);
-                            setActiveMenu((prev) =>
-                              prev?.type === 'options'
-                                ? null
-                                : { type: 'options', top: pos.top, left: pos.left },
-                            );
-                          }}
-                          className="p-1 rounded text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
-                        >
-                          <SlidersHorizontal className="w-3 h-3" />
-                        </button>
-                      </div>
-                      <div
                         role="separator"
                         aria-orientation="vertical"
                         title="Drag to resize column (Double-click to reset)"
@@ -1022,7 +1022,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           return (
                             <td
                               key={`synced-${item.rowId}-c-${colIndex}`}
-                              className={`p-0 align-top ${CELL_BORDER_CLASS} focus-within:shadow-[inset_0_0_0_2px_var(--accent)] ${rowTextClass}`}
+                              className={`p-0 align-middle ${CELL_BORDER_CLASS} focus-within:shadow-[inset_0_0_0_2px_var(--accent)] ${rowTextClass}`}
                             >
                               {onEditSyncedRowCells ? (
                                 <TableCell
@@ -1218,7 +1218,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                               }}
                               onMouseDown={(e) => handleCellMouseDown(e, rowIndex, colIndex)}
                               onMouseEnter={() => handleCellMouseEnter(rowIndex, colIndex)}
-                              className={`p-0 align-top ${CELL_BORDER_CLASS} ${
+                              className={`p-0 align-middle ${CELL_BORDER_CLASS} ${
                                 isLastRow ? 'border-b-0' : ''
                               } transition-colors ${
                                 !boxShadow ? 'focus-within:shadow-[inset_0_0_0_2px_var(--accent)]' : ''
@@ -1355,7 +1355,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
       {activeMenu?.type === 'options' && (
         <div
           className="absolute z-50"
-          style={{ top: `${activeMenu.top}px`, left: `${Math.max(0, activeMenu.left - 176)}px` }}
+          style={{ top: `${activeMenu.top}px`, left: `${Math.max(0, activeMenu.left)}px` }}
         >
           <TableOptionsMenu
             hasHeaderRow={true}

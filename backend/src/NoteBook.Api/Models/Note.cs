@@ -15,4 +15,5 @@ public class Note {
     public Guid? SpaceId { get; set; }
     public Space? Space { get; set; }
     public List<Block> Blocks { get; set; } = new();
+    public List<NoteShare> Shares { get; set; } = new();
 }

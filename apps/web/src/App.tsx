@@ -13,18 +13,26 @@ import { MobileTabBar } from './components/MobileTabBar';
 import { CommandPalette } from './components/CommandPalette';
 import { BlockEditorModal } from './components/editor/BlockEditorModal';
 import { ApiClient } from './api/client';
+import { DesktopApi } from './api/desktop';
+import { FloatingPillView } from './components/desktop/FloatingPillView';
+import { StickyNoteView } from './components/desktop/StickyNoteView';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { Loader2 } from 'lucide-react';
 
 export const AppContent: React.FC = () => {
   const { token, isConfigured, isLoading, serverWaking } = useAuth();
   const { toggleTheme } = useTheme();
+  const searchParams =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const desktopMode = searchParams?.get('desktopMode');
+  const stickyNoteId = searchParams?.get('noteId');
+  const isDesktopSubWindow = desktopMode === 'pill' || (desktopMode === 'sticky' && Boolean(stickyNoteId));
   const [notes, setNotes] = useState<NoteDto[]>([]);
   const [spaces, setSpaces] = useState<SpaceDto[]>([]);
   const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
   const [notesLoading, setNotesLoading] = useState(true);
   const [selectedNote, setSelectedNote] = useState<NoteDto | null>(null);
-  const [activePage, setActivePage] = useState<'home' | 'archive' | 'settings'>('home');
+  const [activePage, setActivePage] = useState<'home' | 'shared' | 'archive' | 'settings'>('home');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [sideMenuOpen, setSideMenuOpen] = useState(() => {
     try {
@@ -95,11 +103,37 @@ export const AppContent: React.FC = () => {
   }, [loadNotes, loadSpaces]);
 
   useEffect(() => {
-    if (token) {
+    if (token && !isDesktopSubWindow) {
       loadNotes();
       loadSpaces();
     }
-  }, [token, loadNotes, loadSpaces]);
+  }, [token, isDesktopSubWindow, loadNotes, loadSpaces]);
+
+  useEffect(() => {
+    if (!token || isDesktopSubWindow) {
+      return;
+    }
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+    void DesktopApi.isDesktopApp().then((isDesktop) => {
+      if (!active || !isDesktop) return;
+      unsubscribe = DesktopApi.subscribeDesktopEvents((event) => {
+        if (event.type === 'navigate') {
+          if (event.target === 'home') {
+            setActivePage('home');
+            setSelectedNote(null);
+          } else if (event.target === 'settings') {
+            setActivePage('settings');
+            setSelectedNote(null);
+          }
+        }
+      });
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [token, isDesktopSubWindow]);
 
   const handleNoteCreated = (newNote: NoteDto) => {
     setNotes(prev => [newNote, ...prev]);
@@ -178,6 +212,14 @@ export const AppContent: React.FC = () => {
     return <LoginPage />;
   }
 
+  if (desktopMode === 'pill') {
+    return <FloatingPillView />;
+  }
+
+  if (desktopMode === 'sticky' && stickyNoteId) {
+    return <StickyNoteView noteId={stickyNoteId} />;
+  }
+
   const handleReorderNotes = (reorderedSectionNotes: NoteDto[]) => {
     const posMap = new Map(reorderedSectionNotes.map((n, idx) => [n.id, idx]));
     setNotes(prev =>
@@ -232,7 +274,7 @@ export const AppContent: React.FC = () => {
       {/* Main Workspace Canvas */}
       <div className="flex-1 h-full min-w-0 relative flex flex-col overflow-hidden transition-all duration-300 ease-in-out">
         <div className="flex-1 w-full h-full overflow-y-auto custom-scrollbar">
-          {activePage === 'home' && (
+          {(activePage === 'home' || activePage === 'shared') && (
             <HomePage
               notes={notes}
               loading={notesLoading}
@@ -243,13 +285,14 @@ export const AppContent: React.FC = () => {
               onNoteUpdated={handleNoteUpdated}
               onNoteDeleted={handleDeleteNote}
               onToggleSideMenu={toggleSideMenu}
-              activeSpaceId={activeSpaceId}
+              activeSpaceId={activePage === 'shared' ? null : activeSpaceId}
               spaces={spaces}
               onSelectSpace={setActiveSpaceId}
               onMoveNote={handleMoveNote}
               onReorderNotes={handleReorderNotes}
               onOpenCommandPalette={() => setCommandPaletteOpen(true)}
               isNoteOpen={Boolean(selectedNote)}
+              showSharedOnly={activePage === 'shared'}
             />
           )}
 

@@ -1582,9 +1582,9 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                         >
                           {ci === 0 && renderRowPillHandle(-1)}
                           {renderColPillHandle(ci)}
-                          {ci === columns.length - 1 && (
+                          {ci === 0 && (
                             <div
-                              className={`absolute right-1 top-1 z-30 flex items-center transition-opacity duration-150 ${
+                              className={`absolute left-1 top-1 z-30 flex items-center transition-opacity duration-150 ${
                                 activeMenu?.type === 'options'
                                   ? 'opacity-100'
                                   : 'opacity-0 group-hover/table:opacity-100 focus-within:opacity-100'
@@ -1794,7 +1794,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
       {activeMenu?.type === 'options' && (
         <div
           className="absolute z-50"
-          style={{ top: `${activeMenu.top}px`, left: `${Math.max(0, activeMenu.left - 176)}px` }}
+          style={{ top: `${activeMenu.top}px`, left: `${Math.max(0, activeMenu.left)}px` }}
         >
           <TableOptionsMenu
             hasHeaderRow={hasHeaderRow}

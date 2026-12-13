@@ -37,6 +37,7 @@ builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddScoped<ILinkParserService, LinkParserService>();
+builder.Services.AddScoped<NoteAccessService>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
@@ -101,6 +102,19 @@ using (var scope = app.Services.CreateScope()) {
                 CREATE INDEX IF NOT EXISTS ""IX_NoteLinks_LinkTitle"" ON ""NoteLinks"" (""LinkTitle"");
                 CREATE INDEX IF NOT EXISTS ""IX_NoteLinks_SourceNoteId"" ON ""NoteLinks"" (""SourceNoteId"");
                 CREATE INDEX IF NOT EXISTS ""IX_NoteLinks_TargetNoteId"" ON ""NoteLinks"" (""TargetNoteId"");
+
+                CREATE TABLE IF NOT EXISTS ""NoteShares"" (
+                    ""Id"" uuid NOT NULL,
+                    ""NoteId"" uuid NOT NULL,
+                    ""SharedWithUserId"" uuid NOT NULL,
+                    ""Permission"" integer NOT NULL,
+                    ""CreatedAt"" timestamp with time zone NOT NULL,
+                    CONSTRAINT ""PK_NoteShares"" PRIMARY KEY (""Id""),
+                    CONSTRAINT ""FK_NoteShares_Notes_NoteId"" FOREIGN KEY (""NoteId"") REFERENCES ""Notes"" (""Id"") ON DELETE CASCADE,
+                    CONSTRAINT ""FK_NoteShares_Users_SharedWithUserId"" FOREIGN KEY (""SharedWithUserId"") REFERENCES ""Users"" (""Id"") ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS ""IX_NoteShares_NoteId_SharedWithUserId"" ON ""NoteShares"" (""NoteId"", ""SharedWithUserId"");
+                CREATE INDEX IF NOT EXISTS ""IX_NoteShares_SharedWithUserId"" ON ""NoteShares"" (""SharedWithUserId"");
 
                 -- Seed default ""General"" space for users with unassigned notes or without spaces
                 INSERT INTO ""Spaces"" (""Id"", ""Name"", ""ParentSpaceId"", ""UserId"", ""Position"", ""CreatedAt"")

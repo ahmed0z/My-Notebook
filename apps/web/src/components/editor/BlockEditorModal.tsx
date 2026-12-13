@@ -41,6 +41,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { getNoteCardBackgrounds, isDarkColorHex } from '../../utils/noteColor';
 import { useSettings } from '../../context/SettingsContext';
 import { NoteActionsMenu } from './NoteActionsMenu';
+import { ShareNoteModal } from './ShareNoteModal';
 import { BlockActionsMenu } from './BlockActionsMenu';
 import { DropIndicatorLine } from './DropIndicatorLine';
 import { generateBlockId, convertBlockContent, copyBlockContentToClipboard, extractBlockText, cloneBlockContentWithFreshIds } from './utils/blockActions';
@@ -67,6 +68,7 @@ import {
   ChevronLeft,
   Link2,
   ArrowRight,
+  Share2,
 } from 'lucide-react';
 
 interface BlockEditorModalProps {
@@ -78,6 +80,8 @@ interface BlockEditorModalProps {
   spaces?: SpaceDto[];
   notes?: NoteDto[];
   isEmbedded?: boolean;
+  isStickyMode?: boolean;
+  stickyHeaderControls?: React.ReactNode;
   onToggleMasterSidebar?: () => void;
   isMasterSidebarOpen?: boolean;
 }
@@ -244,6 +248,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   spaces,
   notes: propNotes,
   isEmbedded = false,
+  isStickyMode = false,
+  stickyHeaderControls,
   onToggleMasterSidebar,
   isMasterSidebarOpen = false
 }) => {
@@ -264,6 +270,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const [spacesList, setSpacesList] = useState<SpaceDto[]>(spaces || []);
   const [loading, setLoading] = useState(!hasInitialBlocks);
   const [colorPickerAnchor, setColorPickerAnchor] = useState<'header' | 'hero' | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const isOwner = !note.accessLevel || note.accessLevel === 'owner';
+  const isViewOnly = note.accessLevel === 'view';
   const [autoFocusChecklistBlockId, setAutoFocusChecklistBlockId] = useState<string | null>(null);
   const [autoFocusBlockId, setAutoFocusBlockId] = useState<string | null>(null);
   const { defaultView } = useSettings();
@@ -521,6 +530,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   );
 
   const handleUndo = useCallback(() => {
+    if (noteRef.current.accessLevel === 'view') return;
     hasPendingUndoSyncRef.current = true;
     const restored = history.undo();
     if (!restored) {
@@ -531,6 +541,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   }, [applyRestoredSnapshot, history]);
 
   const handleRedo = useCallback(() => {
+    if (noteRef.current.accessLevel === 'view') return;
     hasPendingUndoSyncRef.current = true;
     const restored = history.redo();
     if (!restored) {
@@ -614,7 +625,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     try {
       localStorage.setItem(`notebook_note_full_width_${currentNoteIdRef.current}`, String(val));
     } catch {}
-    void saveNoteMeta({ isFullWidth: val });
+    if (noteRef.current.accessLevel !== 'view') {
+      void saveNoteMeta({ isFullWidth: val });
+    }
   };
 
   // Clean up debounce timers on unmount
@@ -627,6 +640,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   // Global keyboard shortcuts for whole-note Undo / Redo while editor is mounted
   useEffect(() => {
     const handleHistoryKeyDown = (e: KeyboardEvent) => {
+      if (noteRef.current.accessLevel === 'view') return;
       if (e.defaultPrevented) return;
       if (e.isComposing || e.keyCode === 229 || e.altKey) return;
       if (!e.ctrlKey && !e.metaKey) return;
@@ -725,12 +739,13 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           }
           onNoteUpdated(data);
           // If note is brand new or has 0 blocks, add a ready text block so user can type immediately
-          if (loadedBlocks.length === 0) {
+          if (loadedBlocks.length === 0 && data.accessLevel !== 'view') {
             starterTimer = setTimeout(() => {
               if (
                 isMounted &&
                 currentNoteIdRef.current === targetNoteId &&
-                blocksRef.current.length === 0
+                blocksRef.current.length === 0 &&
+                noteRef.current.accessLevel !== 'view'
               ) {
                 void handleAddBlock('text', undefined, { recordHistory: false });
               }
@@ -875,6 +890,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     a.rowId === b.rowId;
 
   const handleToggleSyncedTask = async (item: DueTaskItemDto) => {
+    if (noteRef.current.accessLevel === 'view') return;
     const nextChecked = !item.checked;
     const targetNoteId = note.id;
     const targetDailyIso = dailyIsoDate;
@@ -903,6 +919,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   };
 
   const handleRescheduleSyncedTask = async (item: DueTaskItemDto, nextDueDate: string) => {
+    if (noteRef.current.accessLevel === 'view') return;
     const targetNoteId = note.id;
     const targetDailyIso = dailyIsoDate;
 
@@ -936,6 +953,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   };
 
   const handleEditSyncedRowCells = async (item: DueTaskItemDto, nextCells: string[]) => {
+    if (noteRef.current.accessLevel === 'view') return;
     const targetNoteId = note.id;
     const targetDailyIso = dailyIsoDate;
 
@@ -1004,6 +1022,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   };
 
   const handleTitleChange = (newTitle: string) => {
+    if (noteRef.current.accessLevel === 'view') return;
     const updated = { ...noteRef.current, title: newTitle };
     noteRef.current = updated;
     setNote(updated);
@@ -1018,6 +1037,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   };
 
   const handleColorChange = (newColor: string) => {
+    if (noteRef.current.accessLevel === 'view') return;
     const updated = { ...noteRef.current, color: newColor };
     noteRef.current = updated;
     setNote(updated);
@@ -1065,6 +1085,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     extraContent?: any,
     options?: { recordHistory?: boolean },
   ) => {
+    if (noteRef.current.accessLevel === 'view') return;
     let initialContentJson = '{}';
     if (type === 'text') {
       initialContentJson = JSON.stringify(
@@ -1237,6 +1258,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     updatedContent: any,
     options?: { historyMode?: HistoryCommitMode },
   ) => {
+    if (noteRef.current.accessLevel === 'view') return;
     const targetNoteId = currentNoteIdRef.current;
     const liveBlockId = resolveLiveBlockId(blockId);
     const prevBlock = blocksRef.current.find(b => b.id === blockId || b.id === liveBlockId);
@@ -2900,6 +2922,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
 
   // Canvas click to add block anywhere (Notion style)
   const handleCanvasClick = (e: React.MouseEvent) => {
+    if (noteRef.current.accessLevel === 'view') return;
     if (e.target !== e.currentTarget && (e.target as HTMLElement).closest('button, input, textarea, [contenteditable="true"], a, table, th, td')) {
       return;
     }
@@ -2919,6 +2942,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   };
 
   const handleCanvasPaste = (e: React.ClipboardEvent) => {
+    if (noteRef.current.accessLevel === 'view') return;
     if (e.defaultPrevented) {
       return;
     }
@@ -2981,10 +3005,13 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   const dialogContent = (
     <>
       {/* Modal / Page Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-notebook-line px-4 py-3 transition-colors sm:px-8">
+      <div
+        style={isStickyMode ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : undefined}
+        className="flex shrink-0 items-center justify-between border-b border-notebook-line px-4 py-3 transition-colors sm:px-8"
+      >
         <div className="flex items-center flex-1 min-w-0 mr-2 gap-1.5">
           {/* Button to toggle master sidebar */}
-          {onToggleMasterSidebar && (
+          {!isStickyMode && onToggleMasterSidebar && (
             <button
               type="button"
               onClick={onToggleMasterSidebar}
@@ -2999,17 +3026,25 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           )}
 
           {/* Back to All notes button */}
-          <button
-            type="button"
-            onClick={onClose}
-            className="back inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-sm font-medium text-notebook-accent hover:bg-notebook-soft transition cursor-pointer shrink-0"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span>All notes</span>
-          </button>
+          {!isStickyMode && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="back inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-sm font-medium text-notebook-accent hover:bg-notebook-soft transition cursor-pointer shrink-0"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>All notes</span>
+            </button>
+          )}
+
+          {isStickyMode && (
+            <span className="text-xs font-medium text-notebook-muted truncate select-none">
+              Sticky Note
+            </span>
+          )}
 
           {/* Notion-style Breadcrumb in embedded mode */}
-          {isEmbedded && (
+          {!isStickyMode && isEmbedded && (
             <div className="hidden sm:flex shrink-0 items-center gap-1.5 text-xs text-notebook-muted">
               <button
                 type="button"
@@ -3023,60 +3058,86 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 ml-2">
-          <button
-            type="button"
-            data-testid="formatting-bar-toggle"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setIsFormattingBarOpen((prev) => !prev)}
-            title="Text formatting"
-            aria-label="Text formatting"
-            aria-expanded={isFormattingBarOpen}
-            className={`rounded-xl p-2 transition hover:bg-notebook-soft ${
-              isFormattingBarOpen
-                ? 'bg-notebook-soft text-notebook-ink'
-                : 'text-notebook-muted'
-            }`}
-          >
-            <ALargeSmall className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handlePinToggle}
-            title={note.isPinned ? 'Unpin' : 'Pin note'}
-            aria-label={note.isPinned ? 'Unpin' : 'Pin note'}
-            className={`rounded-xl p-2 transition hover:bg-notebook-soft ${note.isPinned ? 'text-notebook-ink' : 'text-notebook-muted'}`}
-          >
-            <Pin className={`w-4 h-4 ${note.isPinned ? 'fill-notebook-ink' : ''}`} />
-          </button>
-
-          {/* Color Palette */}
-          <div className="relative">
+        <div
+          style={isStickyMode ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
+          className="flex items-center gap-1 sm:gap-1.5 ml-2"
+        >
+          {!isViewOnly && (
             <button
               type="button"
-              onClick={() => setColorPickerAnchor((prev) => (prev === 'header' ? null : 'header'))}
-              title="Color palette"
-              aria-label="Change color"
-              className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+              data-testid="formatting-bar-toggle"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setIsFormattingBarOpen((prev) => !prev)}
+              title="Text formatting"
+              aria-label="Text formatting"
+              aria-expanded={isFormattingBarOpen}
+              className={`rounded-xl p-2 transition hover:bg-notebook-soft ${
+                isFormattingBarOpen
+                  ? 'bg-notebook-soft text-notebook-ink'
+                  : 'text-notebook-muted'
+              }`}
             >
-              <Palette className="w-4 h-4" />
+              <ALargeSmall className="w-4 h-4" />
             </button>
-            {colorPickerAnchor === 'header' && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setColorPickerAnchor(null)} />
-                <div className="absolute top-12 right-0 z-50">
-                  <ColorPicker
-                    currentColor={note.color}
-                    onSelectColor={(hex) => {
-                      handleColorChange(hex);
-                      setColorPickerAnchor(null);
-                    }}
-                  />
-                </div>
-              </>
-            )}
-          </div>
+          )}
+
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setShareModalOpen(true)}
+              title="Share note"
+              aria-label="Share note"
+              className="relative rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+            >
+              <Share2 className="w-4 h-4" />
+              {(note.shareCount ?? 0) > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-[var(--accent)] text-white text-[9px] font-bold flex items-center justify-center">
+                  {note.shareCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          {isOwner && (
+            <button
+              type="button"
+              onClick={handlePinToggle}
+              title={note.isPinned ? 'Unpin' : 'Pin note'}
+              aria-label={note.isPinned ? 'Unpin' : 'Pin note'}
+              className={`rounded-xl p-2 transition hover:bg-notebook-soft ${note.isPinned ? 'text-notebook-ink' : 'text-notebook-muted'}`}
+            >
+              <Pin className={`w-4 h-4 ${note.isPinned ? 'fill-notebook-ink' : ''}`} />
+            </button>
+          )}
+
+          {/* Color Palette */}
+          {!isViewOnly && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setColorPickerAnchor((prev) => (prev === 'header' ? null : 'header'))}
+                title="Color palette"
+                aria-label="Change color"
+                className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+              >
+                <Palette className="w-4 h-4" />
+              </button>
+              {colorPickerAnchor === 'header' && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setColorPickerAnchor(null)} />
+                  <div className="absolute top-12 right-0 z-50">
+                    <ColorPicker
+                      currentColor={note.color}
+                      onSelectColor={(hex) => {
+                        handleColorChange(hex);
+                        setColorPickerAnchor(null);
+                      }}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Three-Dot Actions Menu */}
           <NoteActionsMenu
@@ -3085,54 +3146,63 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             onArchiveToggle={handleArchiveCurrentNote}
             onDelete={handleDeleteCurrentNote}
             onMoveToSpace={handleMoveToSpace}
+            onShare={isOwner ? () => setShareModalOpen(true) : undefined}
             isFullWidth={isFullWidth}
             onToggleFullWidth={handleToggleFullWidth}
           />
 
-          {/* Fullscreen Toggle */}
-          <button
-            type="button"
-            onClick={handleToggleFullscreen}
-            title={isFullscreen ? 'Exit full screen' : 'Full screen'}
-            aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
-            className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
-          >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
+          {!isStickyMode && (
+            <>
+              {/* Fullscreen Toggle */}
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+                aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+                className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+              >
+                {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              </button>
 
-          {/* Close */}
-          <button
-            type="button"
-            onClick={onClose}
-            title="Close"
-            aria-label="Close"
-            className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
-          >
-            <X className="w-5 h-5" />
-          </button>
+              {/* Close */}
+              <button
+                type="button"
+                onClick={onClose}
+                title="Close"
+                aria-label="Close"
+                className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </>
+          )}
+
+          {isStickyMode && stickyHeaderControls}
         </div>
       </div>
 
       {/* Collapsible Header Formatting Bar */}
-      <FormattingBar
-        isOpen={isFormattingBarOpen}
-        activeState={formatting.activeState}
-        onApplyStyle={formatting.applyStyle}
-        onApplyBgColor={formatting.applyBgColor}
-        onClearFormatting={formatting.clearFormatting}
-        canUndo={history.canUndo}
-        canRedo={history.canRedo}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        className="sm:px-8 shrink-0 z-30"
-      />
+      {!isViewOnly && (
+        <FormattingBar
+          isOpen={isFormattingBarOpen}
+          activeState={formatting.activeState}
+          onApplyStyle={formatting.applyStyle}
+          onApplyBgColor={formatting.applyBgColor}
+          onClearFormatting={formatting.clearFormatting}
+          canUndo={history.canUndo}
+          canRedo={history.canRedo}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          className="sm:px-8 shrink-0 z-30"
+        />
+      )}
 
       {/* Layout Body: Content Area */}
       <div className="relative flex-1 flex flex-col overflow-hidden min-h-0 w-full h-full">
         {/* Scrollable Block List: spans full available width so scrollbar is at the edge */}
         <div
           data-testid="modal-editor-content-area"
-          onPaste={handleCanvasPaste}
+          onPaste={isViewOnly ? undefined : handleCanvasPaste}
           className="flex-1 min-w-0 w-full h-full overflow-y-auto custom-scrollbar flex flex-col"
         >
           <div
@@ -3153,9 +3223,24 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                       value={note.title}
                       placeholder="Title"
                       aria-label="Note title"
-                      onChange={(e) => handleTitleChange(e.target.value)}
+                      readOnly={isViewOnly}
+                      onChange={(e) => {
+                        if (!isViewOnly) handleTitleChange(e.target.value);
+                      }}
                       className="ttl mb-1.5 w-full border-none bg-transparent text-[clamp(22px,3vw,26px)] font-bold leading-tight tracking-[-0.025em] text-notebook-ink placeholder:text-notebook-muted focus:outline-none"
                     />
+                    {!isOwner && (
+                      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="inline-flex items-center rounded-full bg-notebook-soft px-2.5 py-0.5 font-medium text-notebook-ink">
+                          {isViewOnly ? 'View only' : 'Can edit'}
+                        </span>
+                        {(note.ownerName || note.ownerEmail) && (
+                          <span className="text-notebook-muted">
+                            Shared by {note.ownerName || note.ownerEmail}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div className="meta mb-3 flex flex-wrap items-center gap-2 text-[13px] text-notebook-muted">
                       <span className="chip inline-flex items-center gap-1.5 rounded-full bg-notebook-soft px-2.5 py-0.5 text-[12.5px] text-notebook-ink">
                         <i
@@ -3170,43 +3255,45 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                         <span>{noteSpace ? noteSpace.name : 'No space'}</span>
                       </span>
 
-                      <span className="relative inline-block">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setColorPickerAnchor((prev) => (prev === 'hero' ? null : 'hero'))
-                          }
-                          aria-label="Note color"
-                          className="chip inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-notebook-soft px-2.5 py-0.5 text-[12.5px] text-notebook-ink transition hover:opacity-85"
-                        >
-                          <i
-                            className="inline-block h-2 w-2 rounded-full"
-                            style={{
-                              background:
-                                'conic-gradient(#ff7a8a,#ffd166,#6ee7b7,#7dd3fc,#c4b5fd,#ff7a8a)',
-                            }}
-                            aria-hidden="true"
-                          />
-                          <span>Color</span>
-                        </button>
-                        {colorPickerAnchor === 'hero' && (
-                          <>
-                            <div
-                              className="fixed inset-0 z-40"
-                              onClick={() => setColorPickerAnchor(null)}
+                      {!isViewOnly && (
+                        <span className="relative inline-block">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setColorPickerAnchor((prev) => (prev === 'hero' ? null : 'hero'))
+                            }
+                            aria-label="Note color"
+                            className="chip inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-notebook-soft px-2.5 py-0.5 text-[12.5px] text-notebook-ink transition hover:opacity-85"
+                          >
+                            <i
+                              className="inline-block h-2 w-2 rounded-full"
+                              style={{
+                                background:
+                                  'conic-gradient(#ff7a8a,#ffd166,#6ee7b7,#7dd3fc,#c4b5fd,#ff7a8a)',
+                              }}
+                              aria-hidden="true"
                             />
-                            <div className="absolute left-0 top-9 z-50">
-                              <ColorPicker
-                                currentColor={note.color}
-                                onSelectColor={(hex) => {
-                                  handleColorChange(hex);
-                                  setColorPickerAnchor(null);
-                                }}
+                            <span>Color</span>
+                          </button>
+                          {colorPickerAnchor === 'hero' && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-40"
+                                onClick={() => setColorPickerAnchor(null)}
                               />
-                            </div>
-                          </>
-                        )}
-                      </span>
+                              <div className="absolute left-0 top-9 z-50">
+                                <ColorPicker
+                                  currentColor={note.color}
+                                  onSelectColor={(hex) => {
+                                    handleColorChange(hex);
+                                    setColorPickerAnchor(null);
+                                  }}
+                                />
+                              </div>
+                            </>
+                          )}
+                        </span>
+                      )}
 
                       <span
                         data-testid="hero-stat-tasks"
@@ -3301,15 +3388,23 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                   </div>
 
                   {dailyIsoDate && !blocks.some((b) => b.type === 'task_table') && dueTasks.length > 0 && (
-                    <div className="mb-3">
+                    <div
+                      ref={(el) => {
+                        if (!el) return;
+                        if (isViewOnly) el.setAttribute('inert', '');
+                        else el.removeAttribute('inert');
+                      }}
+                      aria-readonly={isViewOnly || undefined}
+                      className={`mb-3 ${isViewOnly ? 'pointer-events-none select-text' : ''}`}
+                    >
                       <TaskTableBlock
                         content={{ columns: ['Task'], rows: [] }}
                         onChange={() => undefined}
                         highlightDueDate={dailyIsoDate}
                         syncedRows={dueTasks}
-                        onToggleSyncedRow={handleToggleSyncedTask}
-                        onRescheduleSyncedRow={handleRescheduleSyncedTask}
-                        onEditSyncedRowCells={handleEditSyncedRowCells}
+                        onToggleSyncedRow={isViewOnly ? undefined : handleToggleSyncedTask}
+                        onRescheduleSyncedRow={isViewOnly ? undefined : handleRescheduleSyncedTask}
+                        onEditSyncedRowCells={isViewOnly ? undefined : handleEditSyncedRowCells}
                         onOpenSourceNote={handleOpenNote}
                       />
                     </div>
@@ -3319,10 +3414,45 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                     <div className="py-12 text-center text-xs text-notebook-muted">Loading blocks...</div>
             ) : (
               <div
-                className="space-y-1.5"
-                onDragOver={handleContainerDragOver}
-                onDrop={handleContainerDrop}
-                onDragLeave={handleContainerDragLeave}
+                ref={(el) => {
+                  if (!el) return;
+                  if (isViewOnly) el.setAttribute('inert', '');
+                  else el.removeAttribute('inert');
+                }}
+                aria-readonly={isViewOnly || undefined}
+                onFocusCapture={
+                  isViewOnly
+                    ? (e) => {
+                        if (e.target instanceof HTMLElement) {
+                          e.target.blur();
+                        }
+                      }
+                    : undefined
+                }
+                onBeforeInputCapture={
+                  isViewOnly
+                    ? (e) => {
+                        e.preventDefault();
+                      }
+                    : undefined
+                }
+                onKeyDownCapture={
+                  isViewOnly
+                    ? (e) => {
+                        if (
+                          e.key !== 'Escape' &&
+                          e.key !== 'Tab' &&
+                          !((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C' || e.key === 'a' || e.key === 'A'))
+                        ) {
+                          e.preventDefault();
+                        }
+                      }
+                    : undefined
+                }
+                className={`space-y-1.5 ${isViewOnly ? 'pointer-events-none select-text' : ''}`}
+                onDragOver={isViewOnly ? undefined : handleContainerDragOver}
+                onDrop={isViewOnly ? undefined : handleContainerDrop}
+                onDragLeave={isViewOnly ? undefined : handleContainerDragLeave}
               >
                 {blocks.map((block, idx) => {
                   let rawContent: any = (block as any).contentJson ?? block.content;
@@ -3511,9 +3641,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                                 ? dueTasks
                                 : undefined
                             }
-                            onToggleSyncedRow={handleToggleSyncedTask}
-                            onRescheduleSyncedRow={handleRescheduleSyncedTask}
-                            onEditSyncedRowCells={handleEditSyncedRowCells}
+                            onToggleSyncedRow={isViewOnly ? undefined : handleToggleSyncedTask}
+                            onRescheduleSyncedRow={isViewOnly ? undefined : handleRescheduleSyncedTask}
+                            onEditSyncedRowCells={isViewOnly ? undefined : handleEditSyncedRowCells}
                             onOpenSourceNote={handleOpenNote}
                           />
                         )}
@@ -3656,7 +3786,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                     </div>
                   );
                 })}
-                {blocks.length > 0 && (
+                {!isViewOnly && blocks.length > 0 && (
                   <div
                     data-testid="top-level-add-block-hover"
                     onClick={handleCanvasClick}
@@ -3669,9 +3799,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           {/* Click anywhere below to add block (Notion style) */}
           <div
             data-testid="block-canvas-area"
-            className="flex-1 min-h-[56px] cursor-text pb-4 pt-1"
-            onClick={handleCanvasClick}
-            onDragOver={(e) => {
+            className={`flex-1 min-h-[56px] pb-4 pt-1 ${isViewOnly ? 'cursor-default' : 'cursor-text'}`}
+            onClick={isViewOnly ? undefined : handleCanvasClick}
+            onDragOver={isViewOnly ? undefined : (e) => {
               const sourceIdx = resolveTopLevelSourceIndex(e);
               const nested = sourceIdx === null && isNestedDragEvent(e);
               if (sourceIdx !== null || nested) {
@@ -3685,14 +3815,14 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                 }
               }
             }}
-            onDragLeave={(e) => {
+            onDragLeave={isViewOnly ? undefined : (e) => {
               if (!e.relatedTarget || !e.currentTarget.contains(e.relatedTarget as Node)) {
                 if (dragOverIndex === blocks.length) {
                   setDragOverIndex(null);
                 }
               }
             }}
-            onDrop={(e) => {
+            onDrop={isViewOnly ? undefined : (e) => {
               const sourceIdx = resolveTopLevelSourceIndex(e);
               const nested = sourceIdx === null && isNestedDragEvent(e);
               if (sourceIdx !== null || nested) {
@@ -3700,7 +3830,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
               }
             }}
           >
-              {blocks.length === 0 && !loading && (
+              {!isViewOnly && blocks.length === 0 && !loading && (
                 <p className="select-none text-sm italic text-notebook-muted">
                   Click here or type '/' for commands...
                 </p>
@@ -3750,25 +3880,41 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           </div>
 
         {/* Floating bottom toolbar pinned at the very bottom of the note area */}
-        <div
-          data-testid="floating-editor-toolbar-container"
-          className="pointer-events-none absolute bottom-3 inset-x-0 z-20 flex justify-center px-3"
-        >
-          <div className="pointer-events-auto max-w-full">
-            <EditorToolbar
-              onAddBlock={handleAddBlock}
-              isSaving={isSaving || history.isSyncing}
-              lastSaved={lastSaved}
-              syncError={history.syncError}
-              onRetrySync={handleRetrySync}
-            />
+        {!isViewOnly && (
+          <div
+            data-testid="floating-editor-toolbar-container"
+            className="pointer-events-none absolute bottom-3 inset-x-0 z-20 flex justify-center px-3"
+          >
+            <div className="pointer-events-auto max-w-full">
+              <EditorToolbar
+                onAddBlock={handleAddBlock}
+                isSaving={isSaving || history.isSyncing}
+                lastSaved={lastSaved}
+                syncError={history.syncError}
+                onRetrySync={handleRetrySync}
+              />
+            </div>
           </div>
-        </div>
+        )}
+        {isOwner && (
+          <ShareNoteModal
+            isOpen={shareModalOpen}
+            onClose={() => setShareModalOpen(false)}
+            noteId={note.id}
+            noteTitle={note.title}
+            onShareCountChange={(count) => {
+              const updated = { ...noteRef.current, shareCount: count };
+              noteRef.current = updated;
+              setNote(updated);
+              onNoteUpdated(updated);
+            }}
+          />
+        )}
         </div>
     </>
   );
 
-  const isMaxOrEmbedded = isFullscreen || isEmbedded;
+  const isMaxOrEmbedded = isFullscreen || isEmbedded || isStickyMode;
 
   return (
     <div className="absolute inset-0 z-30 pointer-events-none">
@@ -3784,7 +3930,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         style={{ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties}
         className={`animate-note-enter absolute inset-0 z-30 m-auto pointer-events-auto flex flex-col overflow-hidden note-glass-body transition-[width,height,max-width,border-radius,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-          isMaxOrEmbedded
+          isStickyMode
+            ? 'w-full h-full max-w-none rounded-none border-0 shadow-none'
+            : isMaxOrEmbedded
             ? 'w-full h-full max-w-none rounded-none md:w-[calc(100%-0.75rem)] md:h-[calc(100%-0.75rem)] md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)]'
             : 'h-[90vh] w-[calc(100%-1.5rem)] max-w-4xl rounded-2xl border border-notebook-line shadow-2xl'
         } ${isLightDarkBg ? 'dark' : ''}`}

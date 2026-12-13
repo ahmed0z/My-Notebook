@@ -10,9 +10,12 @@ import {
   ChevronRight,
   ChevronLeft,
   Check,
-  Maximize2
+  Maximize2,
+  StickyNote,
+  Share2
 } from 'lucide-react';
 import { useConfirmDialog } from '../../context/ConfirmContext';
+import { useDesktopPillPin } from '../../api/desktop';
 
 export interface NoteActionsMenuProps {
   note: NoteDto;
@@ -20,6 +23,7 @@ export interface NoteActionsMenuProps {
   onArchiveToggle: () => void;
   onDelete: () => void;
   onMoveToSpace: (spaceId: string | null) => void;
+  onShare?: () => void;
   isFullWidth?: boolean;
   onToggleFullWidth?: (fullWidth: boolean) => void;
 }
@@ -30,12 +34,15 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
   onArchiveToggle,
   onDelete,
   onMoveToSpace,
+  onShare,
   isFullWidth = false,
   onToggleFullWidth
 }) => {
+  const isOwner = !note.accessLevel || note.accessLevel === 'owner';
   const [isOpen, setIsOpen] = useState(false);
   const [showFolderSubmenu, setShowFolderSubmenu] = useState(false);
   const { confirm, confirmDialogElement } = useConfirmDialog();
+  const { isDesktop, isPinnedToPill, togglePinToPill } = useDesktopPillPin(note.id);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -80,10 +87,25 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
     }
   };
 
-  const handleArchive = () => {
-    onArchiveToggle();
+  const handleArchive = async () => {
     setIsOpen(false);
+    if (!note.isArchived && (note.shareCount ?? 0) > 0) {
+      const confirmed = await confirm({
+        title: 'Archive shared note',
+        message: `This note is currently shared with ${note.shareCount} ${note.shareCount === 1 ? 'person' : 'people'}. Archiving it will remove all shares.`,
+        confirmLabel: 'Archive',
+        tone: 'danger',
+      });
+      if (!confirmed) {
+        return;
+      }
+    }
+    onArchiveToggle();
   };
+
+  if (!isOwner && !onToggleFullWidth && !isDesktop) {
+    return null;
+  }
 
   const handleSelectSpace = (spaceId: string | null) => {
     onMoveToSpace(spaceId);
@@ -158,49 +180,87 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
                 </>
               )}
 
-              {/* Change Folder */}
-              <button
-                type="button"
-                onClick={() => setShowFolderSubmenu(true)}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800/80 transition text-left"
-              >
-                <div className="flex items-center gap-2">
-                  <FolderInput className="w-4 h-4 text-stone-500 shrink-0" />
-                  <span>Change folder</span>
-                </div>
-                <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
-              </button>
+              {/* Desktop Floating Pill Pin / Unpin */}
+              {isDesktop && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void togglePinToPill();
+                    setIsOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800/80 transition text-left"
+                >
+                  <StickyNote
+                    className={`w-4 h-4 shrink-0 ${
+                      isPinnedToPill ? 'text-amber-600 dark:text-amber-400' : 'text-stone-500'
+                    }`}
+                  />
+                  <span>{isPinnedToPill ? 'Unpin from floating pill' : 'Pin to floating pill'}</span>
+                </button>
+              )}
 
-              {/* Archive / Unarchive */}
-              <button
-                type="button"
-                onClick={handleArchive}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800/80 transition text-left"
-              >
-                {note.isArchived ? (
-                  <>
-                    <ArchiveRestore className="w-4 h-4 text-stone-500 shrink-0" />
-                    <span>Unarchive note</span>
-                  </>
-                ) : (
-                  <>
-                    <Archive className="w-4 h-4 text-stone-500 shrink-0" />
-                    <span>Archive note</span>
-                  </>
-                )}
-              </button>
+              {/* Share (owner only) */}
+              {isOwner && onShare && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    onShare();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800/80 transition text-left"
+                >
+                  <Share2 className="w-4 h-4 text-stone-500 shrink-0" />
+                  <span>Share note</span>
+                </button>
+              )}
 
-              <div className="h-px bg-stone-100 dark:bg-stone-800 my-1" />
+              {isOwner && (
+                <>
+                  {/* Change Folder */}
+                  <button
+                    type="button"
+                    onClick={() => setShowFolderSubmenu(true)}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800/80 transition text-left"
+                  >
+                    <div className="flex items-center gap-2">
+                      <FolderInput className="w-4 h-4 text-stone-500 shrink-0" />
+                      <span>Change folder</span>
+                    </div>
+                    <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
+                  </button>
 
-              {/* Delete */}
-              <button
-                type="button"
-                onClick={handleDelete}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition text-left font-medium"
-              >
-                <Trash2 className="w-4 h-4 shrink-0" />
-                <span>Delete note</span>
-              </button>
+                  {/* Archive / Unarchive */}
+                  <button
+                    type="button"
+                    onClick={() => void handleArchive()}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800/80 transition text-left"
+                  >
+                    {note.isArchived ? (
+                      <>
+                        <ArchiveRestore className="w-4 h-4 text-stone-500 shrink-0" />
+                        <span>Unarchive note</span>
+                      </>
+                    ) : (
+                      <>
+                        <Archive className="w-4 h-4 text-stone-500 shrink-0" />
+                        <span>Archive note</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="h-px bg-stone-100 dark:bg-stone-800 my-1" />
+
+                  {/* Delete */}
+                  <button
+                    type="button"
+                    onClick={handleDelete}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition text-left font-medium"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span>Delete note</span>
+                  </button>
+                </>
+              )}
             </>
           ) : (
             <div className="space-y-1">

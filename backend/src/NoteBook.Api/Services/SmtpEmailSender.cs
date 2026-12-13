@@ -14,25 +14,66 @@ public class SmtpEmailSender : IEmailSender {
     }
 
     public async Task<bool> SendPasswordResetEmailAsync(string toEmail, string resetCode, string username) {
+        var htmlBody = GenerateHtmlBody(resetCode, username);
+        var plainTextBody = GeneratePlainTextBody(resetCode, username);
+        return await SendEmailAsync(toEmail, "Your NoteBook Password Reset Code", htmlBody, plainTextBody);
+    }
+
+    public async Task<bool> SendNoteSharedEmailAsync(string toEmail, string recipientUsername, string sharedByUsername, string noteTitle, string permission) {
+        var safeRecipient = WebUtility.HtmlEncode(recipientUsername);
+        var safeSharer = WebUtility.HtmlEncode(sharedByUsername);
+        var safeTitle = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(noteTitle) ? "Untitled Note" : noteTitle);
+        var permissionLabel = string.Equals(permission, "edit", StringComparison.OrdinalIgnoreCase) ? "Can edit" : "Can view";
+        var subject = $"{sharedByUsername} shared a note with you on NoteBook";
+
+        var htmlBody = $@"<!DOCTYPE html>
+<html lang=""en"">
+<head><meta charset=""UTF-8""><title>Note Shared With You</title></head>
+<body style=""margin: 0; padding: 0; background-color: #f8f9fa; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1c1b1f;"">
+  <table role=""presentation"" width=""100%"" cellspacing=""0"" cellpadding=""0"" border=""0"" style=""background-color: #f8f9fa; padding: 32px 16px;"">
+    <tr><td align=""center"">
+      <table role=""presentation"" width=""100%"" cellspacing=""0"" cellpadding=""0"" border=""0"" style=""max-width: 520px; background-color: #ffffff; border-radius: 16px; border: 1px solid #e0e2ec; overflow: hidden;"">
+        <tr><td style=""background-color: #6750a4; padding: 24px 32px; text-align: center;"">
+          <h1 style=""margin: 0; font-size: 22px; font-weight: 700; color: #ffffff;"">NoteBook</h1>
+        </td></tr>
+        <tr><td style=""padding: 28px 32px;"">
+          <p style=""margin: 0 0 12px; font-size: 15px; color: #49454f;"">Hello <strong>{safeRecipient}</strong>,</p>
+          <p style=""margin: 0 0 16px; font-size: 15px; color: #49454f;""><strong>{safeSharer}</strong> shared the note <strong>{safeTitle}</strong> with you ({permissionLabel}).</p>
+          <p style=""margin: 0; font-size: 13px; color: #79747e;"">Open NoteBook to view or collaborate on this note.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>";
+
+        var plainTextBody = $@"Hello {recipientUsername},
+
+{sharedByUsername} shared the note ""{(string.IsNullOrWhiteSpace(noteTitle) ? "Untitled Note" : noteTitle)}"" with you ({permissionLabel}).
+
+Open NoteBook to view or collaborate on this note.";
+
+        return await SendEmailAsync(toEmail, subject, htmlBody, plainTextBody);
+    }
+
+    private async Task<bool> SendEmailAsync(string toEmail, string subject, string htmlBody, string plainTextBody) {
         var resendKey = _configuration["Resend:ApiKey"] ?? Environment.GetEnvironmentVariable("RESEND_API_KEY");
         if (!string.IsNullOrWhiteSpace(resendKey)) {
             try {
                 using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
                 httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", resendKey.Trim());
                 var resendFrom = _configuration["Resend:FromEmail"] ?? "NoteBook Security <onboarding@resend.dev>";
-                var htmlBody = GenerateHtmlBody(resetCode, username);
-                var plainTextBody = GeneratePlainTextBody(resetCode, username);
                 var payload = new {
                     from = resendFrom,
                     to = new[] { toEmail },
-                    subject = "Your NoteBook Password Reset Code",
+                    subject,
                     html = htmlBody,
                     text = plainTextBody
                 };
                 var content = new StringContent(System.Text.Json.JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
                 var response = await httpClient.PostAsync("https://api.resend.com/emails", content);
                 if (response.IsSuccessStatusCode) {
-                    _logger.LogInformation("Password reset email sent to {ToEmail} via Resend API", toEmail);
+                    _logger.LogInformation("Email sent to {ToEmail} via Resend API", toEmail);
                     return true;
                 }
                 var err = await response.Content.ReadAsStringAsync();
@@ -53,18 +94,15 @@ public class SmtpEmailSender : IEmailSender {
         var enableSsl = !bool.TryParse(sslStr, out var s) || s;
 
         if (string.IsNullOrWhiteSpace(host)) {
-            _logger.LogInformation("SMTP not configured; simulated email to {ToEmail} with code {ResetCode}", toEmail, resetCode);
+            _logger.LogInformation("SMTP not configured; simulated email to {ToEmail} with subject {Subject}", toEmail, subject);
             return true;
         }
 
         try {
-            var htmlBody = GenerateHtmlBody(resetCode, username);
-            var plainTextBody = GeneratePlainTextBody(resetCode, username);
-
             using var message = new MailMessage();
             message.From = new MailAddress(fromEmail, fromName);
             message.To.Add(toEmail);
-            message.Subject = "Your NoteBook Password Reset Code";
+            message.Subject = subject;
             message.Body = plainTextBody;
 
             var plainTextView = AlternateView.CreateAlternateViewFromString(plainTextBody, Encoding.UTF8, "text/plain");
@@ -82,10 +120,10 @@ public class SmtpEmailSender : IEmailSender {
             }
 
             await client.SendMailAsync(message);
-            _logger.LogInformation("Password reset email sent to {ToEmail}", toEmail);
+            _logger.LogInformation("Email sent to {ToEmail}", toEmail);
             return true;
         } catch (Exception ex) {
-            _logger.LogWarning(ex, "Failed to send password reset email via SMTP to {ToEmail}", toEmail);
+            _logger.LogWarning(ex, "Failed to send email via SMTP to {ToEmail}", toEmail);
             return false;
         }
     }

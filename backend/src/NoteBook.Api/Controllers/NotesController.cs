@@ -16,11 +16,18 @@ namespace NoteBook.Api.Controllers;
 public class NotesController : ControllerBase {
     private readonly AppDbContext _context;
     private readonly ILinkParserService _linkParserService;
+    private readonly NoteAccessService _noteAccessService;
     private readonly ILogger<NotesController>? _logger;
 
-    public NotesController(AppDbContext context, ILinkParserService linkParserService, ILogger<NotesController>? logger = null) {
+    public NotesController(
+        AppDbContext context,
+        ILinkParserService linkParserService,
+        NoteAccessService noteAccessService,
+        ILogger<NotesController>? logger = null
+    ) {
         _context = context;
         _linkParserService = linkParserService;
+        _noteAccessService = noteAccessService;
         _logger = logger;
     }
 
@@ -32,23 +39,35 @@ public class NotesController : ControllerBase {
     [HttpGet]
     public async Task<IActionResult> GetNotes([FromQuery] Guid? spaceId = null) {
         var userId = GetCurrentUserId();
-        var query = _context.Notes
-            .Where(n => n.UserId == userId);
+        IQueryable<Note> query;
 
         if (spaceId.HasValue) {
-            if (spaceId.Value == Guid.Empty) {
-                query = query.Where(n => n.SpaceId == null);
-            } else {
-                query = query.Where(n => n.SpaceId == spaceId.Value);
-            }
+            query = spaceId.Value == Guid.Empty
+                ? _context.Notes.Where(n => n.UserId == userId && n.SpaceId == null)
+                : _context.Notes.Where(n => n.UserId == userId && n.SpaceId == spaceId.Value);
+        } else {
+            query = _context.Notes.Where(n =>
+                n.UserId == userId ||
+                (!n.IsArchived && n.Shares.Any(s => s.SharedWithUserId == userId)));
         }
 
         var notes = await query
+            .Include(n => n.User)
+            .Include(n => n.Shares)
             .Include(n => n.Blocks.OrderBy(b => b.Position))
             .OrderByDescending(n => n.IsPinned)
             .ThenBy(n => n.Position)
             .ThenByDescending(n => n.UpdatedAt)
-            .Select(n => new NoteResponse(
+            .ToListAsync();
+
+        var response = notes.Select(n => {
+            var accessLevel = n.UserId == userId
+                ? "owner"
+                : (n.Shares.FirstOrDefault(s => s.SharedWithUserId == userId)?.Permission == SharePermission.Edit
+                    ? "edit"
+                    : "view");
+
+            return new NoteResponse(
                 n.Id,
                 n.Title,
                 n.Color,
@@ -59,11 +78,15 @@ public class NotesController : ControllerBase {
                 n.UpdatedAt,
                 n.Blocks.OrderBy(b => b.Position).Take(3).Select(b => new BlockResponse(b.Id, b.NoteId, b.Type, b.ContentJson, b.Position, b.CreatedAt, b.UpdatedAt)).ToList(),
                 n.SpaceId,
-                n.IsFullWidth
-            ))
-            .ToListAsync();
+                n.IsFullWidth,
+                accessLevel,
+                n.User?.Email,
+                n.User?.Username,
+                n.Shares.Count
+            );
+        }).ToList();
 
-        return Ok(notes);
+        return Ok(response);
     }
 
     [HttpPost]
@@ -122,13 +145,26 @@ public class NotesController : ControllerBase {
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetNoteById(Guid id) {
         var userId = GetCurrentUserId();
+        var access = await _noteAccessService.GetAccessAsync(id, userId);
+        if (!access.CanView) {
+            return NotFound(new { error = "Note not found" });
+        }
+
         var note = await _context.Notes
+            .Include(n => n.User)
+            .Include(n => n.Shares)
             .Include(n => n.Blocks.OrderBy(b => b.Position))
-            .FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId);
+            .FirstOrDefaultAsync(n => n.Id == id);
 
         if (note == null) {
             return NotFound(new { error = "Note not found" });
         }
+
+        var accessLevel = access.Level switch {
+            NoteAccessLevel.Owner => "owner",
+            NoteAccessLevel.Edit => "edit",
+            _ => "view"
+        };
 
         var response = new NoteResponse(
             note.Id,
@@ -141,7 +177,11 @@ public class NotesController : ControllerBase {
             note.UpdatedAt,
             note.Blocks.Select(b => new BlockResponse(b.Id, b.NoteId, b.Type, b.ContentJson, b.Position, b.CreatedAt, b.UpdatedAt)).ToList(),
             note.SpaceId,
-            note.IsFullWidth
+            note.IsFullWidth,
+            accessLevel,
+            note.User?.Email,
+            note.User?.Username,
+            note.Shares.Count
         );
 
         return Ok(response);
@@ -150,8 +190,8 @@ public class NotesController : ControllerBase {
     [HttpGet("{id:guid}/backlinks")]
     public async Task<IActionResult> GetBacklinks(Guid id) {
         var userId = GetCurrentUserId();
-        var targetNote = await _context.Notes.FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId);
-        if (targetNote == null) {
+        var access = await _noteAccessService.GetAccessAsync(id, userId);
+        if (!access.CanView) {
             return NotFound(new { error = "Note not found" });
         }
 
@@ -179,20 +219,58 @@ public class NotesController : ControllerBase {
                 n.UpdatedAt,
                 n.Blocks.OrderBy(b => b.Position).Take(3).Select(b => new BlockResponse(b.Id, b.NoteId, b.Type, b.ContentJson, b.Position, b.CreatedAt, b.UpdatedAt)).ToList(),
                 n.SpaceId,
-                n.IsFullWidth
+                n.IsFullWidth,
+                "owner",
+                null,
+                null,
+                0
             ))
             .ToListAsync();
 
         return Ok(referencingNotes);
     }
 
+    private async Task<NoteResponse> BuildNoteMetadataResponseAsync(Note note, NoteAccessResult access) {
+        var owner = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == note.UserId)
+            .Select(u => new { u.Email, u.Username })
+            .FirstOrDefaultAsync();
+        var shareCount = note.IsArchived
+            ? 0
+            : await _context.NoteShares.CountAsync(s => s.NoteId == note.Id);
+        var accessLevel = access.IsOwner ? "owner" : "edit";
+
+        return new NoteResponse(
+            note.Id,
+            note.Title,
+            note.Color,
+            note.Position,
+            note.IsPinned,
+            note.IsArchived,
+            note.CreatedAt,
+            note.UpdatedAt,
+            null,
+            note.SpaceId,
+            note.IsFullWidth,
+            accessLevel,
+            owner?.Email,
+            owner?.Username,
+            shareCount
+        );
+    }
+
     [HttpPut("{id:guid}/move")]
     public async Task<IActionResult> MoveNote(Guid id, [FromBody] MoveNoteRequest request) {
         var userId = GetCurrentUserId();
-        var note = await _context.Notes.FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId);
-        if (note == null) {
+        var access = await _noteAccessService.GetAccessAsync(id, userId);
+        if (access.Level == NoteAccessLevel.None) {
             return NotFound(new { error = "Note not found" });
         }
+        if (!access.IsOwner) {
+            return StatusCode(403, new { error = "Only the note owner can move this note" });
+        }
+        var note = access.Note!;
 
         if (request.SpaceId.HasValue && request.SpaceId.Value != Guid.Empty) {
             var spaceExists = await _context.Spaces
@@ -208,30 +286,26 @@ public class NotesController : ControllerBase {
         note.UpdatedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
 
-        return Ok(new NoteResponse(
-            note.Id,
-            note.Title,
-            note.Color,
-            note.Position,
-            note.IsPinned,
-            note.IsArchived,
-            note.CreatedAt,
-            note.UpdatedAt,
-            null,
-            note.SpaceId,
-            note.IsFullWidth
-        ));
+        return Ok(await BuildNoteMetadataResponseAsync(note, access));
     }
 
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateNote(Guid id, [FromBody] UpdateNoteRequest request) {
         var userId = GetCurrentUserId();
-        var note = await _context.Notes.FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId);
-        if (note == null) {
+        var access = await _noteAccessService.GetAccessAsync(id, userId);
+        if (access.Level == NoteAccessLevel.None) {
             return NotFound(new { error = "Note not found" });
         }
+        if (!access.CanEdit) {
+            return StatusCode(403, new { error = "You do not have permission to edit this note" });
+        }
 
-        if (request.SpaceId.HasValue) {
+        var note = access.Note!;
+        if (!access.IsOwner && (request.IsPinned.HasValue || request.IsArchived.HasValue || request.Position.HasValue || request.SpaceId.HasValue)) {
+            return StatusCode(403, new { error = "Collaborators cannot change pin, archive, position, or space" });
+        }
+
+        if (access.IsOwner && request.SpaceId.HasValue) {
             if (request.SpaceId.Value == Guid.Empty) {
                 note.SpaceId = null;
             } else {
@@ -247,19 +321,33 @@ public class NotesController : ControllerBase {
         var oldTitle = note.Title;
         if (request.Title != null) note.Title = request.Title.Trim();
         if (request.Color != null) note.Color = request.Color;
-        if (request.Position.HasValue) note.Position = request.Position.Value;
-        if (request.IsPinned.HasValue) note.IsPinned = request.IsPinned.Value;
-        if (request.IsArchived.HasValue) note.IsArchived = request.IsArchived.Value;
         if (request.IsFullWidth.HasValue) note.IsFullWidth = request.IsFullWidth.Value;
+
+        if (access.IsOwner) {
+            if (request.Position.HasValue) note.Position = request.Position.Value;
+            if (request.IsPinned.HasValue) note.IsPinned = request.IsPinned.Value;
+            if (request.IsArchived.HasValue) {
+                note.IsArchived = request.IsArchived.Value;
+                if (request.IsArchived.Value) {
+                    var sharesToRemove = await _context.NoteShares
+                        .Where(s => s.NoteId == note.Id)
+                        .ToListAsync();
+                    if (sharesToRemove.Count > 0) {
+                        _context.NoteShares.RemoveRange(sharesToRemove);
+                    }
+                }
+            }
+        }
+
         note.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
 
         if (request.Title != null && !string.Equals(oldTitle, note.Title, StringComparison.OrdinalIgnoreCase)) {
-            // Detach links that were pointing to this note under its old title (scoped to authenticated user)
+            // Detach links that were pointing to this note under its old title (scoped to note owner)
             var staleLinks = await _context.NoteLinks
                 .Include(nl => nl.SourceNote)
-                .Where(nl => nl.TargetNoteId == note.Id && nl.LinkTitle.ToLower() != note.Title.ToLower() && nl.SourceNote != null && nl.SourceNote.UserId == userId)
+                .Where(nl => nl.TargetNoteId == note.Id && nl.LinkTitle.ToLower() != note.Title.ToLower() && nl.SourceNote != null && nl.SourceNote.UserId == note.UserId)
                 .ToListAsync();
 
             if (staleLinks.Count > 0) {
@@ -273,16 +361,20 @@ public class NotesController : ControllerBase {
             await _linkParserService.ResolveTargetLinksForNoteAsync(note.Id, note.Title);
         }
 
-        return Ok(new NoteResponse(note.Id, note.Title, note.Color, note.Position, note.IsPinned, note.IsArchived, note.CreatedAt, note.UpdatedAt, null, note.SpaceId, note.IsFullWidth));
+        return Ok(await BuildNoteMetadataResponseAsync(note, access));
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteNote(Guid id) {
         var userId = GetCurrentUserId();
-        var note = await _context.Notes.FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId);
-        if (note == null) {
+        var access = await _noteAccessService.GetAccessAsync(id, userId);
+        if (access.Level == NoteAccessLevel.None) {
             return NotFound(new { error = "Note not found" });
         }
+        if (!access.IsOwner) {
+            return StatusCode(403, new { error = "Only the note owner can delete this note" });
+        }
+        var note = access.Note!;
 
         try {
             // Detach incoming links and remove outgoing links belonging to this user
@@ -322,10 +414,14 @@ public class NotesController : ControllerBase {
     [HttpPost("{id:guid}/blocks")]
     public async Task<IActionResult> AddBlock(Guid id, [FromBody] CreateBlockRequest request) {
         var userId = GetCurrentUserId();
-        var note = await _context.Notes.FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId);
-        if (note == null) {
+        var access = await _noteAccessService.GetAccessAsync(id, userId);
+        if (access.Level == NoteAccessLevel.None) {
             return NotFound(new { error = "Note not found" });
         }
+        if (!access.CanEdit) {
+            return StatusCode(403, new { error = "You do not have permission to edit this note" });
+        }
+        var note = access.Note!;
 
         var contentJson = string.IsNullOrWhiteSpace(request.ContentJson) ? "{}" : request.ContentJson;
         var validation = BlockValidator.Validate(request.Type, contentJson);
@@ -356,9 +452,12 @@ public class NotesController : ControllerBase {
     [HttpPut("{id:guid}/blocks/reorder")]
     public async Task<IActionResult> ReorderBlocks(Guid id, [FromBody] ReorderBlocksRequest request) {
         var userId = GetCurrentUserId();
-        var note = await _context.Notes.FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId);
-        if (note == null) {
+        var access = await _noteAccessService.GetAccessAsync(id, userId);
+        if (access.Level == NoteAccessLevel.None) {
             return NotFound(new { error = "Note not found" });
+        }
+        if (!access.CanEdit) {
+            return StatusCode(403, new { error = "You do not have permission to edit this note" });
         }
 
         var blocks = await _context.Blocks.Where(b => b.NoteId == id).ToListAsync();
