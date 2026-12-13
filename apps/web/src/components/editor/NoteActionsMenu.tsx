@@ -11,7 +11,8 @@ import {
   ChevronLeft,
   Check,
   Maximize2,
-  StickyNote,
+  PanelRight,
+  Layers,
   Share2
 } from 'lucide-react';
 import { useConfirmDialog } from '../../context/ConfirmContext';
@@ -26,6 +27,9 @@ export interface NoteActionsMenuProps {
   onShare?: () => void;
   isFullWidth?: boolean;
   onToggleFullWidth?: (fullWidth: boolean) => void;
+  isStickyMode?: boolean;
+  alwaysOnTop?: boolean;
+  onToggleAlwaysOnTop?: () => void;
 }
 
 export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
@@ -36,7 +40,10 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
   onMoveToSpace,
   onShare,
   isFullWidth = false,
-  onToggleFullWidth
+  onToggleFullWidth,
+  isStickyMode = false,
+  alwaysOnTop = false,
+  onToggleAlwaysOnTop
 }) => {
   const isOwner = !note.accessLevel || note.accessLevel === 'owner';
   const [isOpen, setIsOpen] = useState(false);
@@ -180,7 +187,7 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
                 </>
               )}
 
-              {/* Desktop Floating Pill Pin / Unpin */}
+              {/* Desktop Floating Edge Bar Pin / Unpin */}
               {isDesktop && (
                 <button
                   type="button"
@@ -190,12 +197,40 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
                   }}
                   className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800/80 transition text-left"
                 >
-                  <StickyNote
+                  <PanelRight
                     className={`w-4 h-4 shrink-0 ${
                       isPinnedToPill ? 'text-amber-600 dark:text-amber-400' : 'text-stone-500'
                     }`}
                   />
-                  <span>{isPinnedToPill ? 'Unpin from floating pill' : 'Pin to floating pill'}</span>
+                  <span>{isPinnedToPill ? 'Unpin from edge bar' : 'Pin to edge bar'}</span>
+                </button>
+              )}
+
+              {/* Sticky Note Always on Top */}
+              {isStickyMode && onToggleAlwaysOnTop && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={alwaysOnTop}
+                  onClick={() => {
+                    onToggleAlwaysOnTop();
+                    setIsOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800/80 transition text-left"
+                >
+                  <div className="flex items-center gap-2">
+                    <Layers
+                      className={`w-4 h-4 shrink-0 ${
+                        alwaysOnTop ? 'text-amber-600 dark:text-amber-400' : 'text-stone-500'
+                      }`}
+                    />
+                    <span>Always on top</span>
+                  </div>
+                  <span
+                    className={`inline-block h-2 w-2 rounded-full ${
+                      alwaysOnTop ? 'bg-amber-500' : 'bg-stone-300 dark:bg-stone-600'
+                    }`}
+                  />
                 </button>
               )}
 

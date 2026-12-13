@@ -109,40 +109,46 @@ export const FloatingPillView: React.FC = () => {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className={`h-screen w-screen flex items-center ${
-        isLeft ? 'justify-start' : 'justify-end'
+        isLeft ? 'justify-start pl-1' : 'justify-end pr-1'
       } bg-transparent select-none overflow-hidden`}
     >
       <div
-        className={`flex flex-col items-center gap-1.5 py-2.5 px-1.5 backdrop-blur-xl bg-white/85 dark:bg-stone-900/90 border border-stone-200/80 dark:border-stone-700/80 shadow-xl transition-all duration-150 ${
-          isLeft ? 'rounded-r-2xl border-l-0' : 'rounded-l-2xl border-r-0'
-        } ${expanded ? 'w-14 opacity-100' : 'w-full opacity-90'}`}
+        data-testid="floating-pill-panel"
+        className={`flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-[22px] backdrop-blur-2xl bg-gradient-to-b from-white/85 via-white/75 to-white/65 dark:from-zinc-900/85 dark:via-zinc-900/75 dark:to-zinc-950/70 border border-white/60 dark:border-white/15 ring-1 ring-black/5 dark:ring-white/10 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.6)] dark:shadow-[0_16px_40px_-8px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.12)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          expanded
+            ? 'w-[74px] opacity-100 scale-100 translate-x-0 pointer-events-auto'
+            : `w-[74px] opacity-0 scale-90 pointer-events-none ${
+                isLeft ? '-translate-x-3' : 'translate-x-3'
+              }`
+        }`}
       >
-        {/* Permanent Home Button */}
-        <button
-          type="button"
-          title="Home"
-          aria-label="Home"
-          onClick={() => void DesktopApi.focusHome().catch(() => {})}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-stone-700 dark:text-stone-200 hover:bg-stone-200/70 dark:hover:bg-stone-700/70 transition"
-        >
-          <Home className="w-4 h-4" />
-        </button>
+        {/* Compact single-row Home & Settings */}
+        <div className="flex items-center justify-center gap-1 w-full">
+          <button
+            type="button"
+            title="Home"
+            aria-label="Home"
+            onClick={() => void DesktopApi.focusHome().catch(() => {})}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-stone-700 dark:text-stone-200 hover:bg-black/8 dark:hover:bg-white/12 hover:text-stone-950 dark:hover:text-white transition-all duration-200 hover:scale-110 active:scale-95"
+          >
+            <Home className="w-3.5 h-3.5" />
+          </button>
 
-        {/* Permanent Settings Button */}
-        <button
-          type="button"
-          title="Settings"
-          aria-label="Settings"
-          onClick={() => void DesktopApi.openSettings().catch(() => {})}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-stone-700 dark:text-stone-200 hover:bg-stone-200/70 dark:hover:bg-stone-700/70 transition"
-        >
-          <Settings className="w-4 h-4" />
-        </button>
+          <button
+            type="button"
+            title="Settings"
+            aria-label="Settings"
+            onClick={() => void DesktopApi.openSettings().catch(() => {})}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-stone-700 dark:text-stone-200 hover:bg-black/8 dark:hover:bg-white/12 hover:text-stone-950 dark:hover:text-white transition-all duration-200 hover:scale-110 active:scale-95"
+          >
+            <Settings className="w-3.5 h-3.5" />
+          </button>
+        </div>
 
         {pinnedNotes.length > 0 && (
           <>
-            <div className="w-6 h-px bg-stone-200 dark:bg-stone-700 my-0.5 shrink-0" />
-            <div className="flex flex-col items-center gap-1.5 overflow-y-auto custom-scrollbar max-h-[calc(100vh-110px)] py-0.5">
+            <div className="w-10 h-px bg-gradient-to-r from-transparent via-stone-300/80 dark:via-white/15 to-transparent my-0.5 shrink-0" />
+            <div className="flex flex-col items-center gap-1.5 overflow-y-auto custom-scrollbar max-h-[calc(100vh-84px)] py-0.5 w-full">
               {pinnedNotes.map((note) => {
                 const label = note.title?.trim() || 'Untitled Note';
                 return (
@@ -153,9 +159,13 @@ export const FloatingPillView: React.FC = () => {
                     aria-label={label}
                     onClick={() => void DesktopApi.openStickyNote(note.id).catch(() => {})}
                     onContextMenu={(e) => void handleUnpinNote(e, note.id)}
-                    className="group relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hover:bg-stone-200/70 dark:hover:bg-stone-700/70 transition hover:scale-105"
+                    className="group relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hover:bg-black/6 dark:hover:bg-white/10 transition-all duration-200 hover:scale-110 active:scale-95"
                   >
-                    <StickyNoteIcon color={note.color} title={label} className="w-6 h-6" />
+                    <StickyNoteIcon
+                      color={note.color}
+                      title={label}
+                      className="w-6 h-6 drop-shadow-sm transition-transform duration-200 group-hover:-rotate-3"
+                    />
                   </button>
                 );
               })}

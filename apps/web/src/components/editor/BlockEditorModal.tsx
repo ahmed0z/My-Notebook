@@ -82,6 +82,8 @@ interface BlockEditorModalProps {
   isEmbedded?: boolean;
   isStickyMode?: boolean;
   stickyHeaderControls?: React.ReactNode;
+  alwaysOnTop?: boolean;
+  onToggleAlwaysOnTop?: () => void;
   onToggleMasterSidebar?: () => void;
   isMasterSidebarOpen?: boolean;
 }
@@ -250,6 +252,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   isEmbedded = false,
   isStickyMode = false,
   stickyHeaderControls,
+  alwaysOnTop = false,
+  onToggleAlwaysOnTop,
   onToggleMasterSidebar,
   isMasterSidebarOpen = false
 }) => {
@@ -3149,6 +3153,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             onShare={isOwner ? () => setShareModalOpen(true) : undefined}
             isFullWidth={isFullWidth}
             onToggleFullWidth={handleToggleFullWidth}
+            isStickyMode={isStickyMode}
+            alwaysOnTop={alwaysOnTop}
+            onToggleAlwaysOnTop={onToggleAlwaysOnTop}
           />
 
           {!isStickyMode && (

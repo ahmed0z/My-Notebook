@@ -98,6 +98,42 @@ function setWindowsTitleBarIcon(hwnd: Pointer | null): void {
   }
 }
 
+function hideFromWindowsTaskbar(hwnd: Pointer | null): void {
+  if (process.platform !== "win32" || !hwnd) {
+    return;
+  }
+  try {
+    const user32 = dlopen("user32.dll", {
+      GetWindowLongPtrW: {
+        args: [FFIType.ptr, FFIType.i32],
+        returns: FFIType.i64,
+      },
+      SetWindowLongPtrW: {
+        args: [FFIType.ptr, FFIType.i32, FFIType.i64],
+        returns: FFIType.i64,
+      },
+      SetWindowPos: {
+        args: [FFIType.ptr, FFIType.ptr, FFIType.i32, FFIType.i32, FFIType.i32, FFIType.i32, FFIType.u32],
+        returns: FFIType.bool,
+      },
+    });
+
+    const GWL_EXSTYLE = -20;
+    const WS_EX_TOOLWINDOW = 0x00000080n;
+    const WS_EX_APPWINDOW = 0x00040000n;
+    const SWP_FLAGS = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020; // NOSIZE | NOMOVE | NOZORDER | NOACTIVATE | FRAMECHANGED
+
+    const exStyle = BigInt(user32.symbols.GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
+    const nextStyle = (exStyle | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW;
+    if (nextStyle !== exStyle) {
+      user32.symbols.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nextStyle);
+      user32.symbols.SetWindowPos(hwnd, null, 0, 0, 0, 0, SWP_FLAGS);
+    }
+  } catch (error) {
+    console.warn("Could not hide pill window from Windows taskbar:", error);
+  }
+}
+
 async function proxyToUpstream(req: Request, url: URL): Promise<Response> {
   const targetUrl = `${UPSTREAM_URL}${url.pathname}${url.search}`;
   const forwardHeaders = new Headers(req.headers);
@@ -233,10 +269,10 @@ function computePillFrame(
   expanded: boolean,
   workArea: { x: number; y: number; width: number; height: number },
 ): { x: number; y: number; width: number; height: number } {
-  const width = expanded ? 64 : config.triggerWidthPx;
+  const width = expanded ? 84 : config.triggerWidthPx;
   const maxHeight = Math.max(160, workArea.height - 48);
   const height = expanded
-    ? Math.min(maxHeight, config.pinnedNoteIds.length * 48 + 112)
+    ? Math.min(maxHeight, config.pinnedNoteIds.length * 46 + 76)
     : config.triggerHeightPx;
   const x = config.side === "left" ? workArea.x : workArea.x + workArea.width - width;
   const y = Math.round(workArea.y + (workArea.height - height) / 2);
@@ -300,12 +336,16 @@ function syncPillWindow(): void {
   if (isShuttingDown || !pillWindow) {
     return;
   }
+  if (!pillConfig.enabled) {
+    pillExpanded = false;
+  }
   const frame = computePillFrame(pillConfig, pillExpanded, getWorkArea());
   try {
     pillWindow.setFrame(frame.x, frame.y, frame.width, frame.height);
     if (pillConfig.enabled) {
       pillWindow.showInactive();
       pillWindow.setAlwaysOnTop(true);
+      hideFromWindowsTaskbar(pillWindow.ptr);
     } else {
       pillWindow.hide();
     }
@@ -432,7 +472,7 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
   }
 
   const stickyPrefix = "/__desktop/sticky/";
-  if (method === "POST" && pathname.startsWith(stickyPrefix)) {
+  if ((method === "POST" || method === "GET") && pathname.startsWith(stickyPrefix)) {
     const rest = pathname.slice(stickyPrefix.length);
     const segments = rest.split("/").filter(Boolean);
     if (segments.length === 0) {
@@ -445,7 +485,7 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
       return Response.json({ error: "Invalid noteId encoding" }, { status: 400 });
     }
 
-    if (segments.length === 1) {
+    if (method === "POST" && segments.length === 1) {
       const result = openOrFocusStickyWindow(noteId);
       return Response.json({ ok: true, noteId, ...result });
     }
@@ -455,7 +495,7 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
       return Response.json({ error: "Sticky window not found" }, { status: 404 });
     }
 
-    if (segments.length === 2 && segments[1] === "always-on-top") {
+    if (method === "POST" && segments.length === 2 && segments[1] === "always-on-top") {
       const body = await readJsonBody(req);
       const nextAlwaysOnTop =
         typeof body?.["alwaysOnTop"] === "boolean" ? body["alwaysOnTop"] : !entry.alwaysOnTop;
@@ -464,7 +504,27 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
       return Response.json({ alwaysOnTop: nextAlwaysOnTop });
     }
 
-    if (segments.length === 2 && segments[1] === "close") {
+    if (segments.length === 2 && segments[1] === "frame") {
+      if (method === "GET") {
+        return Response.json(entry.window.getFrame());
+      }
+      const body = await readJsonBody(req);
+      const current = entry.window.getFrame();
+      const width = Math.max(
+        260,
+        Math.round(typeof body?.["width"] === "number" ? body["width"] : current.width),
+      );
+      const height = Math.max(
+        280,
+        Math.round(typeof body?.["height"] === "number" ? body["height"] : current.height),
+      );
+      const x = Math.round(typeof body?.["x"] === "number" ? body["x"] : current.x);
+      const y = Math.round(typeof body?.["y"] === "number" ? body["y"] : current.y);
+      entry.window.setFrame(x, y, width, height);
+      return Response.json({ x, y, width, height });
+    }
+
+    if (method === "POST" && segments.length === 2 && segments[1] === "close") {
       stickyWindows.delete(noteId);
       entry.window.close();
       return Response.json({ ok: true, noteId });
@@ -511,6 +571,8 @@ pillWindow = new BrowserWindow({
 });
 pillWindow.setAlwaysOnTop(true);
 pillWindow.setVisibleOnAllWorkspaces(true);
+hideFromWindowsTaskbar(pillWindow.ptr);
+setTimeout(() => hideFromWindowsTaskbar(pillWindow.ptr), 150);
 
 mainWindow.on("close", () => {
   isShuttingDown = true;

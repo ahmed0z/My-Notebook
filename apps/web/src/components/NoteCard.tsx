@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { NoteDto, SpaceDto } from '@notebook/shared';
-import { Pin, Palette, Archive, Trash2, Folder, FolderInput, ChevronRight, StickyNote, Users } from 'lucide-react';
+import { Pin, Palette, Archive, Trash2, Folder, FolderInput, ChevronRight, Users } from 'lucide-react';
 import { ColorPicker } from './ColorPicker';
 import { getNoteCardBackgrounds, isDarkColorHex } from '../utils/noteColor';
 import { getSpaceDotColor } from './SpaceSelector';
 import { useConfirmDialog } from '../context/ConfirmContext';
-import { useDesktopPillPin } from '../api/desktop';
 
 export function formatRelativeTime(isoDate: string): string {
   if (!isoDate) return '';
@@ -59,7 +58,6 @@ export const NoteCard: React.FC<NoteCardProps> = ({
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showSpacePicker, setShowSpacePicker] = useState(false);
   const { confirm, confirmDialogElement } = useConfirmDialog();
-  const { isDesktop, isPinnedToPill, togglePinToPill } = useDesktopPillPin(note.id);
 
   const { light: lightCardBg, dark: darkCardBg } = getNoteCardBackgrounds(note.color);
   const isLightDarkBg = isDarkColorHex(lightCardBg);
@@ -416,25 +414,6 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                 </>
               )}
             </div>
-          )}
-
-          {isDesktop && (
-            <button
-              type="button"
-              title={isPinnedToPill ? 'Unpin from floating pill' : 'Pin to floating pill'}
-              aria-label={isPinnedToPill ? 'Unpin from floating pill' : 'Pin to floating pill'}
-              onClick={(e) => {
-                e.stopPropagation();
-                void togglePinToPill();
-              }}
-              className={`flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-black/5 focus-visible:opacity-100 dark:hover:bg-white/10 ${
-                isPinnedToPill
-                  ? 'text-[var(--accent)]'
-                  : 'text-stone-700 hover:text-stone-900 dark:text-stone-200 dark:hover:text-white'
-              }`}
-            >
-              <StickyNote className="w-3.5 h-3.5" />
-            </button>
           )}
 
           {isOwner && (

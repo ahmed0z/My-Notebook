@@ -214,6 +214,24 @@ export const DesktopApi = {
     );
   },
 
+  async getStickyFrame(
+    noteId: string,
+  ): Promise<{ x: number; y: number; width: number; height: number }> {
+    return desktopFetchJson(`/__desktop/sticky/${encodeURIComponent(noteId)}/frame`, {
+      method: 'GET',
+    });
+  },
+
+  async setStickyFrame(
+    noteId: string,
+    frame: { x?: number; y?: number; width?: number; height?: number },
+  ): Promise<{ x: number; y: number; width: number; height: number }> {
+    return desktopFetchJson(`/__desktop/sticky/${encodeURIComponent(noteId)}/frame`, {
+      method: 'POST',
+      body: JSON.stringify(frame),
+    });
+  },
+
   async closeStickyNote(noteId: string): Promise<void> {
     await desktopFetchJson(`/__desktop/sticky/${encodeURIComponent(noteId)}/close`, {
       method: 'POST',

@@ -70,15 +70,27 @@ describe('StickyNoteView', () => {
     expect(screen.queryByRole('button', { name: /all notes/i })).not.toBeInTheDocument();
   });
 
-  it('toggles Always on top via DesktopApi.setStickyAlwaysOnTop(noteId, !current)', async () => {
+  it('toggles Always on top inside the 3-dots Note options menu via DesktopApi.setStickyAlwaysOnTop', async () => {
     renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
 
-    const pinBtn = await screen.findByRole('button', { name: /always on top/i });
-    fireEvent.click(pinBtn);
+    const optionsBtn = await screen.findByRole('button', { name: /note options/i });
+    fireEvent.click(optionsBtn);
+
+    const alwaysOnTopSwitch = await screen.findByRole('switch', { name: /always on top/i });
+    fireEvent.click(alwaysOnTopSwitch);
 
     await waitFor(() => {
       expect(DesktopApi.setStickyAlwaysOnTop).toHaveBeenCalledWith('sticky-note-1', false);
     });
+  });
+
+  it('renders 8-way resize handles and scaled content container', async () => {
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+
+    await screen.findByDisplayValue('Sticky Scratchpad');
+    expect(screen.getByTestId('sticky-scaled-content')).toBeInTheDocument();
+    expect(screen.getByTestId('sticky-resize-se')).toBeInTheDocument();
+    expect(screen.getByTestId('sticky-resize-nw')).toBeInTheDocument();
   });
 
   it('closes sticky window when close button is clicked', async () => {
