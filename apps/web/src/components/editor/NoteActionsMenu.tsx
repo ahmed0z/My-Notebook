@@ -13,10 +13,13 @@ import {
   Maximize2,
   PanelRight,
   Layers,
-  Share2
+  Share2,
+  ALargeSmall,
+  Palette
 } from 'lucide-react';
 import { useConfirmDialog } from '../../context/ConfirmContext';
 import { useDesktopPillPin } from '../../api/desktop';
+import { KEEP_COLORS } from '../ColorPicker';
 
 export interface NoteActionsMenuProps {
   note: NoteDto;
@@ -30,6 +33,10 @@ export interface NoteActionsMenuProps {
   isStickyMode?: boolean;
   alwaysOnTop?: boolean;
   onToggleAlwaysOnTop?: () => void;
+  onToggleFormattingBar?: () => void;
+  isFormattingBarOpen?: boolean;
+  onSelectColor?: (hex: string) => void;
+  selectedColor?: string;
 }
 
 export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
@@ -43,9 +50,14 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
   onToggleFullWidth,
   isStickyMode = false,
   alwaysOnTop = false,
-  onToggleAlwaysOnTop
+  onToggleAlwaysOnTop,
+  onToggleFormattingBar,
+  isFormattingBarOpen = false,
+  onSelectColor,
+  selectedColor
 }) => {
   const isOwner = !note.accessLevel || note.accessLevel === 'owner';
+  const isViewOnly = note.accessLevel === 'view';
   const [isOpen, setIsOpen] = useState(false);
   const [showFolderSubmenu, setShowFolderSubmenu] = useState(false);
   const { confirm, confirmDialogElement } = useConfirmDialog();
@@ -110,7 +122,7 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
     onArchiveToggle();
   };
 
-  if (!isOwner && !onToggleFullWidth && !isDesktop) {
+  if (!isOwner && !onToggleFullWidth && !isDesktop && !isStickyMode) {
     return null;
   }
 
@@ -145,7 +157,7 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
           {!showFolderSubmenu ? (
             <>
               {/* Notion-style Full Width Toggle */}
-              {onToggleFullWidth && (
+              {!isStickyMode && onToggleFullWidth && (
                 <>
                   <div
                     role="button"
@@ -183,6 +195,87 @@ export const NoteActionsMenu: React.FC<NoteActionsMenuProps> = ({
                       />
                     </button>
                   </div>
+                  <div className="h-px bg-stone-100 dark:bg-stone-800 my-1" />
+                </>
+              )}
+
+              {/* Sticky Mode: Text Formatting & Color Palette */}
+              {isStickyMode && !isViewOnly && (
+                <>
+                  {onToggleFormattingBar && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onToggleFormattingBar();
+                        setIsOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800/80 transition text-left"
+                    >
+                      <div className="flex items-center gap-2">
+                        <ALargeSmall
+                          className={`w-4 h-4 shrink-0 ${
+                            isFormattingBarOpen
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-stone-500'
+                          }`}
+                        />
+                        <span>Text formatting</span>
+                      </div>
+                      {isFormattingBarOpen && (
+                        <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
+                      )}
+                    </button>
+                  )}
+
+                  {onSelectColor && (
+                    <div
+                      data-testid="sticky-menu-color-palette"
+                      className="px-2.5 py-2 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-stone-500 dark:text-stone-400">
+                        <Palette className="w-3.5 h-3.5 shrink-0" />
+                        <span>Color</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {KEEP_COLORS.map((c) => {
+                          const isSelected =
+                            (selectedColor || note.color || '#ffffff').toLowerCase() ===
+                            c.hex.toLowerCase();
+                          return (
+                            <button
+                              key={c.hex}
+                              type="button"
+                              title={c.name}
+                              aria-label={c.name}
+                              aria-pressed={isSelected}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectColor(c.hex);
+                                setIsOpen(false);
+                              }}
+                              className={`w-5 h-5 rounded-full flex items-center justify-center transition-transform hover:scale-110 ${
+                                isSelected
+                                  ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-stone-900'
+                                  : 'border border-white/20'
+                              }`}
+                              style={{ backgroundColor: c.hex }}
+                            >
+                              {isSelected && (
+                                <Check
+                                  className={`w-2.5 h-2.5 stroke-[3] ${
+                                    c.hex.toLowerCase() === '#2c2c2e'
+                                      ? 'text-white'
+                                      : 'text-stone-900'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                   <div className="h-px bg-stone-100 dark:bg-stone-800 my-1" />
                 </>
               )}

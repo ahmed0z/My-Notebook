@@ -2989,9 +2989,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   };
 
   const { isDark } = useTheme();
+  const effectiveIsDark = isStickyMode ? true : isDark;
   const noteCardBackgrounds = getNoteCardBackgrounds(note.color);
-  const modalBg = isDark ? noteCardBackgrounds.dark : noteCardBackgrounds.light;
-  const isLightDarkBg = !isDark && isDarkColorHex(modalBg);
+  const modalBg = effectiveIsDark ? noteCardBackgrounds.dark : noteCardBackgrounds.light;
+  const isLightDarkBg = !effectiveIsDark && isDarkColorHex(modalBg);
   const noteSpace = spacesList.find(s => s.id === note.spaceId);
   const noteMetrics = computeNoteMetrics(blocks);
   const outgoingMentions = noteMetrics.outgoingMentions;
@@ -3000,7 +3001,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     note.color.toLowerCase() !== '#ffffff' &&
     note.color.toLowerCase() !== '#fff'
   );
-  const paperBg = isDark
+  const paperBg = effectiveIsDark
     ? isColoredNote
       ? `color-mix(in srgb, ${modalBg} 18%, var(--solid))`
       : 'var(--solid)'
@@ -3011,7 +3012,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       {/* Modal / Page Header */}
       <div
         style={isStickyMode ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : undefined}
-        className="flex shrink-0 items-center justify-between border-b border-notebook-line px-4 py-3 transition-colors sm:px-8"
+        className={`relative z-10 flex shrink-0 items-center justify-between border-b border-notebook-line transition-colors ${
+          isStickyMode ? 'px-3 py-2' : 'px-4 py-3 sm:px-8'
+        }`}
       >
         <div className="flex items-center flex-1 min-w-0 mr-2 gap-1.5">
           {/* Button to toggle master sidebar */}
@@ -3042,9 +3045,26 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           )}
 
           {isStickyMode && (
-            <span className="text-xs font-medium text-notebook-muted truncate select-none">
-              Sticky Note
-            </span>
+            <div className="flex items-center flex-1 min-w-0 gap-2">
+              <span
+                data-testid="sticky-header-color-dot"
+                className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
+                style={{ backgroundColor: note.color || '#ffffff' }}
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                aria-label="Sticky note title"
+                value={note.title}
+                placeholder="Untitled"
+                readOnly={isViewOnly}
+                style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+                onChange={(e) => {
+                  if (!isViewOnly) handleTitleChange(e.target.value);
+                }}
+                className="flex-1 min-w-0 bg-transparent border-none text-sm font-semibold text-white placeholder:text-white/40 focus:outline-none truncate"
+              />
+            </div>
           )}
 
           {/* Notion-style Breadcrumb in embedded mode */}
@@ -3066,7 +3086,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           style={isStickyMode ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
           className="flex items-center gap-1 sm:gap-1.5 ml-2"
         >
-          {!isViewOnly && (
+          {!isStickyMode && !isViewOnly && (
             <button
               type="button"
               data-testid="formatting-bar-toggle"
@@ -3085,7 +3105,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             </button>
           )}
 
-          {isOwner && (
+          {!isStickyMode && isOwner && (
             <button
               type="button"
               onClick={() => setShareModalOpen(true)}
@@ -3102,7 +3122,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             </button>
           )}
 
-          {isOwner && (
+          {!isStickyMode && isOwner && (
             <button
               type="button"
               onClick={handlePinToggle}
@@ -3115,7 +3135,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           )}
 
           {/* Color Palette */}
-          {!isViewOnly && (
+          {!isStickyMode && !isViewOnly && (
             <div className="relative">
               <button
                 type="button"
@@ -3156,6 +3176,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             isStickyMode={isStickyMode}
             alwaysOnTop={alwaysOnTop}
             onToggleAlwaysOnTop={onToggleAlwaysOnTop}
+            onToggleFormattingBar={isStickyMode && !isViewOnly ? () => setIsFormattingBarOpen((prev) => !prev) : undefined}
+            isFormattingBarOpen={isFormattingBarOpen}
+            onSelectColor={isStickyMode && !isViewOnly ? handleColorChange : undefined}
+            selectedColor={note.color}
           />
 
           {!isStickyMode && (
@@ -3214,16 +3238,32 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         >
           <div
             data-testid="note-content-column"
-            className={`flex-1 flex flex-col w-full pt-6 pb-20 transition-all duration-300 ease-in-out ${
-              isFullWidth
-                ? 'w-full max-w-full px-8 sm:px-12 md:px-16'
-                : 'max-w-4xl mx-auto px-4 sm:px-8'
+            className={`flex-1 flex flex-col w-full transition-all duration-300 ease-in-out ${
+              isStickyMode
+                ? 'pt-2 pb-10 px-3.5'
+                : isFullWidth
+                ? 'pt-6 pb-20 w-full max-w-full px-8 sm:px-12 md:px-16'
+                : 'pt-6 pb-20 max-w-4xl mx-auto px-4 sm:px-8'
             }`}
           >
             <div className="edwrap flex-1 flex flex-col">
               <div className="min-w-0 flex-1 flex flex-col">
                 <article className="paper relative flex-1 flex flex-col transition-colors duration-300">
-                  {/* Hero header inside .paper */}
+                  {isStickyMode && !isOwner && (
+                    <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+                      <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-medium text-white/90">
+                        {isViewOnly ? 'View only' : 'Can edit'}
+                      </span>
+                      {(note.ownerName || note.ownerEmail) && (
+                        <span className="text-white/60">
+                          Shared by {note.ownerName || note.ownerEmail}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Hero header inside .paper (omitted in sticky mode) */}
+                  {!isStickyMode && (
                   <div className="hero mb-4 pt-1 pb-1">
                     <input
                       type="text"
@@ -3393,6 +3433,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                       <span>{formatEditedAgo(note.updatedAt)}</span>
                     </div>
                   </div>
+                  )}
 
                   {dailyIsoDate && !blocks.some((b) => b.type === 'task_table') && dueTasks.length > 0 && (
                     <div
@@ -3935,15 +3976,35 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       <div
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
-        style={{ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties}
-        className={`animate-note-enter absolute inset-0 z-30 m-auto pointer-events-auto flex flex-col overflow-hidden note-glass-body transition-[width,height,max-width,border-radius,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+        style={
           isStickyMode
-            ? 'w-full h-full max-w-none rounded-none border-0 shadow-none'
+            ? ({ '--note-modal-bg': '#0b0d14' } as React.CSSProperties)
+            : ({ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties)
+        }
+        className={`animate-note-enter absolute inset-0 z-30 m-auto pointer-events-auto flex flex-col overflow-hidden transition-[width,height,max-width,border-radius,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          isStickyMode
+            ? 'dark sticky-obsidian-shell w-full h-full max-w-none rounded-[22px] shadow-2xl'
             : isMaxOrEmbedded
-            ? 'w-full h-full max-w-none rounded-none md:w-[calc(100%-0.75rem)] md:h-[calc(100%-0.75rem)] md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)]'
-            : 'h-[90vh] w-[calc(100%-1.5rem)] max-w-4xl rounded-2xl border border-notebook-line shadow-2xl'
-        } ${isLightDarkBg ? 'dark' : ''}`}
+            ? 'note-glass-body w-full h-full max-w-none rounded-none md:w-[calc(100%-0.75rem)] md:h-[calc(100%-0.75rem)] md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)]'
+            : 'note-glass-body h-[90vh] w-[calc(100%-1.5rem)] max-w-4xl rounded-2xl border border-notebook-line shadow-2xl'
+        } ${!isStickyMode && isLightDarkBg ? 'dark' : ''}`}
       >
+        {isStickyMode && (
+          <>
+            <div
+              aria-hidden="true"
+              className="glow pointer-events-none absolute inset-0 rounded-[22px]"
+              style={{
+                background: `radial-gradient(420px 240px at 14% 0%, color-mix(in srgb, ${isColoredNote ? note.color : '#8cc8ff'} 22%, transparent), transparent 70%), radial-gradient(380px 240px at 88% 100%, color-mix(in srgb, ${isColoredNote ? note.color : '#38bdf8'} 16%, transparent), transparent 72%)`,
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="sheen pointer-events-none absolute inset-0 rounded-[22px]"
+              style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.12)' }}
+            />
+          </>
+        )}
         {dialogContent}
       </div>
     </div>

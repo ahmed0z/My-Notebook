@@ -24,7 +24,7 @@ const RESIZE_HANDLES: Array<{ dir: ResizeDir; className: string }> = [
 
 function computeStickyScale(width: number, height: number): number {
   const ratio = Math.min(width / 420, height / 480);
-  return Math.max(0.84, Math.min(1.18, Number.isFinite(ratio) ? ratio : 1));
+  return Math.max(0.72, Math.min(1.12, Number.isFinite(ratio) ? ratio : 1));
 }
 
 /**
@@ -153,7 +153,7 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
 
   if (loading) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-[var(--bg)] text-[var(--ink)]">
+      <div className="dark h-screen w-screen flex items-center justify-center bg-[#0b0d14] text-[#f4f5f8]">
         <Loader2 className="w-6 h-6 animate-spin" />
       </div>
     );
@@ -161,7 +161,7 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
 
   if (error || !note) {
     return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center gap-3 bg-[var(--bg)] text-[var(--ink)] p-4 text-center">
+      <div className="dark h-screen w-screen flex flex-col items-center justify-center gap-3 bg-[#0b0d14] text-[#f4f5f8] p-4 text-center">
         <p className="text-sm font-medium">{error || 'Note not found'}</p>
         <button
           type="button"
@@ -187,14 +187,14 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
   );
 
   return (
-    <div className="h-screen w-screen relative overflow-hidden bg-[var(--bg)] text-[var(--ink)]">
+    <div className="dark h-screen w-screen relative overflow-hidden bg-[#0b0d14] text-[#f4f5f8]">
       <div
         data-testid="sticky-scaled-content"
-        className="w-full h-full flex flex-col overflow-hidden"
+        data-sticky-scale={scale.toFixed(2)}
+        className="sticky-scaled-content relative h-screen w-screen flex flex-col overflow-hidden"
         style={
           {
-            '--sticky-scale': String(scale),
-            fontSize: `${Math.round(14 * scale)}px`,
+            '--sticky-scale': scale.toFixed(2),
           } as React.CSSProperties
         }
       >

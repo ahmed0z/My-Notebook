@@ -49,25 +49,110 @@ describe('StickyNoteView', () => {
     vi.spyOn(ApiClient, 'getSpaces').mockResolvedValue([]);
     vi.spyOn(ApiClient, 'getNotes').mockResolvedValue([sampleNote]);
     vi.spyOn(ApiClient, 'getBacklinks').mockResolvedValue([]);
+    vi.spyOn(ApiClient, 'updateNote').mockResolvedValue(sampleNote);
     vi.spyOn(DesktopApi, 'setStickyAlwaysOnTop').mockResolvedValue({ alwaysOnTop: false });
     vi.spyOn(DesktopApi, 'closeStickyNote').mockResolvedValue(undefined);
   });
 
-  it('renders note title, block editor body, and note options without SideMenu, Header, or MobileTabBar', async () => {
+  it('renders compact sticky header [color dot] [title] [3-dots] [close] without duplicate body title or main chrome', async () => {
     renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
 
-    await waitFor(() => {
-      expect(screen.getByDisplayValue('Sticky Scratchpad')).toBeInTheDocument();
-    });
+    const headerTitle = await screen.findByRole('textbox', { name: /sticky note title/i });
+    expect(headerTitle).toHaveValue('Sticky Scratchpad');
+    expect(screen.getByTestId('sticky-header-color-dot')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Note title' })).not.toBeInTheDocument();
 
     const textbox = await screen.findByRole('textbox', { name: /text block content/i });
     expect(textbox).toHaveAttribute('data-value', 'Remember to ship Task 3');
     expect(screen.getByRole('button', { name: /note options/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /close sticky note/i })).toBeInTheDocument();
+
+    // Separate header buttons should not clutter the sticky header bar
+    expect(screen.queryByTestId('formatting-bar-toggle')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /change color/i })).not.toBeInTheDocument();
 
     // Ensure main app chrome is absent
     expect(screen.queryByTestId('side-menu')).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: /mobile/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /all notes/i })).not.toBeInTheDocument();
+  });
+
+  it('edits header title and persists via ApiClient.updateNote', async () => {
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+
+    const headerTitle = await screen.findByRole('textbox', { name: /sticky note title/i });
+    fireEvent.change(headerTitle, { target: { value: 'Updated Sticky Title' } });
+
+    await waitFor(
+      () => {
+        expect(ApiClient.updateNote).toHaveBeenCalledWith('sticky-note-1', {
+          title: 'Updated Sticky Title',
+        });
+      },
+      { timeout: 2000 }
+    );
+  });
+
+  it('keeps header title readOnly and hides Formatting and Color in NoteActionsMenu when accessLevel is view', async () => {
+    vi.spyOn(ApiClient, 'getNote').mockResolvedValue({
+      ...sampleNote,
+      accessLevel: 'view',
+    });
+
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+
+    const headerTitle = await screen.findByRole('textbox', { name: /sticky note title/i });
+    expect(headerTitle).toHaveAttribute('readonly');
+    expect(screen.getByText('View only')).toBeInTheDocument();
+
+    const optionsBtn = await screen.findByLabelText(/note options/i);
+    fireEvent.click(optionsBtn);
+
+    expect(screen.queryByText(/text formatting/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sticky-menu-color-palette')).not.toBeInTheDocument();
+  }, 15000);
+
+  it('exposes Text formatting and Color palette inside NoteActionsMenu in sticky mode', async () => {
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+
+    const optionsBtn = await screen.findByLabelText(/note options/i);
+    fireEvent.click(optionsBtn);
+
+    const formattingBtn = await screen.findByText(/text formatting/i);
+    fireEvent.click(formattingBtn);
+    expect(screen.getByTestId('formatting-bar')).toBeInTheDocument();
+
+    // Re-open menu and pick a color swatch
+    fireEvent.click(optionsBtn);
+    const palette = await screen.findByTestId('sticky-menu-color-palette');
+    expect(palette).toBeInTheDocument();
+
+    const mintBtn = screen.getByLabelText('Mint');
+    fireEvent.click(mintBtn);
+
+    await waitFor(() => {
+      expect(ApiClient.updateNote).toHaveBeenCalledWith('sticky-note-1', {
+        color: '#e2f6d3',
+      });
+    });
+  }, 15000);
+
+  it('updates --sticky-scale down toward 0.72 on 300x340 resize and forces dark class on sticky shell', async () => {
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 300 });
+    Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 340 });
+
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+
+    await screen.findByRole('textbox', { name: /sticky note title/i });
+
+    fireEvent(window, new Event('resize'));
+
+    const scaled = screen.getByTestId('sticky-scaled-content');
+    expect(scaled).toHaveAttribute('data-sticky-scale', '0.72');
+    expect(scaled.style.getPropertyValue('--sticky-scale')).toBe('0.72');
+
+    const dialog = screen.getByTestId('block-editor-modal-dialog');
+    expect(dialog.className).toContain('dark');
   });
 
   it('toggles Always on top inside the 3-dots Note options menu via DesktopApi.setStickyAlwaysOnTop', async () => {

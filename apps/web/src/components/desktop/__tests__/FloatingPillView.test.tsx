@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { NoteDto } from '@notebook/shared';
+import { NoteDto, DueTaskItemDto } from '@notebook/shared';
 import { FloatingPillView } from '../FloatingPillView';
 import { DesktopApi, DesktopPillConfig, DesktopEvent } from '../../../api/desktop';
 import { ApiClient } from '../../../api/client';
@@ -73,6 +73,7 @@ describe('FloatingPillView', () => {
     });
     vi.spyOn(DesktopApi, 'subscribeDesktopEvents').mockImplementation(() => () => {});
     vi.spyOn(ApiClient, 'getNotes').mockResolvedValue(sampleNotes);
+    vi.spyOn(ApiClient, 'getDueTasks').mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -446,5 +447,109 @@ describe('FloatingPillView', () => {
 
     expect(pillPanel.className).toContain('opacity-100');
     expect(DesktopApi.closePill).not.toHaveBeenCalled();
+  });
+
+  it('renders Nova Island 408px shell with 4-layer glass stack (.clip, .tint, .glow, .sheen)', async () => {
+    render(<FloatingPillView />);
+
+    await screen.findByRole('button', { name: 'Grocery List' });
+    const pillPanel = screen.getByTestId('floating-pill-panel');
+    expect(pillPanel.className).toContain('w-[408px]');
+    expect(pillPanel.querySelector('[data-testid="nova-glass-clip"]')).toBeInTheDocument();
+    expect(pillPanel.querySelector('[data-testid="nova-glass-tint"]')).toBeInTheDocument();
+    expect(pillPanel.querySelector('[data-testid="nova-glass-glow"]')).toBeInTheDocument();
+    expect(pillPanel.querySelector('[data-testid="nova-glass-sheen"]')).toBeInTheDocument();
+  });
+
+  it('renders 3-zone top bar with NoteBook Home pill, Pinned/Due segmented tabs, and live clock & date', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 14, 10, 24, 0));
+
+    await act(async () => {
+      render(<FloatingPillView />);
+      await Promise.resolve();
+    });
+
+    const homeBtn = screen.getByRole('button', { name: /home/i });
+    expect(homeBtn).toHaveTextContent('NoteBook');
+
+    const pinnedTab = screen.getByRole('tab', { name: /pinned/i });
+    const dueTab = screen.getByRole('tab', { name: /due/i });
+    expect(pinnedTab).toHaveAttribute('aria-selected', 'true');
+    expect(dueTab).toHaveAttribute('aria-selected', 'false');
+    // Active tab shows label; inactive tab shows icon only
+    expect(pinnedTab).toHaveTextContent('Pinned');
+    expect(dueTab.textContent?.trim()).toBe('');
+
+    expect(screen.getByTestId('nova-clock-time')).toHaveTextContent(/10:24\s*AM/i);
+    expect(screen.getByTestId('nova-clock-date')).toHaveTextContent(/Mon,\s*Dec\s*14/i);
+
+    // Advance 30s+ and verify clock updates
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByTestId('nova-clock-time')).toHaveTextContent(/10:25\s*AM/i);
+  });
+
+  it('shows Due badge dot when open tasks exist, switches to Due tab, opens sticky note on click, and handles empty/error states', async () => {
+    const dueTasks: DueTaskItemDto[] = [
+      {
+        noteId: 'note-1',
+        noteTitle: 'Grocery List',
+        blockId: 'blk-1',
+        rowId: 'row-1',
+        checked: false,
+        columns: ['Task', 'Due'],
+        cells: ['Buy oat milk', '2026-12-14'],
+        dueDate: '2026-12-14',
+      },
+      {
+        noteId: 'note-2',
+        noteTitle: 'Project Ideas',
+        blockId: 'blk-2',
+        rowId: 'row-2',
+        checked: true,
+        columns: ['Task', 'Due'],
+        cells: [''],
+        dueDate: '2026-12-14',
+      },
+    ];
+    vi.spyOn(ApiClient, 'getDueTasks').mockResolvedValue(dueTasks);
+
+    render(<FloatingPillView />);
+
+    await screen.findByRole('button', { name: 'Grocery List' });
+
+    // Blue notification dot on Due tab when open tasks exist
+    expect(screen.getByTestId('due-badge-dot')).toBeInTheDocument();
+
+    // Switch to Due tab
+    const dueTab = screen.getByRole('tab', { name: /due/i });
+    fireEvent.click(dueTab);
+
+    expect(dueTab).toHaveAttribute('aria-selected', 'true');
+    expect(dueTab).toHaveTextContent('Due');
+
+    const taskBtn1 = await screen.findByRole('button', { name: /Buy oat milk/i });
+    expect(taskBtn1).toHaveTextContent('Grocery List');
+
+    const taskBtn2 = screen.getByRole('button', { name: /Untitled task/i });
+    expect(taskBtn2).toHaveTextContent('Project Ideas');
+
+    fireEvent.click(taskBtn1);
+    expect(DesktopApi.openStickyNote).toHaveBeenCalledWith('note-1');
+  });
+
+  it('renders clean empty state on Due tab when 0 tasks are due and keeps Pinned notes working if getDueTasks fails', async () => {
+    vi.spyOn(ApiClient, 'getDueTasks').mockRejectedValue(new Error('Tasks unavailable'));
+
+    render(<FloatingPillView />);
+
+    const note1Btn = await screen.findByRole('button', { name: 'Grocery List' });
+    expect(note1Btn).toBeInTheDocument();
+    expect(screen.queryByTestId('due-badge-dot')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /due/i }));
+    expect(await screen.findByText(/no tasks due today/i)).toBeInTheDocument();
   });
 });
