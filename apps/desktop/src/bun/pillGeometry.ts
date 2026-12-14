@@ -7,12 +7,12 @@ export interface Rect {
   height: number;
 }
 
-export const PILL_WINDOW_WIDTH_PX = 436;
-export const EXPANDED_ISLAND_WIDTH_PX = 408;
+export const PILL_WINDOW_WIDTH_PX = 336;
+export const EXPANDED_ISLAND_WIDTH_PX = 288;
 export const EXPANDED_ISLAND_EDGE_INSET_PX = 0;
 
 /**
- * Computes the fixed-width (436px) pill window frame docked flush to the configured screen edge.
+ * Computes the fixed-width (336px) pill window frame docked flush to the configured screen edge.
  */
 export function computeFixedPillWindowFrame(config: DesktopPillConfig, workArea: Rect): Rect {
   const width = PILL_WINDOW_WIDTH_PX;
@@ -55,7 +55,7 @@ export function computeEdgeTriggerRect(config: DesktopPillConfig, windowRect: Re
 }
 
 /**
- * Computes the expanded shelf hit-test rect covering the flush 408px edge drawer.
+ * Computes the expanded shelf hit-test rect covering the flush 288px edge drawer.
  */
 export function computeExpandedIslandRect(config: DesktopPillConfig, windowRect: Rect): Rect {
   const scale = getWindowScale(windowRect);

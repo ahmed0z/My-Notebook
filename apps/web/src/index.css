@@ -12,7 +12,9 @@ body {
 }
 
 html.pill-mode,
-html.pill-mode body {
+html.pill-mode body,
+html.sticky-mode,
+html.sticky-mode body {
   background: transparent !important;
   background-color: transparent !important;
   background-image: none !important;

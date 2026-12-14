@@ -609,12 +609,13 @@ function openOrFocusStickyWindow(noteId: string): { alwaysOnTop: boolean; focuse
     title: "NoteBook Sticky",
     url: `${appUrl}?desktopMode=sticky&noteId=${encodeURIComponent(noteId)}`,
     frame: { x, y, width, height },
-    titleBarStyle: "hidden",
+    titleBarStyle: "hiddenInset",
+    transparent: true,
     styleMask: {
       Borderless: false,
-      Titled: false,
+      Titled: true,
       Closable: true,
-      Miniaturizable: false,
+      Miniaturizable: true,
       Resizable: true,
     },
   });
@@ -750,6 +751,20 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
       const y = Math.round(typeof body?.["y"] === "number" ? body["y"] : current.y);
       entry.window.setFrame(x, y, width, height);
       return Response.json({ x, y, width, height });
+    }
+
+    if (method === "POST" && segments.length === 2 && segments[1] === "minimize") {
+      entry.window.minimize();
+      return Response.json({ ok: true, noteId });
+    }
+
+    if (method === "POST" && segments.length === 2 && segments[1] === "maximize") {
+      if (entry.window.isMaximized()) {
+        entry.window.unmaximize();
+      } else {
+        entry.window.maximize();
+      }
+      return Response.json({ maximized: entry.window.isMaximized() });
     }
 
     if (method === "POST" && segments.length === 2 && segments[1] === "close") {

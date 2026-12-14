@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, Maximize2, Minimize2, Minus, X } from 'lucide-react';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { DesktopApi } from '../../api/desktop';
@@ -37,11 +37,13 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [alwaysOnTop, setAlwaysOnTop] = useState(true);
+  const [isMaximized, setIsMaximized] = useState(false);
   const [scale, setScale] = useState(() =>
     typeof window !== 'undefined'
       ? computeStickyScale(window.innerWidth || 420, window.innerHeight || 480)
       : 1,
   );
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const resizeRafRef = useRef<number | null>(null);
 
   const loadNoteData = useCallback(async () => {
@@ -68,12 +70,49 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
   }, [loadNoteData]);
 
   useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    html.classList.add('sticky-mode');
+    html.style.background = 'transparent';
+    html.style.backgroundColor = 'transparent';
+    body.style.background = 'transparent';
+    body.style.backgroundColor = 'transparent';
+    return () => {
+      html.classList.remove('sticky-mode');
+      html.style.background = '';
+      html.style.backgroundColor = '';
+      body.style.background = '';
+      body.style.backgroundColor = '';
+    };
+  }, []);
+
+  useEffect(() => {
+    const updateScale = (width: number, height: number) => {
+      setScale(computeStickyScale(width || 420, height || 480));
+    };
     const handleResize = () => {
-      setScale(computeStickyScale(window.innerWidth || 420, window.innerHeight || 480));
+      updateScale(window.innerWidth || 420, window.innerHeight || 480);
     };
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      observer = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) {
+          updateScale(width, height);
+        }
+      });
+      observer.observe(containerRef.current);
+    }
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      observer?.disconnect();
+    };
+  }, [loading]);
 
   const handleToggleAlwaysOnTop = async () => {
     const next = !alwaysOnTop;
@@ -82,6 +121,21 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
       setAlwaysOnTop(res.alwaysOnTop);
     } catch (err) {
       console.error('Failed to toggle sticky always-on-top', err);
+    }
+  };
+
+  const handleMinimize = () => {
+    void DesktopApi.minimizeStickyNote(noteId).catch((err) => {
+      console.error('Failed to minimize sticky note', err);
+    });
+  };
+
+  const handleToggleMaximize = async () => {
+    try {
+      const res = await DesktopApi.toggleMaximizeStickyNote(noteId);
+      setIsMaximized(res.maximized);
+    } catch (err) {
+      console.error('Failed to toggle sticky maximize', err);
     }
   };
 
@@ -153,41 +207,78 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
 
   if (loading) {
     return (
-      <div className="dark h-screen w-screen flex items-center justify-center bg-[#0b0d14] text-[#f4f5f8]">
-        <Loader2 className="w-6 h-6 animate-spin" />
+      <div
+        ref={containerRef}
+        className="dark h-screen w-screen flex items-center justify-center bg-transparent text-[#f4f5f8]"
+      >
+        <div className="sticky-obsidian-shell p-5">
+          <Loader2 className="w-6 h-6 animate-spin" />
+        </div>
       </div>
     );
   }
 
   if (error || !note) {
     return (
-      <div className="dark h-screen w-screen flex flex-col items-center justify-center gap-3 bg-[#0b0d14] text-[#f4f5f8] p-4 text-center">
-        <p className="text-sm font-medium">{error || 'Note not found'}</p>
-        <button
-          type="button"
-          onClick={handleClose}
-          className="px-3 py-1.5 rounded-xl bg-[var(--accent)] text-[var(--on)] text-xs font-medium"
-        >
-          Close
-        </button>
+      <div
+        ref={containerRef}
+        className="dark h-screen w-screen flex items-center justify-center bg-transparent text-[#f4f5f8] p-4 text-center"
+      >
+        <div className="sticky-obsidian-shell flex flex-col items-center justify-center gap-3 p-5">
+          <p className="text-sm font-medium">{error || 'Note not found'}</p>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="px-3 py-1.5 rounded-xl bg-[var(--accent)] text-[var(--on)] text-xs font-medium"
+          >
+            Close
+          </button>
+        </div>
       </div>
     );
   }
 
   const stickyHeaderControls = (
-    <button
-      type="button"
-      onClick={handleClose}
-      title="Close sticky note"
-      aria-label="Close sticky note"
-      className="rounded-xl p-2 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+    <div
+      className="flex items-center gap-0.5"
+      style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
     >
-      <X className="w-4 h-4" />
-    </button>
+      <button
+        type="button"
+        onClick={handleMinimize}
+        title="Minimize sticky note"
+        aria-label="Minimize sticky note"
+        className="rounded-xl p-1.5 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+      >
+        <Minus className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={() => void handleToggleMaximize()}
+        title={isMaximized ? 'Restore sticky note' : 'Maximize sticky note'}
+        aria-label={isMaximized ? 'Restore sticky note' : 'Maximize sticky note'}
+        className="rounded-xl p-1.5 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+      >
+        {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+      </button>
+      <button
+        type="button"
+        onClick={handleClose}
+        title="Close sticky note"
+        aria-label="Close sticky note"
+        className="rounded-xl p-1.5 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+      >
+        <X className="w-4 h-4" />
+      </button>
+    </div>
   );
 
   return (
-    <div className="dark h-screen w-screen relative overflow-hidden bg-[#0b0d14] text-[#f4f5f8]">
+    <div
+      ref={containerRef}
+      data-testid="sticky-note-root"
+      className="dark h-screen w-screen relative overflow-hidden bg-transparent text-[#f4f5f8]"
+    >
       <div
         data-testid="sticky-scaled-content"
         data-sticky-scale={scale.toFixed(2)}
@@ -206,6 +297,7 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
           stickyHeaderControls={stickyHeaderControls}
           alwaysOnTop={alwaysOnTop}
           onToggleAlwaysOnTop={() => void handleToggleAlwaysOnTop()}
+          onToggleMaximizeSticky={() => void handleToggleMaximize()}
           onClose={handleClose}
           onNoteUpdated={(updated) => setNote((prev) => (prev ? { ...prev, ...updated } : updated))}
           onDeleteNote={async (deletedId) => {

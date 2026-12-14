@@ -84,6 +84,7 @@ interface BlockEditorModalProps {
   stickyHeaderControls?: React.ReactNode;
   alwaysOnTop?: boolean;
   onToggleAlwaysOnTop?: () => void;
+  onToggleMaximizeSticky?: () => void;
   onToggleMasterSidebar?: () => void;
   isMasterSidebarOpen?: boolean;
 }
@@ -254,6 +255,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   stickyHeaderControls,
   alwaysOnTop = false,
   onToggleAlwaysOnTop,
+  onToggleMaximizeSticky,
   onToggleMasterSidebar,
   isMasterSidebarOpen = false
 }) => {
@@ -3011,7 +3013,13 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     <>
       {/* Modal / Page Header */}
       <div
+        data-testid="note-editor-header"
         style={isStickyMode ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : undefined}
+        onDoubleClick={(e) => {
+          if (!isStickyMode || !onToggleMaximizeSticky) return;
+          if ((e.target as HTMLElement).closest('button, input, a, select, textarea')) return;
+          onToggleMaximizeSticky();
+        }}
         className={`relative z-10 flex shrink-0 items-center justify-between border-b border-notebook-line transition-colors ${
           isStickyMode ? 'px-3 py-2' : 'px-4 py-3 sm:px-8'
         }`}

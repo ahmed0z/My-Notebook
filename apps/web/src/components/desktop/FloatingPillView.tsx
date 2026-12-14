@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
 import { CalendarCheck, CheckCircle2, Circle, Pin, Settings, X } from 'lucide-react';
 import { DueTaskItemDto, NoteDto, getTodayIsoDate } from '@notebook/shared';
@@ -388,10 +388,58 @@ export const FloatingPillView: React.FC = () => {
     }
   };
 
-  const noteMap = new Map(notes.map((n) => [n.id, n]));
-  const pinnedNotes = config.pinnedNoteIds
-    .map((id) => noteMap.get(id))
-    .filter((n): n is NoteDto => Boolean(n && !n.isArchived));
+  const pinnedNotes = useMemo(() => {
+    const noteMap = new Map(notes.map((n) => [n.id, n]));
+    return config.pinnedNoteIds
+      .map((id) => noteMap.get(id))
+      .filter((n): n is NoteDto => Boolean(n && !n.isArchived));
+  }, [notes, config.pinnedNoteIds]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setExpanded(false);
+        setHoveredIndex(null);
+        void DesktopApi.closePill().catch(() => {});
+        return;
+      }
+      if (e.key === '1') {
+        setActiveTab('pinned');
+        setHoveredIndex(null);
+        return;
+      }
+      if (e.key === '2') {
+        setActiveTab('due');
+        setHoveredIndex(null);
+        return;
+      }
+      if (activeTab === 'pinned' && pinnedNotes.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setHoveredIndex((prev) =>
+            prev === null ? 0 : (prev + 1) % pinnedNotes.length,
+          );
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setHoveredIndex((prev) =>
+            prev === null ? pinnedNotes.length - 1 : (prev - 1 + pinnedNotes.length) % pinnedNotes.length,
+          );
+        } else if (
+          e.key === 'Enter' &&
+          hoveredIndex !== null &&
+          pinnedNotes[hoveredIndex] &&
+          !(e.target instanceof HTMLButtonElement)
+        ) {
+          e.preventDefault();
+          void DesktopApi.openStickyNote(pinnedNotes[hoveredIndex].id).catch(() => {});
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [expanded, activeTab, hoveredIndex, pinnedNotes]);
 
   const openDueCount = dueTasks.filter((t) => !t.checked).length;
   const isLeft = config.side === 'left';
@@ -454,21 +502,25 @@ export const FloatingPillView: React.FC = () => {
                 }
           }
           style={{ transformOrigin: isLeft ? 'left center' : 'right center' }}
-          className={`relative z-20 w-[408px] ${
+          className={`relative z-20 w-[288px] ${
             isLeft ? 'rounded-r-[28px] border-l-0' : 'rounded-l-[28px] border-r-0'
           } ${expanded ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
         >
           {/* Layer 1: .clip */}
           <div
             data-testid="nova-glass-clip"
-            className="relative flex flex-col p-3.5 overflow-hidden isolation-isolate rounded-[inherit] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.82)]"
+            className="relative flex flex-col p-3 overflow-visible isolation-isolate rounded-[inherit] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88)]"
           >
             {/* Layer 2: .tint */}
             <div
               data-testid="nova-glass-tint"
               aria-hidden="true"
-              style={{ backgroundColor: 'rgba(10, 10, 16, 0.88)' }}
-              className="pointer-events-none absolute inset-0 rounded-[inherit] backdrop-blur-2xl saturate-150"
+              style={{
+                backgroundColor: 'rgba(8, 10, 15, 0.96)',
+                backdropFilter: 'blur(44px) saturate(1.8)',
+                WebkitBackdropFilter: 'blur(44px) saturate(1.8)',
+              }}
+              className="pointer-events-none absolute inset-0 rounded-[inherit] backdrop-blur-[44px] saturate-[1.8]"
             />
 
             {/* Layer 3: .glow */}
@@ -632,7 +684,7 @@ export const FloatingPillView: React.FC = () => {
               >
                 {pinnedNotes.length > 0 ? (
                   <div
-                    className="flex flex-col gap-1.5 w-full max-h-[calc(100vh-130px)] overflow-y-auto overflow-x-hidden py-0.5"
+                    className="flex flex-col gap-1.5 w-full max-h-[calc(100vh-130px)] overflow-y-auto overflow-x-visible px-1 -mx-1 py-0.5"
                     onMouseLeave={() => {
                       setHoveredIndex(null);
                     }}
@@ -672,7 +724,7 @@ export const FloatingPillView: React.FC = () => {
                 className="relative z-10"
               >
                 {dueTasks.length > 0 ? (
-                  <div className="flex flex-col gap-1.5 w-full max-h-[calc(100vh-130px)] overflow-y-auto overflow-x-hidden py-0.5">
+                  <div className="flex flex-col gap-1.5 w-full max-h-[calc(100vh-130px)] overflow-y-auto overflow-x-visible px-1 -mx-1 py-0.5">
                     {dueTasks.map((task) => (
                       <DueTaskRow
                         key={`${task.noteId}:${task.blockId}:${task.rowId}`}

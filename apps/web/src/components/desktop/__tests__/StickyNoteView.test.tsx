@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NoteDto } from '@notebook/shared';
@@ -51,6 +51,8 @@ describe('StickyNoteView', () => {
     vi.spyOn(ApiClient, 'getBacklinks').mockResolvedValue([]);
     vi.spyOn(ApiClient, 'updateNote').mockResolvedValue(sampleNote);
     vi.spyOn(DesktopApi, 'setStickyAlwaysOnTop').mockResolvedValue({ alwaysOnTop: false });
+    vi.spyOn(DesktopApi, 'minimizeStickyNote').mockResolvedValue(undefined);
+    vi.spyOn(DesktopApi, 'toggleMaximizeStickyNote').mockResolvedValue({ maximized: true });
     vi.spyOn(DesktopApi, 'closeStickyNote').mockResolvedValue(undefined);
   });
 
@@ -185,5 +187,60 @@ describe('StickyNoteView', () => {
     fireEvent.click(closeBtn);
 
     expect(DesktopApi.closeStickyNote).toHaveBeenCalledWith('sticky-note-1');
+  });
+
+  it('uses transparent outer wrapper with sticky-mode class and supports minimize, maximize, and header double-click', async () => {
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+
+    const root = await screen.findByTestId('sticky-note-root');
+    expect(root.className).toContain('bg-transparent');
+    expect(document.documentElement.classList.contains('sticky-mode')).toBe(true);
+
+    const minimizeBtn = screen.getByRole('button', { name: /minimize sticky note/i });
+    fireEvent.click(minimizeBtn);
+    expect(DesktopApi.minimizeStickyNote).toHaveBeenCalledWith('sticky-note-1');
+
+    const maximizeBtn = screen.getByRole('button', { name: /maximize sticky note/i });
+    fireEvent.click(maximizeBtn);
+    await waitFor(() => {
+      expect(DesktopApi.toggleMaximizeStickyNote).toHaveBeenCalledWith('sticky-note-1');
+    });
+    expect(await screen.findByRole('button', { name: /restore sticky note/i })).toBeInTheDocument();
+
+    const header = screen.getByTestId('note-editor-header');
+    fireEvent.doubleClick(header);
+    await waitFor(() => {
+      expect(DesktopApi.toggleMaximizeStickyNote).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('automatically updates --sticky-scale via ResizeObserver when container resizes', async () => {
+    let observerCallback: ResizeObserverCallback | null = null;
+    const originalResizeObserver = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        observerCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+      const scaledWrapper = await screen.findByTestId('sticky-scaled-content');
+
+      act(() => {
+        observerCallback?.(
+          [{ contentRect: { width: 320, height: 360 } } as ResizeObserverEntry],
+          {} as ResizeObserver,
+        );
+      });
+
+      expect(scaledWrapper).toHaveAttribute('data-sticky-scale', '0.75');
+    } finally {
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
   });
 });

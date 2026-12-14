@@ -449,14 +449,16 @@ describe('FloatingPillView', () => {
     expect(DesktopApi.closePill).not.toHaveBeenCalled();
   });
 
-  it('renders Nova Island 408px shell with 4-layer glass stack (.clip, .tint, .glow, .sheen)', async () => {
+  it('renders Nova Island 288px shell with 4-layer glass stack (.clip, .tint, .glow, .sheen)', async () => {
     render(<FloatingPillView />);
 
     await screen.findByRole('button', { name: 'Grocery List' });
     const pillPanel = screen.getByTestId('floating-pill-panel');
-    expect(pillPanel.className).toContain('w-[408px]');
+    expect(pillPanel.className).toContain('w-[288px]');
     expect(pillPanel.querySelector('[data-testid="nova-glass-clip"]')).toBeInTheDocument();
-    expect(pillPanel.querySelector('[data-testid="nova-glass-tint"]')).toBeInTheDocument();
+    const tint = pillPanel.querySelector('[data-testid="nova-glass-tint"]');
+    expect(tint).toBeInTheDocument();
+    expect(tint?.className).toContain('backdrop-blur-[44px]');
     expect(pillPanel.querySelector('[data-testid="nova-glass-glow"]')).toBeInTheDocument();
     expect(pillPanel.querySelector('[data-testid="nova-glass-sheen"]')).toBeInTheDocument();
   });
@@ -551,5 +553,39 @@ describe('FloatingPillView', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /due/i }));
     expect(await screen.findByText(/no tasks due today/i)).toBeInTheDocument();
+  });
+
+  it('supports Dynamic Island keyboard navigation (1/2 tab switch, ArrowDown/Enter, Escape)', async () => {
+    let sseCallback: ((event: DesktopEvent) => void) | null = null;
+    vi.spyOn(DesktopApi, 'subscribeDesktopEvents').mockImplementation((cb) => {
+      sseCallback = cb;
+      return () => {};
+    });
+
+    await act(async () => {
+      render(<FloatingPillView />);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    await screen.findByRole('button', { name: 'Grocery List' });
+
+    act(() => {
+      sseCallback?.({ type: 'pill-state', expanded: true });
+    });
+
+    fireEvent.keyDown(window, { key: '2' });
+    expect(screen.getByRole('tab', { name: /due/i })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(window, { key: '1' });
+    expect(screen.getByRole('tab', { name: /pinned/i })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(screen.getByTestId('dock-note-row-note-1')).toHaveAttribute('data-scale', '1.06');
+
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(DesktopApi.openStickyNote).toHaveBeenCalledWith('note-1');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(DesktopApi.closePill).toHaveBeenCalledTimes(1);
   });
 });

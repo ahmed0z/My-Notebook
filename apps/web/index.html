@@ -24,6 +24,10 @@
             document.documentElement.classList.add('pill-mode');
             document.documentElement.style.background = 'transparent';
             document.documentElement.style.backgroundColor = 'transparent';
+          } else if (location.search.indexOf('desktopMode=sticky') !== -1) {
+            document.documentElement.classList.add('sticky-mode');
+            document.documentElement.style.background = 'transparent';
+            document.documentElement.style.backgroundColor = 'transparent';
           }
           var theme = localStorage.getItem('notebook_theme');
           var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
