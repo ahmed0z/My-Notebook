@@ -152,6 +152,11 @@ describe('StickyNoteView', () => {
     const scaled = screen.getByTestId('sticky-scaled-content');
     expect(scaled).toHaveAttribute('data-sticky-scale', '0.71');
     expect(scaled.style.getPropertyValue('--sticky-scale')).toBe('0.71');
+    expect(scaled).not.toHaveClass('h-screen');
+    expect(scaled).not.toHaveClass('w-screen');
+    const expectedSmallSize = `${(100 / (340 / 480)).toFixed(4)}%`;
+    expect(scaled.style.width).toBe(expectedSmallSize);
+    expect(scaled.style.height).toBe(expectedSmallSize);
 
     const dialog = screen.getByTestId('block-editor-modal-dialog');
     expect(dialog.className).toContain('dark');
@@ -171,6 +176,11 @@ describe('StickyNoteView', () => {
     expect(scaled).toHaveAttribute('data-sticky-scale', '1.85');
     expect(scaled.style.getPropertyValue('--sticky-scale')).toBe('1.85');
     expect(scaled.style.zoom).toBe('1.85');
+    expect(scaled).not.toHaveClass('h-screen');
+    expect(scaled).not.toHaveClass('w-screen');
+    const expectedLargeSize = `${(100 / 1.85).toFixed(4)}%`;
+    expect(scaled.style.width).toBe(expectedLargeSize);
+    expect(scaled.style.height).toBe(expectedLargeSize);
   });
 
   it('toggles Always on top inside the 3-dots Note options menu via DesktopApi.setStickyAlwaysOnTop', async () => {

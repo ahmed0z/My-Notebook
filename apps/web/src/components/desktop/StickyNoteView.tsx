@@ -282,11 +282,13 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
       <div
         data-testid="sticky-scaled-content"
         data-sticky-scale={scale.toFixed(2)}
-        className="sticky-scaled-content relative h-screen w-screen flex flex-col overflow-hidden"
+        className="sticky-scaled-content relative flex flex-col overflow-hidden"
         style={
           {
             '--sticky-scale': scale.toFixed(2),
             zoom: scale.toFixed(2),
+            width: `${(100 / scale).toFixed(4)}%`,
+            height: `${(100 / scale).toFixed(4)}%`,
           } as React.CSSProperties
         }
       >
