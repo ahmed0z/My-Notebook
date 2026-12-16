@@ -3066,11 +3066,12 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                 value={note.title}
                 placeholder="Untitled"
                 readOnly={isViewOnly}
+                size={Math.max(8, Math.min(28, (note.title || 'Untitled').length + 1))}
                 style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
                 onChange={(e) => {
                   if (!isViewOnly) handleTitleChange(e.target.value);
                 }}
-                className="flex-1 min-w-0 bg-transparent border-none text-sm font-semibold text-white placeholder:text-white/40 focus:outline-none truncate"
+                className="w-auto max-w-[55%] min-w-[60px] bg-transparent border-none text-sm font-semibold text-white placeholder:text-white/40 focus:outline-none truncate"
               />
             </div>
           )}

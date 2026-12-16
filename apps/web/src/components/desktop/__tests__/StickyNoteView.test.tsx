@@ -243,4 +243,13 @@ describe('StickyNoteView', () => {
       globalThis.ResizeObserver = originalResizeObserver;
     }
   });
+
+  it('keeps sticky title input compact (w-auto max-w-[55%], without flex-1) so header space remains draggable', async () => {
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+
+    const headerTitle = await screen.findByRole('textbox', { name: /sticky note title/i });
+    expect(headerTitle).not.toHaveClass('flex-1');
+    expect(headerTitle).toHaveClass('w-auto');
+    expect(headerTitle).toHaveClass('max-w-[55%]');
+  });
 });

@@ -182,6 +182,41 @@ function setWindowClickThrough(hwnd: Pointer | null, clickThrough: boolean): voi
   }
 }
 
+const DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+const DWMWA_BORDER_COLOR = 34;
+const DWMWCP_ROUND = 2;
+const DWMWA_COLOR_NONE = 0xfffffffe;
+
+function applyWindowsRoundedCorners(hwnd: Pointer | null): void {
+  if (process.platform !== "win32" || !hwnd) {
+    return;
+  }
+  try {
+    const dwmapi = dlopen("dwmapi.dll", {
+      DwmSetWindowAttribute: {
+        args: [FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.u32],
+        returns: FFIType.i32,
+      },
+    });
+    const cornerPref = Uint32Array.of(DWMWCP_ROUND);
+    dwmapi.symbols.DwmSetWindowAttribute(
+      hwnd,
+      DWMWA_WINDOW_CORNER_PREFERENCE,
+      ptr(cornerPref),
+      cornerPref.byteLength
+    );
+    const borderColor = Uint32Array.of(DWMWA_COLOR_NONE);
+    dwmapi.symbols.DwmSetWindowAttribute(
+      hwnd,
+      DWMWA_BORDER_COLOR,
+      ptr(borderColor),
+      borderColor.byteLength
+    );
+  } catch (error) {
+    console.warn("Could not apply Windows rounded corners:", error);
+  }
+}
+
 function getCursorPos(): { x: number; y: number } | null {
   const symbols = getUser32PillSymbols();
   if (!symbols) {
@@ -659,6 +694,12 @@ function openOrFocusStickyWindow(noteId: string): { alwaysOnTop: boolean; focuse
   });
   stickyWin.setAlwaysOnTop(true);
   stickyWindows.set(noteId, { window: stickyWin, alwaysOnTop: true });
+  applyWindowsRoundedCorners(stickyWin.ptr);
+  setTimeout(() => {
+    if (!isShuttingDown && stickyWindows.get(noteId)?.window === stickyWin) {
+      applyWindowsRoundedCorners(stickyWin.ptr);
+    }
+  }, 100);
   stickyWin.on("close", () => {
     if (stickyWindows.get(noteId)?.window === stickyWin) {
       stickyWindows.delete(noteId);
