@@ -11,24 +11,38 @@ export interface StickyNoteViewProps {
 
 type ResizeDir = 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se';
 
+const MIN_STICKY_WIDTH = 280;
+const MIN_STICKY_HEIGHT = 300;
+
 const RESIZE_HANDLES: Array<{ dir: ResizeDir; className: string }> = [
-  { dir: 'n', className: 'top-0 left-2 right-2 h-1.5 cursor-ns-resize' },
-  { dir: 's', className: 'bottom-0 left-2 right-2 h-1.5 cursor-ns-resize' },
-  { dir: 'w', className: 'left-0 top-2 bottom-2 w-1.5 cursor-ew-resize' },
-  { dir: 'e', className: 'right-0 top-2 bottom-2 w-1.5 cursor-ew-resize' },
-  { dir: 'nw', className: 'top-0 left-0 w-3 h-3 cursor-nwse-resize' },
-  { dir: 'ne', className: 'top-0 right-0 w-3 h-3 cursor-nesw-resize' },
-  { dir: 'sw', className: 'bottom-0 left-0 w-3 h-3 cursor-nesw-resize' },
-  { dir: 'se', className: 'bottom-0 right-0 w-3 h-3 cursor-nwse-resize' },
+  { dir: 'n', className: 'top-0 left-3 right-3 h-1.5 cursor-ns-resize' },
+  { dir: 's', className: 'bottom-0 left-3 right-3 h-1.5 cursor-ns-resize' },
+  { dir: 'w', className: 'left-0 top-3 bottom-3 w-1.5 cursor-ew-resize' },
+  { dir: 'e', className: 'right-0 top-3 bottom-3 w-1.5 cursor-ew-resize' },
+  { dir: 'nw', className: 'top-0 left-0 w-3.5 h-3.5 cursor-nwse-resize' },
+  { dir: 'ne', className: 'top-0 right-0 w-3.5 h-3.5 cursor-nesw-resize' },
+  { dir: 'sw', className: 'bottom-0 left-0 w-3.5 h-3.5 cursor-nesw-resize' },
+  { dir: 'se', className: 'bottom-0 right-0 w-3.5 h-3.5 cursor-nwse-resize' },
 ];
 
-function computeStickyScale(width: number, height: number): number {
+function getPointerScreenCoord(
+  ev: { screenX?: number; screenY?: number; clientX?: number; clientY?: number },
+): { x: number; y: number } {
+  return {
+    x: typeof ev.screenX === 'number' && Number.isFinite(ev.screenX) ? ev.screenX : (ev.clientX ?? 0),
+    y: typeof ev.screenY === 'number' && Number.isFinite(ev.screenY) ? ev.screenY : (ev.clientY ?? 0),
+  };
+}
+
+export function computeStickyScale(width: number, height: number): number {
   const ratio = Math.min(width / 420, height / 480);
   return Math.max(0.55, Math.min(1.85, Number.isFinite(ratio) ? ratio : 1));
 }
 
 /**
- * Stripped-down, resizable live note editor rendered inside a dedicated sticky BrowserWindow (`?desktopMode=sticky&noteId=...`).
+ * Production frameless sticky-note window host (`?desktopMode=sticky&noteId=...`).
+ * Renders a 1:1 un-scaled window frame with custom drag, double-click maximize, 8-way resize,
+ * and proportional zoom applied strictly to the inner note canvas.
  */
 export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
   const [note, setNote] = useState<NoteDto | null>(null);
@@ -43,8 +57,13 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
       ? computeStickyScale(window.innerWidth || 420, window.innerHeight || 480)
       : 1,
   );
+
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const resizeRafRef = useRef<number | null>(null);
+  const frameRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
+  const restoreSizeRef = useRef<{ width: number; height: number }>({ width: 420, height: 480 });
+  const frameRafRef = useRef<number | null>(null);
+  const isMaximizedRef = useRef(isMaximized);
+  isMaximizedRef.current = isMaximized;
 
   const loadNoteData = useCallback(async () => {
     try {
@@ -70,6 +89,20 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
   }, [loadNoteData]);
 
   useEffect(() => {
+    let active = true;
+    void DesktopApi.getStickyFrame(noteId)
+      .then((frame) => {
+        if (!active) return;
+        frameRef.current = frame;
+        restoreSizeRef.current = { width: frame.width, height: frame.height };
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [noteId]);
+
+  useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
     html.classList.add('sticky-mode');
@@ -83,6 +116,9 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
       html.style.backgroundColor = '';
       body.style.background = '';
       body.style.backgroundColor = '';
+      if (frameRafRef.current !== null) {
+        cancelAnimationFrame(frameRafRef.current);
+      }
     };
   }, []);
 
@@ -114,6 +150,38 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
     };
   }, [loading]);
 
+  const scheduleFrameUpdate = useCallback(
+    (nextFrame: { x: number; y: number; width: number; height: number }) => {
+      frameRef.current = nextFrame;
+      if (frameRafRef.current !== null) {
+        cancelAnimationFrame(frameRafRef.current);
+      }
+      frameRafRef.current = requestAnimationFrame(() => {
+        frameRafRef.current = null;
+        void DesktopApi.setStickyFrame(noteId, nextFrame).catch(() => {});
+      });
+    },
+    [noteId],
+  );
+
+  const resolveCurrentFrame = useCallback(async () => {
+    if (frameRef.current) {
+      return frameRef.current;
+    }
+    try {
+      const fetched = await DesktopApi.getStickyFrame(noteId);
+      frameRef.current = fetched;
+      return fetched;
+    } catch {
+      return {
+        x: window.screenX || 100,
+        y: window.screenY || 100,
+        width: window.innerWidth || 420,
+        height: window.innerHeight || 480,
+      };
+    }
+  }, [noteId]);
+
   const handleToggleAlwaysOnTop = async () => {
     const next = !alwaysOnTop;
     try {
@@ -130,70 +198,155 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
     });
   };
 
-  const handleToggleMaximize = async () => {
+  const handleToggleMaximize = useCallback(async () => {
+    if (!isMaximizedRef.current && frameRef.current) {
+      restoreSizeRef.current = {
+        width: frameRef.current.width,
+        height: frameRef.current.height,
+      };
+    }
     try {
       const res = await DesktopApi.toggleMaximizeStickyNote(noteId);
       setIsMaximized(res.maximized);
+      if (res.frame) {
+        frameRef.current = res.frame;
+        setScale(computeStickyScale(res.frame.width, res.frame.height));
+      }
     } catch (err) {
       console.error('Failed to toggle sticky maximize', err);
     }
-  };
+  }, [noteId]);
 
   const handleClose = () => {
     void DesktopApi.closeStickyNote(noteId);
   };
 
-  const startResize = async (e: React.PointerEvent<HTMLDivElement>, dir: ResizeDir) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const startScreenX = e.screenX;
-    const startScreenY = e.screenY;
+  const handleHeaderPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
+      if ((e.target as HTMLElement).closest('button, input, a, select, textarea, [data-no-drag]')) {
+        return;
+      }
 
-    let baseFrame: { x: number; y: number; width: number; height: number };
-    try {
-      baseFrame = await DesktopApi.getStickyFrame(noteId);
-    } catch {
-      baseFrame = {
+      const startCoord = getPointerScreenCoord(e);
+      const startScreenX = startCoord.x;
+      const startScreenY = startCoord.y;
+      let dragOriginX = startScreenX;
+      let dragOriginY = startScreenY;
+      let hasMoved = false;
+      let baseFrame = frameRef.current ?? {
         x: window.screenX || 100,
         y: window.screenY || 100,
         width: window.innerWidth || 420,
         height: window.innerHeight || 480,
       };
+
+      void resolveCurrentFrame().then((resolved) => {
+        if (!hasMoved) {
+          baseFrame = resolved;
+        }
+      });
+
+      const onPointerMove = (moveEvent: PointerEvent) => {
+        const moveCoord = getPointerScreenCoord(moveEvent);
+        const dx = moveCoord.x - dragOriginX;
+        const dy = moveCoord.y - dragOriginY;
+
+        if (!hasMoved) {
+          if (Math.hypot(dx, dy) < 4) {
+            return;
+          }
+          hasMoved = true;
+          if (isMaximizedRef.current) {
+            const restoreW = Math.max(MIN_STICKY_WIDTH, restoreSizeRef.current.width);
+            const restoreH = Math.max(MIN_STICKY_HEIGHT, restoreSizeRef.current.height);
+            baseFrame = {
+              x: Math.round(moveCoord.x - restoreW / 2),
+              y: Math.round(moveCoord.y - 20),
+              width: restoreW,
+              height: restoreH,
+            };
+            dragOriginX = moveCoord.x;
+            dragOriginY = moveCoord.y;
+            setIsMaximized(false);
+            scheduleFrameUpdate(baseFrame);
+            return;
+          }
+        }
+
+        scheduleFrameUpdate({
+          x: Math.round(baseFrame.x + dx),
+          y: Math.round(baseFrame.y + dy),
+          width: baseFrame.width,
+          height: baseFrame.height,
+        });
+      };
+
+      const onPointerUp = () => {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+      };
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    },
+    [resolveCurrentFrame, scheduleFrameUpdate],
+  );
+
+  const startResize = (e: React.PointerEvent<HTMLDivElement>, dir: ResizeDir) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startCoord = getPointerScreenCoord(e);
+    const startScreenX = startCoord.x;
+    const startScreenY = startCoord.y;
+    let hasResized = false;
+    let baseFrame = frameRef.current ?? {
+      x: window.screenX || 100,
+      y: window.screenY || 100,
+      width: window.innerWidth || 420,
+      height: window.innerHeight || 480,
+    };
+
+    if (!frameRef.current) {
+      void resolveCurrentFrame().then((resolved) => {
+        if (!hasResized) {
+          baseFrame = resolved;
+        }
+      });
     }
 
     const onPointerMove = (moveEvent: PointerEvent) => {
-      const dx = moveEvent.screenX - startScreenX;
-      const dy = moveEvent.screenY - startScreenY;
+      hasResized = true;
+      const moveCoord = getPointerScreenCoord(moveEvent);
+      const dx = moveCoord.x - startScreenX;
+      const dy = moveCoord.y - startScreenY;
 
       let nextX = baseFrame.x;
       let nextY = baseFrame.y;
       let nextW = baseFrame.width;
       let nextH = baseFrame.height;
 
-      if (dir.includes('e')) nextW = Math.max(260, baseFrame.width + dx);
-      if (dir.includes('s')) nextH = Math.max(280, baseFrame.height + dy);
+      if (dir.includes('e')) nextW = Math.max(MIN_STICKY_WIDTH, baseFrame.width + dx);
+      if (dir.includes('s')) nextH = Math.max(MIN_STICKY_HEIGHT, baseFrame.height + dy);
       if (dir.includes('w')) {
-        const clampedW = Math.max(260, baseFrame.width - dx);
+        const clampedW = Math.max(MIN_STICKY_WIDTH, baseFrame.width - dx);
         nextX = baseFrame.x + (baseFrame.width - clampedW);
         nextW = clampedW;
       }
       if (dir.includes('n')) {
-        const clampedH = Math.max(280, baseFrame.height - dy);
+        const clampedH = Math.max(MIN_STICKY_HEIGHT, baseFrame.height - dy);
         nextY = baseFrame.y + (baseFrame.height - clampedH);
         nextH = clampedH;
       }
 
-      if (resizeRafRef.current !== null) {
-        cancelAnimationFrame(resizeRafRef.current);
-      }
-      resizeRafRef.current = requestAnimationFrame(() => {
-        void DesktopApi.setStickyFrame(noteId, {
-          x: Math.round(nextX),
-          y: Math.round(nextY),
-          width: Math.round(nextW),
-          height: Math.round(nextH),
-        }).catch(() => {});
-      });
+      const nextFrame = {
+        x: Math.round(nextX),
+        y: Math.round(nextY),
+        width: Math.round(nextW),
+        height: Math.round(nextH),
+      };
+      restoreSizeRef.current = { width: nextFrame.width, height: nextFrame.height };
+      scheduleFrameUpdate(nextFrame);
     };
 
     const onPointerUp = () => {
@@ -211,8 +364,8 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
         ref={containerRef}
         className="dark h-screen w-screen flex items-center justify-center bg-transparent text-[#f4f5f8]"
       >
-        <div className="sticky-obsidian-shell p-5">
-          <Loader2 className="w-6 h-6 animate-spin" />
+        <div className="sticky-obsidian-shell rounded-[20px] border border-white/15 p-5">
+          <Loader2 className="w-6 h-6 animate-spin text-sky-400" />
         </div>
       </div>
     );
@@ -224,7 +377,7 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
         ref={containerRef}
         className="dark h-screen w-screen flex items-center justify-center bg-transparent text-[#f4f5f8] p-4 text-center"
       >
-        <div className="sticky-obsidian-shell flex flex-col items-center justify-center gap-3 p-5">
+        <div className="sticky-obsidian-shell rounded-[20px] border border-white/15 flex flex-col items-center justify-center gap-3 p-5">
           <p className="text-sm font-medium">{error || 'Note not found'}</p>
           <button
             type="button"
@@ -239,16 +392,13 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
   }
 
   const stickyHeaderControls = (
-    <div
-      className="flex items-center gap-0.5"
-      style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-    >
+    <div className="flex items-center gap-0.5" data-no-drag="true">
       <button
         type="button"
         onClick={handleMinimize}
         title="Minimize sticky note"
         aria-label="Minimize sticky note"
-        className="rounded-xl p-1.5 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+        className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
       >
         <Minus className="w-3.5 h-3.5" />
       </button>
@@ -257,7 +407,7 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
         onClick={() => void handleToggleMaximize()}
         title={isMaximized ? 'Restore sticky note' : 'Maximize sticky note'}
         aria-label={isMaximized ? 'Restore sticky note' : 'Maximize sticky note'}
-        className="rounded-xl p-1.5 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+        className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
       >
         {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
       </button>
@@ -266,9 +416,9 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
         onClick={handleClose}
         title="Close sticky note"
         aria-label="Close sticky note"
-        className="rounded-xl p-1.5 text-notebook-muted transition hover:bg-notebook-soft hover:text-notebook-ink"
+        className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-red-500/80 hover:text-white"
       >
-        <X className="w-4 h-4" />
+        <X className="w-3.5 h-3.5" />
       </button>
     </div>
   );
@@ -279,56 +429,45 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
       data-testid="sticky-note-root"
       className="dark h-screen w-screen relative overflow-hidden bg-transparent text-[#f4f5f8]"
     >
-      <div
-        data-testid="sticky-scaled-content"
-        data-sticky-scale={scale.toFixed(2)}
-        className="sticky-scaled-content relative flex flex-col overflow-hidden"
-        style={
-          {
-            '--sticky-scale': scale.toFixed(2),
-            zoom: scale.toFixed(2),
-            width: `${(100 / scale).toFixed(4)}%`,
-            height: `${(100 / scale).toFixed(4)}%`,
-          } as React.CSSProperties
-        }
-      >
-        <BlockEditorModal
-          note={note}
-          notes={notes}
-          spaces={spaces}
-          isStickyMode
-          stickyHeaderControls={stickyHeaderControls}
-          alwaysOnTop={alwaysOnTop}
-          onToggleAlwaysOnTop={() => void handleToggleAlwaysOnTop()}
-          onToggleMaximizeSticky={() => void handleToggleMaximize()}
-          onClose={handleClose}
-          onNoteUpdated={(updated) => setNote((prev) => (prev ? { ...prev, ...updated } : updated))}
-          onDeleteNote={async (deletedId) => {
-            if (note.accessLevel && note.accessLevel !== 'owner') {
-              return;
-            }
-            try {
-              await ApiClient.deleteNote(deletedId);
-            } finally {
-              void DesktopApi.closeStickyNote(noteId);
-            }
-          }}
-          onOpenNote={async (targetId) => {
-            await DesktopApi.openStickyNote(targetId);
-          }}
-        />
-      </div>
+      <BlockEditorModal
+        note={note}
+        notes={notes}
+        spaces={spaces}
+        isStickyMode
+        stickyScale={scale}
+        isStickyMaximized={isMaximized}
+        onStickyHeaderPointerDown={handleHeaderPointerDown}
+        stickyHeaderControls={stickyHeaderControls}
+        alwaysOnTop={alwaysOnTop}
+        onToggleAlwaysOnTop={() => void handleToggleAlwaysOnTop()}
+        onToggleMaximizeSticky={() => void handleToggleMaximize()}
+        onClose={handleClose}
+        onNoteUpdated={(updated) => setNote((prev) => (prev ? { ...prev, ...updated } : updated))}
+        onDeleteNote={async (deletedId) => {
+          if (note.accessLevel && note.accessLevel !== 'owner') {
+            return;
+          }
+          try {
+            await ApiClient.deleteNote(deletedId);
+          } finally {
+            void DesktopApi.closeStickyNote(noteId);
+          }
+        }}
+        onOpenNote={async (targetId) => {
+          await DesktopApi.openStickyNote(targetId);
+        }}
+      />
 
-      {/* 8-way window resize handles */}
-      {RESIZE_HANDLES.map(({ dir, className }) => (
-        <div
-          key={dir}
-          data-testid={`sticky-resize-${dir}`}
-          onPointerDown={(e) => void startResize(e, dir)}
-          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-          className={`fixed z-[130] ${className}`}
-        />
-      ))}
+      {/* 8-way window resize handles (hidden while maximized) */}
+      {!isMaximized &&
+        RESIZE_HANDLES.map(({ dir, className }) => (
+          <div
+            key={dir}
+            data-testid={`sticky-resize-${dir}`}
+            onPointerDown={(e) => startResize(e, dir)}
+            className={`fixed z-[130] ${className}`}
+          />
+        ))}
     </div>
   );
 };

@@ -82,6 +82,9 @@ interface BlockEditorModalProps {
   isEmbedded?: boolean;
   isStickyMode?: boolean;
   stickyHeaderControls?: React.ReactNode;
+  stickyScale?: number;
+  isStickyMaximized?: boolean;
+  onStickyHeaderPointerDown?: (e: React.PointerEvent<HTMLDivElement>) => void;
   alwaysOnTop?: boolean;
   onToggleAlwaysOnTop?: () => void;
   onToggleMaximizeSticky?: () => void;
@@ -253,6 +256,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   isEmbedded = false,
   isStickyMode = false,
   stickyHeaderControls,
+  stickyScale = 1,
+  isStickyMaximized = false,
+  onStickyHeaderPointerDown,
   alwaysOnTop = false,
   onToggleAlwaysOnTop,
   onToggleMaximizeSticky,
@@ -677,6 +683,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         } else if (activeMenuBlockId) {
           setActiveMenuBlockId(null);
           setMenuAnchorEl(null);
+        } else if (isStickyMode) {
+          if (isFormattingBarOpen) {
+            setIsFormattingBarOpen(false);
+          }
         } else if (isFullscreen) {
           setIsFullscreen(false);
           try {
@@ -3014,14 +3024,14 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       {/* Modal / Page Header */}
       <div
         data-testid="note-editor-header"
-        style={isStickyMode ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : undefined}
+        onPointerDown={isStickyMode ? onStickyHeaderPointerDown : undefined}
         onDoubleClick={(e) => {
           if (!isStickyMode || !onToggleMaximizeSticky) return;
-          if ((e.target as HTMLElement).closest('button, input, a, select, textarea')) return;
+          if ((e.target as HTMLElement).closest('button, input, a, select, textarea, [data-no-drag]')) return;
           onToggleMaximizeSticky();
         }}
-        className={`relative z-10 flex shrink-0 items-center justify-between border-b border-notebook-line transition-colors ${
-          isStickyMode ? 'px-3 py-2' : 'px-4 py-3 sm:px-8'
+        className={`relative z-20 flex shrink-0 items-center justify-between border-b border-notebook-line transition-colors ${
+          isStickyMode ? 'h-[42px] px-3 select-none cursor-grab active:cursor-grabbing' : 'px-4 py-3 sm:px-8'
         }`}
       >
         <div className="flex items-center flex-1 min-w-0 mr-2 gap-1.5">
@@ -3057,21 +3067,24 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
               <span
                 data-testid="sticky-header-color-dot"
                 className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
-                style={{ backgroundColor: note.color || '#ffffff' }}
+                style={{
+                  backgroundColor: isColoredNote ? note.color : '#8cc8ff',
+                  boxShadow: `0 0 8px ${isColoredNote ? note.color : '#8cc8ff'}80`,
+                }}
                 aria-hidden="true"
               />
               <input
                 type="text"
+                data-no-drag="true"
                 aria-label="Sticky note title"
                 value={note.title}
                 placeholder="Untitled"
                 readOnly={isViewOnly}
-                size={Math.max(8, Math.min(28, (note.title || 'Untitled').length + 1))}
-                style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+                size={Math.max(6, Math.min(26, (note.title || 'Untitled').length + 1))}
                 onChange={(e) => {
                   if (!isViewOnly) handleTitleChange(e.target.value);
                 }}
-                className="w-auto max-w-[55%] min-w-[60px] bg-transparent border-none text-sm font-semibold text-white placeholder:text-white/40 focus:outline-none truncate"
+                className="w-auto max-w-[52%] min-w-[56px] bg-transparent border-none text-[13px] font-semibold text-white placeholder:text-white/40 focus:outline-none truncate cursor-text"
               />
             </div>
           )}
@@ -3092,8 +3105,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
         </div>
 
         <div
-          style={isStickyMode ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
-          className="flex items-center gap-1 sm:gap-1.5 ml-2"
+          data-no-drag={isStickyMode ? 'true' : undefined}
+          className="flex items-center gap-1 sm:gap-1.5 ml-2 shrink-0"
         >
           {!isStickyMode && !isViewOnly && (
             <button
@@ -3239,7 +3252,26 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
 
       {/* Layout Body: Content Area */}
       <div className="relative flex-1 flex flex-col overflow-hidden min-h-0 w-full h-full">
-        {/* Scrollable Block List: spans full available width so scrollbar is at the edge */}
+        {/* Scrollable Block List: in sticky mode, zoom applies only to the note canvas so header & controls stay razor-sharp 1:1 */}
+        <div
+          data-testid={isStickyMode ? 'sticky-scaled-content' : undefined}
+          data-sticky-scale={isStickyMode ? stickyScale.toFixed(2) : undefined}
+          className={
+            isStickyMode
+              ? 'sticky-scaled-content flex-1 min-h-0 flex flex-col overflow-hidden'
+              : 'flex-1 min-h-0 flex flex-col overflow-hidden w-full h-full'
+          }
+          style={
+            isStickyMode
+              ? ({
+                  '--sticky-scale': stickyScale.toFixed(2),
+                  zoom: stickyScale.toFixed(2),
+                  width: `${(100 / stickyScale).toFixed(4)}%`,
+                  height: `${(100 / stickyScale).toFixed(4)}%`,
+                } as React.CSSProperties)
+              : undefined
+          }
+        >
         <div
           data-testid="modal-editor-content-area"
           onPaste={isViewOnly ? undefined : handleCanvasPaste}
@@ -3249,7 +3281,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             data-testid="note-content-column"
             className={`flex-1 flex flex-col w-full transition-all duration-300 ease-in-out ${
               isStickyMode
-                ? 'pt-2 pb-10 px-3.5'
+                ? 'pt-2.5 pb-16 px-3.5'
                 : isFullWidth
                 ? 'pt-6 pb-20 w-full max-w-full px-8 sm:px-12 md:px-16'
                 : 'pt-6 pb-20 max-w-4xl mx-auto px-4 sm:px-8'
@@ -3935,12 +3967,15 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             </div>
             </div>
           </div>
+          </div>
 
         {/* Floating bottom toolbar pinned at the very bottom of the note area */}
         {!isViewOnly && (
           <div
             data-testid="floating-editor-toolbar-container"
-            className="pointer-events-none absolute bottom-3 inset-x-0 z-20 flex justify-center px-3"
+            className={`pointer-events-none absolute inset-x-0 z-20 flex justify-center ${
+              isStickyMode ? 'bottom-2.5 px-2' : 'bottom-3 px-3'
+            }`}
           >
             <div className="pointer-events-auto max-w-full">
               <EditorToolbar
@@ -3949,6 +3984,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                 lastSaved={lastSaved}
                 syncError={history.syncError}
                 onRetrySync={handleRetrySync}
+                compact={isStickyMode}
               />
             </div>
           </div>
@@ -3971,7 +4007,41 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     </>
   );
 
-  const isMaxOrEmbedded = isFullscreen || isEmbedded || isStickyMode;
+  if (isStickyMode) {
+    const accentHex = isColoredNote ? note.color : '#8cc8ff';
+    return (
+      <div
+        data-testid="block-editor-modal-dialog"
+        style={{ '--note-modal-bg': '#0b0d14' } as React.CSSProperties}
+        className={`dark sticky-obsidian-shell relative w-full h-full flex flex-col overflow-hidden ${
+          isStickyMaximized ? 'rounded-none' : 'rounded-[20px]'
+        }`}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] z-30"
+          style={{
+            background: `linear-gradient(90deg, transparent, ${accentHex}d0, transparent)`,
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: `radial-gradient(380px 200px at 14% 0%, color-mix(in srgb, ${accentHex} 20%, transparent), transparent 70%), radial-gradient(340px 200px at 88% 100%, color-mix(in srgb, ${accentHex} 12%, transparent), transparent 72%)`,
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] z-30"
+          style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.13)' }}
+        />
+        {dialogContent}
+      </div>
+    );
+  }
+
+  const isMaxOrEmbedded = isFullscreen || isEmbedded;
 
   return (
     <div className="absolute inset-0 z-30 pointer-events-none">
@@ -3985,35 +4055,13 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       <div
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
-        style={
-          isStickyMode
-            ? ({ '--note-modal-bg': '#0b0d14' } as React.CSSProperties)
-            : ({ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties)
-        }
+        style={{ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties}
         className={`animate-note-enter absolute inset-0 z-30 m-auto pointer-events-auto flex flex-col overflow-hidden transition-[width,height,max-width,border-radius,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-          isStickyMode
-            ? 'dark sticky-obsidian-shell w-full h-full max-w-none rounded-[22px] shadow-2xl'
-            : isMaxOrEmbedded
+          isMaxOrEmbedded
             ? 'note-glass-body w-full h-full max-w-none rounded-none md:w-[calc(100%-0.75rem)] md:h-[calc(100%-0.75rem)] md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)]'
             : 'note-glass-body h-[90vh] w-[calc(100%-1.5rem)] max-w-4xl rounded-2xl border border-notebook-line shadow-2xl'
-        } ${!isStickyMode && isLightDarkBg ? 'dark' : ''}`}
+        } ${isLightDarkBg ? 'dark' : ''}`}
       >
-        {isStickyMode && (
-          <>
-            <div
-              aria-hidden="true"
-              className="glow pointer-events-none absolute inset-0 rounded-[22px]"
-              style={{
-                background: `radial-gradient(420px 240px at 14% 0%, color-mix(in srgb, ${isColoredNote ? note.color : '#8cc8ff'} 22%, transparent), transparent 70%), radial-gradient(380px 240px at 88% 100%, color-mix(in srgb, ${isColoredNote ? note.color : '#38bdf8'} 16%, transparent), transparent 72%)`,
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="sheen pointer-events-none absolute inset-0 rounded-[22px]"
-              style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.12)' }}
-            />
-          </>
-        )}
         {dialogContent}
       </div>
     </div>

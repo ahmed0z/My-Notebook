@@ -258,13 +258,15 @@ export const DesktopApi = {
     });
   },
 
-  async toggleMaximizeStickyNote(noteId: string): Promise<{ maximized: boolean }> {
-    return desktopFetchJson<{ maximized: boolean }>(
-      `/__desktop/sticky/${encodeURIComponent(noteId)}/maximize`,
-      {
-        method: 'POST',
-      },
-    );
+  async toggleMaximizeStickyNote(
+    noteId: string,
+  ): Promise<{ maximized: boolean; frame?: { x: number; y: number; width: number; height: number } }> {
+    return desktopFetchJson<{
+      maximized: boolean;
+      frame?: { x: number; y: number; width: number; height: number };
+    }>(`/__desktop/sticky/${encodeURIComponent(noteId)}/maximize`, {
+      method: 'POST',
+    });
   },
 
   async closeStickyNote(noteId: string): Promise<void> {

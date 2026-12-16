@@ -8,6 +8,7 @@ export interface EditorToolbarProps {
   lastSaved: Date | null;
   syncError?: boolean;
   onRetrySync?: () => void;
+  compact?: boolean;
   className?: string;
 }
 
@@ -17,77 +18,95 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   lastSaved,
   syncError = false,
   onRetrySync,
+  compact = false,
   className = ''
 }) => {
+  const btnClass = compact
+    ? 'flex items-center justify-center p-1.5 rounded-lg text-notebook-muted hover:bg-white/10 hover:text-white transition'
+    : 'flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium';
+
   return (
     <div
-      className={`glass inline-flex flex-wrap items-center gap-1 px-2.5 py-1.5 rounded-2xl shadow-[var(--shadow)] text-xs text-notebook-muted transition-all max-w-full ${className}`}
+      data-testid="editor-toolbar"
+      className={`glass inline-flex items-center ${
+        compact
+          ? 'gap-0.5 px-2 py-1 rounded-xl border border-white/15 bg-[#121520]/90 backdrop-blur-xl shadow-lg'
+          : 'flex-wrap gap-1 px-2.5 py-1.5 rounded-2xl shadow-[var(--shadow)]'
+      } text-xs text-notebook-muted transition-all max-w-full ${className}`}
     >
       <button
         type="button"
         onClick={() => onAddBlock('text')}
         title="Add text block (or type '/' inside note)"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
+        aria-label="Add text block"
+        className={btnClass}
       >
         <Type className="w-3.5 h-3.5 text-[var(--accent)]" />
-        <span>Text</span>
+        {!compact && <span>Text</span>}
       </button>
 
       <button
         type="button"
         onClick={() => onAddBlock('checklist')}
         title="Add to-do list"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
+        aria-label="Add to-do list"
+        className={btnClass}
       >
         <CheckSquare className="w-3.5 h-3.5 text-[var(--accent)]" />
-        <span>To-Do</span>
+        {!compact && <span>To-Do</span>}
       </button>
 
       <button
         type="button"
         onClick={() => onAddBlock('table')}
         title="Add table"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
+        aria-label="Add table"
+        className={btnClass}
       >
         <Table className="w-3.5 h-3.5 text-[var(--accent)]" />
-        <span>Table</span>
+        {!compact && <span>Table</span>}
       </button>
 
       <button
         type="button"
         onClick={() => onAddBlock('task_table')}
         title="Add task table"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
+        aria-label="Add task table"
+        className={btnClass}
       >
         <ListTodo className="w-3.5 h-3.5 text-[var(--accent)]" />
-        <span>Task Table</span>
+        {!compact && <span>Task Table</span>}
       </button>
 
       <button
         type="button"
         onClick={() => onAddBlock('image')}
         title="Add image"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
+        aria-label="Add image"
+        className={btnClass}
       >
         <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
-        <span>Image</span>
+        {!compact && <span>Image</span>}
       </button>
 
       <button
         type="button"
         onClick={() => onAddBlock('toggle')}
         title="Add toggle list"
-        className="flex items-center gap-1 px-2.5 py-1 rounded-[10px] text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink transition font-medium"
+        aria-label="Add toggle list"
+        className={btnClass}
       >
         <ChevronRight className="w-3.5 h-3.5 text-[var(--accent)]" />
-        <span>Toggle</span>
+        {!compact && <span>Toggle</span>}
       </button>
 
-      <div className="h-3.5 w-px bg-notebook-line mx-1" />
+      <div className="h-3.5 w-px bg-notebook-line mx-0.5 sm:mx-1" />
 
       <div
         data-testid="save-status-indicator"
-        className="flex items-center justify-center gap-1 w-[72px] shrink-0 whitespace-nowrap text-notebook-muted"
+        className={`flex items-center justify-center gap-1 ${
+          compact ? 'w-[58px]' : 'w-[72px]'
+        } shrink-0 whitespace-nowrap text-notebook-muted`}
         aria-live="polite"
       >
         {isSaving ? (

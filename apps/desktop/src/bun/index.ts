@@ -182,41 +182,6 @@ function setWindowClickThrough(hwnd: Pointer | null, clickThrough: boolean): voi
   }
 }
 
-const DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-const DWMWA_BORDER_COLOR = 34;
-const DWMWCP_ROUND = 2;
-const DWMWA_COLOR_NONE = 0xfffffffe;
-
-function applyWindowsRoundedCorners(hwnd: Pointer | null): void {
-  if (process.platform !== "win32" || !hwnd) {
-    return;
-  }
-  try {
-    const dwmapi = dlopen("dwmapi.dll", {
-      DwmSetWindowAttribute: {
-        args: [FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.u32],
-        returns: FFIType.i32,
-      },
-    });
-    const cornerPref = Uint32Array.of(DWMWCP_ROUND);
-    dwmapi.symbols.DwmSetWindowAttribute(
-      hwnd,
-      DWMWA_WINDOW_CORNER_PREFERENCE,
-      ptr(cornerPref),
-      cornerPref.byteLength
-    );
-    const borderColor = Uint32Array.of(DWMWA_COLOR_NONE);
-    dwmapi.symbols.DwmSetWindowAttribute(
-      hwnd,
-      DWMWA_BORDER_COLOR,
-      ptr(borderColor),
-      borderColor.byteLength
-    );
-  } catch (error) {
-    console.warn("Could not apply Windows rounded corners:", error);
-  }
-}
-
 function getCursorPos(): { x: number; y: number } | null {
   const symbols = getUser32PillSymbols();
   if (!symbols) {
@@ -444,7 +409,10 @@ const pillConfigPath = resolvePillConfigPath();
 let pillConfig = loadPillConfig(pillConfigPath);
 let pillExpanded = false;
 
-const stickyWindows = new Map<string, { window: BrowserWindow; alwaysOnTop: boolean }>();
+const stickyWindows = new Map<
+  string,
+  { window: BrowserWindow; alwaysOnTop: boolean; restoreFrame: Rect | null }
+>();
 const sseClients = new Set<ReadableStreamDefaultController<Uint8Array>>();
 const textEncoder = new TextEncoder();
 
@@ -682,24 +650,18 @@ function openOrFocusStickyWindow(noteId: string): { alwaysOnTop: boolean; focuse
     title: "NoteBook Sticky",
     url: `${appUrl}?desktopMode=sticky&noteId=${encodeURIComponent(noteId)}`,
     frame: { x, y, width, height },
-    titleBarStyle: "hiddenInset",
+    titleBarStyle: "hidden",
     transparent: true,
     styleMask: {
-      Borderless: false,
-      Titled: true,
+      Borderless: true,
+      Titled: false,
       Closable: true,
       Miniaturizable: true,
       Resizable: true,
     },
   });
   stickyWin.setAlwaysOnTop(true);
-  stickyWindows.set(noteId, { window: stickyWin, alwaysOnTop: true });
-  applyWindowsRoundedCorners(stickyWin.ptr);
-  setTimeout(() => {
-    if (!isShuttingDown && stickyWindows.get(noteId)?.window === stickyWin) {
-      applyWindowsRoundedCorners(stickyWin.ptr);
-    }
-  }, 100);
+  stickyWindows.set(noteId, { window: stickyWin, alwaysOnTop: true, restoreFrame: null });
   stickyWin.on("close", () => {
     if (stickyWindows.get(noteId)?.window === stickyWin) {
       stickyWindows.delete(noteId);
@@ -828,15 +790,16 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
       const body = await readJsonBody(req);
       const current = entry.window.getFrame();
       const width = Math.max(
-        260,
+        280,
         Math.round(typeof body?.["width"] === "number" ? body["width"] : current.width),
       );
       const height = Math.max(
-        280,
+        300,
         Math.round(typeof body?.["height"] === "number" ? body["height"] : current.height),
       );
       const x = Math.round(typeof body?.["x"] === "number" ? body["x"] : current.x);
       const y = Math.round(typeof body?.["y"] === "number" ? body["y"] : current.y);
+      entry.restoreFrame = null;
       entry.window.setFrame(x, y, width, height);
       return Response.json({ x, y, width, height });
     }
@@ -847,12 +810,22 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
     }
 
     if (method === "POST" && segments.length === 2 && segments[1] === "maximize") {
-      if (entry.window.isMaximized()) {
-        entry.window.unmaximize();
-      } else {
-        entry.window.maximize();
+      if (entry.restoreFrame) {
+        const prev = entry.restoreFrame;
+        entry.restoreFrame = null;
+        entry.window.setFrame(prev.x, prev.y, prev.width, prev.height);
+        return Response.json({ maximized: false, frame: prev });
       }
-      return Response.json({ maximized: entry.window.isMaximized() });
+      const current = entry.window.getFrame();
+      entry.restoreFrame = {
+        x: current.x,
+        y: current.y,
+        width: current.width,
+        height: current.height,
+      };
+      const workArea = getWorkArea();
+      entry.window.setFrame(workArea.x, workArea.y, workArea.width, workArea.height);
+      return Response.json({ maximized: true, frame: workArea });
     }
 
     if (method === "POST" && segments.length === 2 && segments[1] === "close") {

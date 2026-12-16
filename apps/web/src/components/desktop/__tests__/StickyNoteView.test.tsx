@@ -45,12 +45,26 @@ function renderWithProviders(ui: React.ReactElement) {
 describe('StickyNoteView', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 420 });
+    Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 480 });
     vi.spyOn(ApiClient, 'getNote').mockResolvedValue(sampleNote);
     vi.spyOn(ApiClient, 'getSpaces').mockResolvedValue([]);
     vi.spyOn(ApiClient, 'getNotes').mockResolvedValue([sampleNote]);
     vi.spyOn(ApiClient, 'getBacklinks').mockResolvedValue([]);
     vi.spyOn(ApiClient, 'updateNote').mockResolvedValue(sampleNote);
     vi.spyOn(DesktopApi, 'setStickyAlwaysOnTop').mockResolvedValue({ alwaysOnTop: false });
+    vi.spyOn(DesktopApi, 'getStickyFrame').mockResolvedValue({
+      x: 100,
+      y: 120,
+      width: 420,
+      height: 480,
+    });
+    vi.spyOn(DesktopApi, 'setStickyFrame').mockImplementation(async (_id, frame) => ({
+      x: frame.x ?? 100,
+      y: frame.y ?? 120,
+      width: frame.width ?? 420,
+      height: frame.height ?? 480,
+    }));
     vi.spyOn(DesktopApi, 'minimizeStickyNote').mockResolvedValue(undefined);
     vi.spyOn(DesktopApi, 'toggleMaximizeStickyNote').mockResolvedValue({ maximized: true });
     vi.spyOn(DesktopApi, 'closeStickyNote').mockResolvedValue(undefined);
@@ -270,12 +284,79 @@ describe('StickyNoteView', () => {
     }
   });
 
-  it('keeps sticky title input compact (w-auto max-w-[55%], without flex-1) so header space remains draggable', async () => {
+  it('keeps sticky title input compact (w-auto max-w-[52%], without flex-1) so header space remains draggable', async () => {
     renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
 
     const headerTitle = await screen.findByRole('textbox', { name: /sticky note title/i });
     expect(headerTitle).not.toHaveClass('flex-1');
     expect(headerTitle).toHaveClass('w-auto');
-    expect(headerTitle).toHaveClass('max-w-[55%]');
+    expect(headerTitle).toHaveClass('max-w-[52%]');
+  });
+
+  it('keeps header and compact toolbar at 1:1 scale while zooming only the note canvas, hides resize handles when maximized, and ignores Escape close', async () => {
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+
+    const header = await screen.findByTestId('note-editor-header');
+    const scaled = screen.getByTestId('sticky-scaled-content');
+    const contentArea = screen.getByTestId('modal-editor-content-area');
+    const toolbar = screen.getByTestId('editor-toolbar');
+    const dialog = screen.getByTestId('block-editor-modal-dialog');
+
+    expect(scaled.contains(contentArea)).toBe(true);
+    expect(scaled.contains(header)).toBe(false);
+    expect(scaled.contains(toolbar)).toBe(false);
+    expect(toolbar.textContent).not.toContain('Task Table');
+    expect(dialog.className).toContain('rounded-[20px]');
+    expect(screen.getByTestId('sticky-resize-se')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(DesktopApi.closeStickyNote).not.toHaveBeenCalled();
+
+    // Maximize -> switches to rounded-none and hides resize handles
+    fireEvent.click(screen.getByRole('button', { name: /maximize sticky note/i }));
+    await waitFor(() => {
+      expect(dialog.className).toContain('rounded-none');
+      expect(screen.queryByTestId('sticky-resize-se')).not.toBeInTheDocument();
+    });
+  });
+
+  it('drags sticky window via pointer threshold without moving on plain clicks', async () => {
+    const originalRaf = window.requestAnimationFrame;
+    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    }) as typeof requestAnimationFrame;
+
+    try {
+      renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+      const header = await screen.findByTestId('note-editor-header');
+
+      // Wait for initial getStickyFrame resolve
+      await waitFor(() => {
+        expect(DesktopApi.getStickyFrame).toHaveBeenCalledWith('sticky-note-1');
+      });
+
+      // Small jitter (<4px) should not move
+      fireEvent.pointerDown(header, { button: 0, clientX: 200, clientY: 140 });
+      fireEvent(window, Object.assign(new Event('pointermove'), { screenX: 201, screenY: 141 }));
+      fireEvent(window, new Event('pointerup'));
+      expect(DesktopApi.setStickyFrame).not.toHaveBeenCalled();
+
+      // Dragging >4px moves window smoothly
+      fireEvent(header, Object.assign(new Event('pointerdown', { bubbles: true }), { button: 0, screenX: 200, screenY: 140 }));
+      fireEvent(window, Object.assign(new Event('pointermove'), { screenX: 245, screenY: 170 }));
+      fireEvent(window, new Event('pointerup'));
+
+      await waitFor(() => {
+        expect(DesktopApi.setStickyFrame).toHaveBeenCalledWith('sticky-note-1', {
+          x: 145,
+          y: 150,
+          width: 420,
+          height: 480,
+        });
+      });
+    } finally {
+      window.requestAnimationFrame = originalRaf;
+    }
   });
 });
