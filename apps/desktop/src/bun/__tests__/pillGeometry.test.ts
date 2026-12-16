@@ -13,7 +13,7 @@ describe("pillGeometry", () => {
   const workArea: Rect = { x: 0, y: 0, width: 1920, height: 1040 };
 
   describe("computeFixedPillWindowFrame", () => {
-    it("always returns width 336 docked to the right edge regardless of pinned notes", () => {
+    it("always returns width 336 and spans full workArea height docked to the right edge", () => {
       const emptyConfig: DesktopPillConfig = {
         ...DEFAULT_PILL_CONFIG,
         side: "right",
@@ -28,28 +28,16 @@ describe("pillGeometry", () => {
       const emptyFrame = computeFixedPillWindowFrame(emptyConfig, workArea);
       const manyFrame = computeFixedPillWindowFrame(manyNotesConfig, workArea);
 
-      expect(emptyFrame.width).toBe(336);
-      expect(emptyFrame.x).toBe(1920 - 336);
-      expect(emptyFrame.height).toBe(300);
-      expect(manyFrame.width).toBe(336);
-      expect(manyFrame.x).toBe(1920 - 336);
-      expect(manyFrame.height).toBe(444);
-      expect(manyFrame.height).toBeGreaterThan(emptyFrame.height);
+      expect(emptyFrame).toEqual({
+        x: 1920 - 336,
+        y: 0,
+        width: 336,
+        height: 1040,
+      });
+      expect(manyFrame).toEqual(emptyFrame);
     });
 
-    it("ensures window height accommodates tall triggerHeightPx values", () => {
-      const tallTriggerConfig: DesktopPillConfig = {
-        ...DEFAULT_PILL_CONFIG,
-        triggerHeightPx: 360,
-        pinnedNoteIds: [],
-      };
-
-      const frame = computeFixedPillWindowFrame(tallTriggerConfig, workArea);
-
-      expect(frame.height).toBeGreaterThanOrEqual(416);
-    });
-
-    it("always returns width 336 docked to the left edge", () => {
+    it("always returns width 336 docked to the left edge matching workArea vertical bounds", () => {
       const leftConfig: DesktopPillConfig = {
         ...DEFAULT_PILL_CONFIG,
         side: "left",
@@ -59,29 +47,20 @@ describe("pillGeometry", () => {
 
       const frame = computeFixedPillWindowFrame(leftConfig, offsetWorkArea);
 
-      expect(frame.width).toBe(336);
-      expect(frame.x).toBe(100);
-      expect(frame.y).toBe(Math.round(40 + (900 - frame.height) / 2));
+      expect(frame).toEqual({
+        x: 100,
+        y: 40,
+        width: 336,
+        height: 900,
+      });
     });
 
-    it("shifts y by triggerOffsetYPx and clamps within workArea vertical bounds", () => {
+    it("spans full workArea height even when triggerOffsetYPx is non-zero so triggers reach top/bottom without clipping", () => {
       const shiftedDown = computeFixedPillWindowFrame(
-        { ...DEFAULT_PILL_CONFIG, triggerOffsetYPx: 120 },
-        workArea,
-      );
-      expect(shiftedDown.y).toBe(Math.round((1040 - shiftedDown.height) / 2) + 120);
-
-      const clampedTop = computeFixedPillWindowFrame(
-        { ...DEFAULT_PILL_CONFIG, triggerOffsetYPx: -400 },
-        { x: 0, y: 40, width: 1920, height: 600 },
-      );
-      expect(clampedTop.y).toBe(40);
-
-      const clampedBottom = computeFixedPillWindowFrame(
         { ...DEFAULT_PILL_CONFIG, triggerOffsetYPx: 400 },
-        { x: 0, y: 40, width: 1920, height: 600 },
+        { x: 0, y: 40, width: 1920, height: 900 },
       );
-      expect(clampedBottom.y).toBe(40 + 600 - clampedBottom.height);
+      expect(shiftedDown).toEqual({ x: 1920 - 336, y: 40, width: 336, height: 900 });
     });
   });
 
@@ -157,31 +136,35 @@ describe("pillGeometry", () => {
   });
 
   describe("computeExpandedIslandRect", () => {
-    it("covers the flush 288px shelf on the right side", () => {
+    it("covers the flush 288px shelf on the right side centered on triggerOffsetYPx", () => {
       const config: DesktopPillConfig = { ...DEFAULT_PILL_CONFIG, side: "right" };
-      const windowRect: Rect = { x: 1584, y: 370, width: 336, height: 300 };
+      const windowRect: Rect = { x: 1584, y: 0, width: 336, height: 1040 };
 
       const island = computeExpandedIslandRect(config, windowRect);
 
       expect(island).toEqual({
         x: 1632,
-        y: 370,
+        y: 310,
         width: 288,
-        height: 300,
+        height: 420,
       });
     });
 
-    it("covers the flush 288px shelf on the left side", () => {
-      const config: DesktopPillConfig = { ...DEFAULT_PILL_CONFIG, side: "left" };
-      const windowRect: Rect = { x: 0, y: 370, width: 336, height: 300 };
+    it("covers the flush 288px shelf on the left side clamped within windowRect", () => {
+      const config: DesktopPillConfig = {
+        ...DEFAULT_PILL_CONFIG,
+        side: "left",
+        triggerOffsetYPx: -400,
+      };
+      const windowRect: Rect = { x: 0, y: 0, width: 336, height: 1040 };
 
       const island = computeExpandedIslandRect(config, windowRect);
 
       expect(island).toEqual({
         x: 0,
-        y: 370,
+        y: 0,
         width: 288,
-        height: 300,
+        height: 420,
       });
     });
   });

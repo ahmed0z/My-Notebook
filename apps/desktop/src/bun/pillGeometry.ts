@@ -12,21 +12,13 @@ export const EXPANDED_ISLAND_WIDTH_PX = 288;
 export const EXPANDED_ISLAND_EDGE_INSET_PX = 0;
 
 /**
- * Computes the fixed-width (336px) pill window frame docked flush to the configured screen edge.
+ * Computes the fixed-width (336px) full-workArea-height pill window frame docked flush to the configured screen edge.
+ * Spanning the monitor work-area height guarantees exact 1:1 vertical positioning for both the edge trigger strip and expanded shelf.
  */
 export function computeFixedPillWindowFrame(config: DesktopPillConfig, workArea: Rect): Rect {
   const width = PILL_WINDOW_WIDTH_PX;
-  const maxHeight = Math.max(300, workArea.height - 48);
-  const desiredHeight = Math.max(
-    config.triggerHeightPx + 56,
-    config.pinnedNoteIds.length * 56 + 164,
-    300,
-  );
-  const height = Math.min(maxHeight, desiredHeight);
   const x = config.side === "left" ? workArea.x : workArea.x + workArea.width - width;
-  const rawY = Math.round(workArea.y + (workArea.height - height) / 2 + config.triggerOffsetYPx);
-  const y = Math.min(workArea.y + workArea.height - height, Math.max(workArea.y, rawY));
-  return { x, y, width, height };
+  return { x, y: workArea.y, width, height: workArea.height };
 }
 
 function getWindowScale(windowRect: Rect): number {
@@ -59,7 +51,7 @@ export function computeEdgeTriggerRect(config: DesktopPillConfig, windowRect: Re
 }
 
 /**
- * Computes the expanded shelf hit-test rect covering the flush 288px edge drawer.
+ * Computes the expanded shelf hit-test rect covering the flush 288px edge drawer centered near the trigger strip.
  */
 export function computeExpandedIslandRect(config: DesktopPillConfig, windowRect: Rect): Rect {
   const scale = getWindowScale(windowRect);
@@ -68,11 +60,17 @@ export function computeExpandedIslandRect(config: DesktopPillConfig, windowRect:
   );
   const width = Math.min(scaledIslandWidth, windowRect.width);
   const x = config.side === "left" ? windowRect.x : windowRect.x + windowRect.width - width;
+  const shelfDipHeight = Math.max(420, config.pinnedNoteIds.length * 56 + 180);
+  const height = Math.min(windowRect.height, Math.round(shelfDipHeight * scale));
+  const triggerCenterY =
+    windowRect.y + windowRect.height / 2 + config.triggerOffsetYPx * scale;
+  const rawY = Math.round(triggerCenterY - height / 2);
+  const y = Math.min(windowRect.y + windowRect.height - height, Math.max(windowRect.y, rawY));
   return {
     x,
-    y: windowRect.y,
+    y,
     width,
-    height: windowRect.height,
+    height,
   };
 }
 

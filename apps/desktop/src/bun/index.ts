@@ -637,7 +637,7 @@ function syncPillWindow(): void {
     pillWindow.setFrame(frame.x, frame.y, frame.width, frame.height);
     if (pillConfig.enabled) {
       if (process.platform === "win32") {
-        if (pillExpanded) {
+        if (pillExpanded || pillPreviewTimer !== null) {
           pillWindow.showInactive();
           pillWindow.setAlwaysOnTop(true);
         } else {

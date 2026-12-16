@@ -663,9 +663,12 @@ describe('FloatingPillView', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
 
+    const expectedTop = Math.round(
+      ((window.innerHeight || 900) - defaultConfig.triggerHeightPx) / 2 + 42,
+    );
     const triggerStrip = screen.getByTestId('floating-pill-trigger');
     expect(triggerStrip).toHaveAttribute('data-preview', 'false');
-    expect(triggerStrip.style.top).toBe('calc(50% + 42px)');
+    expect(triggerStrip.style.top).toBe(`${expectedTop}px`);
 
     act(() => {
       sseCallback?.({ type: 'pill-preview', active: true });

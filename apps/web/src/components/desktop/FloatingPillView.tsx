@@ -206,6 +206,47 @@ export const FloatingPillView: React.FC = () => {
   const hoverGenerationRef = useRef(0);
   const clipRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const [shelfTopPx, setShelfTopPx] = useState<number | null>(null);
+  const [triggerTopPx, setTriggerTopPx] = useState<number>(() => {
+    const viewportH = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 900;
+    return Math.min(
+      Math.max(0, viewportH - DEFAULT_PILL_CONFIG.triggerHeightPx),
+      Math.max(0, Math.round((viewportH - DEFAULT_PILL_CONFIG.triggerHeightPx) / 2 + DEFAULT_PILL_CONFIG.triggerOffsetYPx)),
+    );
+  });
+
+  useEffect(() => {
+    const updatePositions = () => {
+      const viewportH = window.innerHeight > 0 ? window.innerHeight : 900;
+      const nextTriggerTop = Math.min(
+        Math.max(0, viewportH - config.triggerHeightPx),
+        Math.max(
+          0,
+          Math.round((viewportH - config.triggerHeightPx) / 2 + config.triggerOffsetYPx),
+        ),
+      );
+      setTriggerTopPx(nextTriggerTop);
+
+      const shelfH = clipRef.current?.getBoundingClientRect().height || 320;
+      const rawTop = Math.round((viewportH - shelfH) / 2 + config.triggerOffsetYPx);
+      const clampedTop = Math.min(
+        Math.max(12, viewportH - shelfH - 12),
+        Math.max(12, rawTop),
+      );
+      setShelfTopPx(clampedTop);
+    };
+    updatePositions();
+    window.addEventListener('resize', updatePositions);
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && clipRef.current) {
+      observer = new ResizeObserver(updatePositions);
+      observer.observe(clipRef.current);
+    }
+    return () => {
+      window.removeEventListener('resize', updatePositions);
+      observer?.disconnect();
+    };
+  }, [config.triggerHeightPx, config.triggerOffsetYPx, expanded, notes.length]);
 
   const clearTimers = useCallback(() => {
     hoverGenerationRef.current += 1;
@@ -497,7 +538,7 @@ export const FloatingPillView: React.FC = () => {
         data-testid="floating-pill-container"
         onMouseEnter={handleContainerMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`relative h-screen w-screen flex items-center ${
+        className={`relative h-screen w-screen flex items-start ${
           isLeft ? 'justify-start' : 'justify-end'
         } select-none overflow-hidden ${expanded ? 'pointer-events-auto' : 'pointer-events-none'}`}
       >
@@ -509,8 +550,7 @@ export const FloatingPillView: React.FC = () => {
           style={{
             width: `${config.triggerWidthPx}px`,
             height: `${config.triggerHeightPx}px`,
-            top: `calc(50% + ${config.triggerOffsetYPx}px)`,
-            transform: 'translateY(-50%)',
+            top: `${triggerTopPx}px`,
             backgroundColor: previewActive ? 'rgba(56, 189, 248, 0.55)' : 'rgba(0, 0, 0, 0.01)',
             boxShadow: previewActive ? '0 0 14px rgba(56, 189, 248, 0.75)' : undefined,
           }}
@@ -541,7 +581,10 @@ export const FloatingPillView: React.FC = () => {
                   transition: { duration: 0.16, ease: [0.4, 0, 1, 1] },
                 }
           }
-          style={{ transformOrigin: isLeft ? 'left center' : 'right center' }}
+          style={{
+            transformOrigin: isLeft ? 'left center' : 'right center',
+            marginTop: shelfTopPx !== null ? `${shelfTopPx}px` : undefined,
+          }}
           className={`relative z-20 w-[288px] ${
             isLeft ? 'rounded-r-[28px] border-l-0' : 'rounded-l-[28px] border-r-0'
           } ${expanded ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
