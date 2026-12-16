@@ -24,7 +24,8 @@ export function computeFixedPillWindowFrame(config: DesktopPillConfig, workArea:
   );
   const height = Math.min(maxHeight, desiredHeight);
   const x = config.side === "left" ? workArea.x : workArea.x + workArea.width - width;
-  const y = Math.round(workArea.y + (workArea.height - height) / 2);
+  const rawY = Math.round(workArea.y + (workArea.height - height) / 2 + config.triggerOffsetYPx);
+  const y = Math.min(workArea.y + workArea.height - height, Math.max(workArea.y, rawY));
   return { x, y, width, height };
 }
 
@@ -50,7 +51,10 @@ export function computeEdgeTriggerRect(config: DesktopPillConfig, windowRect: Re
   const width = Math.min(Math.round(config.triggerWidthPx * scale), windowRect.width);
   const height = Math.min(Math.round(config.triggerHeightPx * scale), windowRect.height);
   const x = config.side === "left" ? windowRect.x : windowRect.x + windowRect.width - width;
-  const y = Math.round(windowRect.y + (windowRect.height - height) / 2);
+  const rawY = Math.round(
+    windowRect.y + (windowRect.height - height) / 2 + config.triggerOffsetYPx * scale,
+  );
+  const y = Math.min(windowRect.y + windowRect.height - height, Math.max(windowRect.y, rawY));
   return { x, y, width, height };
 }
 

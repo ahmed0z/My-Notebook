@@ -63,6 +63,26 @@ describe("pillGeometry", () => {
       expect(frame.x).toBe(100);
       expect(frame.y).toBe(Math.round(40 + (900 - frame.height) / 2));
     });
+
+    it("shifts y by triggerOffsetYPx and clamps within workArea vertical bounds", () => {
+      const shiftedDown = computeFixedPillWindowFrame(
+        { ...DEFAULT_PILL_CONFIG, triggerOffsetYPx: 120 },
+        workArea,
+      );
+      expect(shiftedDown.y).toBe(Math.round((1040 - shiftedDown.height) / 2) + 120);
+
+      const clampedTop = computeFixedPillWindowFrame(
+        { ...DEFAULT_PILL_CONFIG, triggerOffsetYPx: -400 },
+        { x: 0, y: 40, width: 1920, height: 600 },
+      );
+      expect(clampedTop.y).toBe(40);
+
+      const clampedBottom = computeFixedPillWindowFrame(
+        { ...DEFAULT_PILL_CONFIG, triggerOffsetYPx: 400 },
+        { x: 0, y: 40, width: 1920, height: 600 },
+      );
+      expect(clampedBottom.y).toBe(40 + 600 - clampedBottom.height);
+    });
   });
 
   describe("computeEdgeTriggerRect", () => {
@@ -102,6 +122,37 @@ describe("pillGeometry", () => {
         width: 12,
         height: 180,
       });
+    });
+
+    it("shifts y by triggerOffsetYPx * scale and clamps within windowRect", () => {
+      const windowRect: Rect = { x: 1584, y: 370, width: 336, height: 300 };
+
+      const shifted = computeEdgeTriggerRect(
+        { ...DEFAULT_PILL_CONFIG, triggerHeightPx: 160, triggerOffsetYPx: 30 },
+        windowRect,
+      );
+      expect(shifted.y).toBe(470);
+
+      const clampedTop = computeEdgeTriggerRect(
+        { ...DEFAULT_PILL_CONFIG, triggerHeightPx: 160, triggerOffsetYPx: -400 },
+        windowRect,
+      );
+      expect(clampedTop.y).toBe(370);
+
+      const clampedBottom = computeEdgeTriggerRect(
+        { ...DEFAULT_PILL_CONFIG, triggerHeightPx: 160, triggerOffsetYPx: 400 },
+        windowRect,
+      );
+      expect(clampedBottom.y).toBe(370 + 300 - 160);
+
+      // 150% DPI scaling (windowRect.width = 504 -> scale = 1.5)
+      const hiDpiWindow: Rect = { x: 2376, y: 555, width: 504, height: 450 };
+      const hiDpiShifted = computeEdgeTriggerRect(
+        { ...DEFAULT_PILL_CONFIG, triggerHeightPx: 160, triggerOffsetYPx: 20 },
+        hiDpiWindow,
+      );
+      // base center y = 555 + (450 - 240)/2 = 660; + 20 * 1.5 = 690
+      expect(hiDpiShifted.y).toBe(690);
     });
   });
 

@@ -6,6 +6,7 @@ export interface DesktopPillConfig {
   side: "left" | "right";
   triggerWidthPx: number;
   triggerHeightPx: number;
+  triggerOffsetYPx: number;
   hoverSensitivityMs: number;
   pinnedNoteIds: string[];
 }
@@ -15,6 +16,7 @@ export const DEFAULT_PILL_CONFIG: DesktopPillConfig = {
   side: "right",
   triggerWidthPx: 10,
   triggerHeightPx: 160,
+  triggerOffsetYPx: 0,
   hoverSensitivityMs: 120,
   pinnedNoteIds: [],
 };
@@ -59,6 +61,7 @@ export function sanitizePillConfig(
     side: safeInput.side === "left" || safeInput.side === "right" ? safeInput.side : fallback.side,
     triggerWidthPx: clampInt(safeInput.triggerWidthPx, 4, 40, fallback.triggerWidthPx),
     triggerHeightPx: clampInt(safeInput.triggerHeightPx, 60, 600, fallback.triggerHeightPx),
+    triggerOffsetYPx: clampInt(safeInput.triggerOffsetYPx, -400, 400, fallback.triggerOffsetYPx),
     hoverSensitivityMs: clampInt(safeInput.hoverSensitivityMs, 0, 1000, fallback.hoverSensitivityMs),
     pinnedNoteIds: sanitizePinnedNoteIds(safeInput.pinnedNoteIds, fallback.pinnedNoteIds),
   };

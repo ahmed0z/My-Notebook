@@ -17,6 +17,7 @@ describe("pillConfig", () => {
       side: "right",
       triggerWidthPx: 10,
       triggerHeightPx: 160,
+      triggerOffsetYPx: 0,
       hoverSensitivityMs: 120,
       pinnedNoteIds: [],
     });
@@ -28,6 +29,7 @@ describe("pillConfig", () => {
       side: "top" as unknown as "left" | "right",
       triggerWidthPx: 1,
       triggerHeightPx: 999,
+      triggerOffsetYPx: -999,
       hoverSensitivityMs: -50,
     });
 
@@ -36,6 +38,7 @@ describe("pillConfig", () => {
       side: "right",
       triggerWidthPx: 4,
       triggerHeightPx: 600,
+      triggerOffsetYPx: -400,
       hoverSensitivityMs: 0,
       pinnedNoteIds: [],
     });
@@ -44,6 +47,7 @@ describe("pillConfig", () => {
       side: "left",
       triggerWidthPx: 100,
       triggerHeightPx: 10,
+      triggerOffsetYPx: 999,
       hoverSensitivityMs: 5000,
     });
 
@@ -52,6 +56,7 @@ describe("pillConfig", () => {
       side: "left",
       triggerWidthPx: 40,
       triggerHeightPx: 60,
+      triggerOffsetYPx: 400,
       hoverSensitivityMs: 1000,
       pinnedNoteIds: [],
     });
@@ -63,6 +68,7 @@ describe("pillConfig", () => {
       side: "left",
       triggerWidthPx: 16,
       triggerHeightPx: 220,
+      triggerOffsetYPx: -120,
       hoverSensitivityMs: 250,
       pinnedNoteIds: ["note-1"],
     };
@@ -95,6 +101,7 @@ describe("pillConfig", () => {
         side: "left",
         triggerWidthPx: 14,
         triggerHeightPx: 240,
+        triggerOffsetYPx: 80,
         hoverSensitivityMs: 180,
         pinnedNoteIds: ["n1", "n2", "n1"],
       };

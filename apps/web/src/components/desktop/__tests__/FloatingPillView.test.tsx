@@ -48,6 +48,7 @@ const defaultConfig: DesktopPillConfig = {
   side: 'right',
   triggerWidthPx: 10,
   triggerHeightPx: 160,
+  triggerOffsetYPx: 0,
   hoverSensitivityMs: 120,
   pinnedNoteIds: ['note-1', 'note-2', 'note-3'],
 };

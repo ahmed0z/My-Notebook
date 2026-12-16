@@ -533,6 +533,28 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   />
                 </div>
 
+                {/* Vertical Position */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor="pill-trigger-offset-y" className="font-medium text-[var(--ink)]">
+                      Vertical Position
+                    </label>
+                    <span className="font-mono text-[var(--muted)]">{pillConfig.triggerOffsetYPx}px</span>
+                  </div>
+                  <input
+                    id="pill-trigger-offset-y"
+                    type="range"
+                    min={-400}
+                    max={400}
+                    step={10}
+                    value={pillConfig.triggerOffsetYPx}
+                    onChange={(e) =>
+                      void handleUpdatePillConfig({ triggerOffsetYPx: Number(e.target.value) })
+                    }
+                    className="w-full accent-[var(--accent)]"
+                  />
+                </div>
+
                 {/* Hover Sensitivity */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">

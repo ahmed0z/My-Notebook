@@ -5,6 +5,7 @@ export interface DesktopPillConfig {
   side: 'left' | 'right';
   triggerWidthPx: number;
   triggerHeightPx: number;
+  triggerOffsetYPx: number;
   hoverSensitivityMs: number;
   pinnedNoteIds: string[];
 }
@@ -12,13 +13,15 @@ export interface DesktopPillConfig {
 export type DesktopEvent =
   | { type: 'navigate'; target: 'home' | 'settings' }
   | { type: 'pill-config-updated'; config: DesktopPillConfig }
-  | { type: 'pill-state'; expanded: boolean };
+  | { type: 'pill-state'; expanded: boolean }
+  | { type: 'pill-preview'; active: boolean };
 
 export const DEFAULT_PILL_CONFIG: DesktopPillConfig = {
   enabled: true,
   side: 'right',
   triggerWidthPx: 10,
   triggerHeightPx: 160,
+  triggerOffsetYPx: 0,
   hoverSensitivityMs: 120,
   pinnedNoteIds: [],
 };

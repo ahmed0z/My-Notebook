@@ -432,7 +432,40 @@ let hoverEnterTimestamp: number | null = null;
 let hoverExitTimestamp: number | null = null;
 let clickThroughRestoreTimer: ReturnType<typeof setTimeout> | null = null;
 let openRevealTimer: ReturnType<typeof setTimeout> | null = null;
+let pillPreviewTimer: ReturnType<typeof setTimeout> | null = null;
 let cursorPollInterval: ReturnType<typeof setInterval> | null = null;
+
+function clearPillPreviewTimer(): void {
+  if (pillPreviewTimer) {
+    clearTimeout(pillPreviewTimer);
+    pillPreviewTimer = null;
+  }
+}
+
+function triggerPillPreview(durationMs = 2000): void {
+  clearPillPreviewTimer();
+  if (isShuttingDown || !pillWindow || !pillConfig.enabled) {
+    return;
+  }
+  broadcastDesktopEvent({ type: "pill-preview", active: true });
+  try {
+    pillWindow.showInactive();
+    pillWindow.setAlwaysOnTop(true);
+    setWindowClickThrough(pillWindow.ptr, !pillExpanded);
+  } catch {
+    // Ignore FFI errors if pillWindow is closing/disposed during shutdown
+  }
+  pillPreviewTimer = setTimeout(() => {
+    pillPreviewTimer = null;
+    if (isShuttingDown) {
+      return;
+    }
+    broadcastDesktopEvent({ type: "pill-preview", active: false });
+    if (!pillExpanded) {
+      syncPillWindow();
+    }
+  }, durationMs);
+}
 
 function clearClickThroughRestoreTimer(): void {
   if (clickThroughRestoreTimer) {
@@ -673,10 +706,19 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
     if (!body) {
       return Response.json({ error: "Invalid JSON body" }, { status: 400 });
     }
+    const prevConfig = pillConfig;
     pillConfig = sanitizePillConfig(body, pillConfig);
     savePillConfig(pillConfigPath, pillConfig);
     syncPillWindow();
     broadcastDesktopEvent({ type: "pill-config-updated", config: pillConfig });
+    const triggerGeometryChanged =
+      pillConfig.side !== prevConfig.side ||
+      pillConfig.triggerWidthPx !== prevConfig.triggerWidthPx ||
+      pillConfig.triggerHeightPx !== prevConfig.triggerHeightPx ||
+      pillConfig.triggerOffsetYPx !== prevConfig.triggerOffsetYPx;
+    if (triggerGeometryChanged && pillConfig.enabled) {
+      triggerPillPreview(2000);
+    }
     return Response.json(pillConfig);
   }
 
