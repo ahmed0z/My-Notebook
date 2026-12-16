@@ -24,7 +24,7 @@ const RESIZE_HANDLES: Array<{ dir: ResizeDir; className: string }> = [
 
 function computeStickyScale(width: number, height: number): number {
   const ratio = Math.min(width / 420, height / 480);
-  return Math.max(0.72, Math.min(1.12, Number.isFinite(ratio) ? ratio : 1));
+  return Math.max(0.55, Math.min(1.85, Number.isFinite(ratio) ? ratio : 1));
 }
 
 /**
@@ -286,6 +286,7 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
         style={
           {
             '--sticky-scale': scale.toFixed(2),
+            zoom: scale.toFixed(2),
           } as React.CSSProperties
         }
       >

@@ -139,7 +139,7 @@ describe('StickyNoteView', () => {
     });
   }, 15000);
 
-  it('updates --sticky-scale down toward 0.72 on 300x340 resize and forces dark class on sticky shell', async () => {
+  it('updates --sticky-scale down toward 0.71 on 300x340 resize and forces dark class on sticky shell', async () => {
     Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 300 });
     Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 340 });
 
@@ -150,11 +150,27 @@ describe('StickyNoteView', () => {
     fireEvent(window, new Event('resize'));
 
     const scaled = screen.getByTestId('sticky-scaled-content');
-    expect(scaled).toHaveAttribute('data-sticky-scale', '0.72');
-    expect(scaled.style.getPropertyValue('--sticky-scale')).toBe('0.72');
+    expect(scaled).toHaveAttribute('data-sticky-scale', '0.71');
+    expect(scaled.style.getPropertyValue('--sticky-scale')).toBe('0.71');
 
     const dialog = screen.getByTestId('block-editor-modal-dialog');
     expect(dialog.className).toContain('dark');
+  });
+
+  it('scales up proportionally to 1.85 cap on 840x960 (large/maximized) resize with inline zoom style', async () => {
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 840 });
+    Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 960 });
+
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+
+    await screen.findByRole('textbox', { name: /sticky note title/i });
+
+    fireEvent(window, new Event('resize'));
+
+    const scaled = screen.getByTestId('sticky-scaled-content');
+    expect(scaled).toHaveAttribute('data-sticky-scale', '1.85');
+    expect(scaled.style.getPropertyValue('--sticky-scale')).toBe('1.85');
+    expect(scaled.style.zoom).toBe('1.85');
   });
 
   it('toggles Always on top inside the 3-dots Note options menu via DesktopApi.setStickyAlwaysOnTop', async () => {

@@ -108,51 +108,51 @@ html.sticky-mode body {
   }
 
   .sticky-scaled-content {
-    font-size: calc(14px * var(--sticky-scale, 1));
+    font-size: 14px;
   }
 
   .sticky-scaled-content [data-testid="note-content-column"] {
-    padding-top: calc(8px * var(--sticky-scale, 1));
-    padding-bottom: calc(28px * var(--sticky-scale, 1));
-    padding-left: calc(14px * var(--sticky-scale, 1));
-    padding-right: calc(14px * var(--sticky-scale, 1));
+    padding-top: 8px;
+    padding-bottom: 28px;
+    padding-left: 14px;
+    padding-right: 14px;
   }
 
   .sticky-scaled-content .paper {
-    font-size: calc(14px * var(--sticky-scale, 1));
+    font-size: 14px;
     line-height: 1.48;
   }
 
   .sticky-scaled-content [data-testid="text-block-content"],
   .sticky-scaled-content [contenteditable] {
-    font-size: calc(14px * var(--sticky-scale, 1));
+    font-size: 14px;
     line-height: 1.48;
   }
 
   .sticky-scaled-content h1,
   .sticky-scaled-content .text-2xl {
-    font-size: calc(20px * var(--sticky-scale, 1));
+    font-size: 20px;
   }
 
   .sticky-scaled-content h2,
   .sticky-scaled-content .text-\[22px\] {
-    font-size: calc(18px * var(--sticky-scale, 1));
+    font-size: 18px;
   }
 
   .sticky-scaled-content h3,
   .sticky-scaled-content .text-lg {
-    font-size: calc(16px * var(--sticky-scale, 1));
+    font-size: 16px;
   }
 
   .sticky-scaled-content .group\/item {
-    padding: calc(6px * var(--sticky-scale, 1)) calc(10px * var(--sticky-scale, 1));
-    border-radius: calc(12px * var(--sticky-scale, 1));
+    padding: 6px 10px;
+    border-radius: 12px;
   }
 
   .sticky-scaled-content table th,
   .sticky-scaled-content table td {
-    padding: calc(5px * var(--sticky-scale, 1)) calc(8px * var(--sticky-scale, 1));
-    font-size: calc(13px * var(--sticky-scale, 1));
+    padding: 5px 8px;
+    font-size: 13px;
   }
 }
 
