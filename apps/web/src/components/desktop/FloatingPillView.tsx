@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
-import { CalendarCheck, CheckCircle2, Circle, Pin, Settings, X } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, Circle, Home, Pin, Settings } from 'lucide-react';
 import { DueTaskItemDto, NoteDto, getTodayIsoDate } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { DesktopApi, DesktopPillConfig, DEFAULT_PILL_CONFIG } from '../../api/desktop';
@@ -39,7 +39,7 @@ interface DockNoteRowProps {
   hoveredIndex: number | null;
   onHoverChange: (index: number | null) => void;
   onOpen: (noteId: string) => void;
-  onUnpin: (e: React.MouseEvent, noteId: string) => void;
+  onContextMenu: (e: React.MouseEvent, noteId: string) => void;
 }
 
 const DockNoteRow: React.FC<DockNoteRowProps> = ({
@@ -49,7 +49,7 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
   hoveredIndex,
   onHoverChange,
   onOpen,
-  onUnpin,
+  onContextMenu,
 }) => {
   const label = note.title?.trim() || 'Untitled Note';
   const tint = resolveNoteTint(note.color);
@@ -95,8 +95,8 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
         title={label}
         aria-label={label}
         onClick={() => onOpen(note.id)}
-        onContextMenu={(e) => onUnpin(e, note.id)}
-        className="relative z-10 flex items-center gap-2.5 w-full min-w-0 px-3 py-2 pr-8 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+        onContextMenu={(e) => onContextMenu(e, note.id)}
+        className="relative z-10 flex items-center gap-2.5 w-full min-w-0 px-3 py-2 pr-3 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
       >
         {/* Subtle color spine */}
         <span
@@ -129,17 +129,6 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
             {relativeUpdated}
           </span>
         </span>
-      </button>
-
-      {/* Reveal-on-hover unpin action */}
-      <button
-        type="button"
-        title={`Unpin ${label}`}
-        aria-label={`Unpin ${label}`}
-        onClick={(e) => onUnpin(e, note.id)}
-        className="absolute right-2 top-1/2 -translate-y-1/2 z-20 flex h-5 w-5 items-center justify-center rounded-full text-zinc-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white/[0.18] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
-      >
-        <X className="w-3 h-3" />
       </button>
     </motion.div>
   );
@@ -203,7 +192,11 @@ export const FloatingPillView: React.FC = () => {
   const [dueTasks, setDueTasks] = useState<DueTaskItemDto[]>([]);
   const [activeTab, setActiveTab] = useState<IslandTab>('pinned');
   const [expanded, setExpanded] = useState(false);
+  const [previewActive, setPreviewActive] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ noteId: string; x: number; y: number } | null>(
+    null,
+  );
   const [now, setNow] = useState<Date>(() => new Date());
 
   const hoverTimerRef = useRef<number | null>(null);
@@ -211,6 +204,8 @@ export const FloatingPillView: React.FC = () => {
   const expandFrameRef = useRef<number | null>(null);
   const nativeDrivenRef = useRef(false);
   const hoverGenerationRef = useRef(0);
+  const clipRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const clearTimers = useCallback(() => {
     hoverGenerationRef.current += 1;
@@ -304,7 +299,10 @@ export const FloatingPillView: React.FC = () => {
           void refreshNotesAndTasks();
         } else {
           setHoveredIndex(null);
+          setContextMenu(null);
         }
+      } else if (event.type === 'pill-preview') {
+        setPreviewActive(event.active);
       }
     });
 
@@ -372,9 +370,7 @@ export const FloatingPillView: React.FC = () => {
     }, 200);
   };
 
-  const handleUnpinNote = async (e: React.MouseEvent, noteId: string) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleUnpinNote = async (noteId: string) => {
     const previousPinnedIds = config.pinnedNoteIds;
     const nextIds = previousPinnedIds.filter((id) => id !== noteId);
     setConfig((prev) => ({ ...prev, pinnedNoteIds: nextIds }));
@@ -388,6 +384,42 @@ export const FloatingPillView: React.FC = () => {
     }
   };
 
+  const handleNoteContextMenu = (e: React.MouseEvent, noteId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = clipRef.current?.getBoundingClientRect();
+    const menuWidth = 128;
+    const menuHeight = 40;
+    let x = e.clientX;
+    let y = e.clientY;
+    if (rect && rect.width > 0 && rect.height > 0) {
+      x = Math.max(8, Math.min(e.clientX - rect.left, rect.width - menuWidth - 8));
+      y = Math.max(8, Math.min(e.clientY - rect.top, rect.height - menuHeight - 8));
+    } else {
+      x = Math.max(8, Math.min(e.clientX, 288 - menuWidth - 8));
+      y = Math.max(8, Math.min(e.clientY, 200));
+    }
+    setContextMenu({ noteId, x, y });
+  };
+
+  useEffect(() => {
+    if (!expanded) {
+      setContextMenu(null);
+    }
+  }, [expanded]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (menuRef.current && menuRef.current.contains(e.target as Node)) {
+        return;
+      }
+      setContextMenu(null);
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    return () => window.removeEventListener('pointerdown', handlePointerDown);
+  }, [contextMenu]);
+
   const pinnedNotes = useMemo(() => {
     const noteMap = new Map(notes.map((n) => [n.id, n]));
     return config.pinnedNoteIds
@@ -400,6 +432,10 @@ export const FloatingPillView: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (contextMenu) {
+          setContextMenu(null);
+          return;
+        }
         setExpanded(false);
         setHoveredIndex(null);
         void DesktopApi.closePill().catch(() => {});
@@ -439,7 +475,7 @@ export const FloatingPillView: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [expanded, activeTab, hoveredIndex, pinnedNotes]);
+  }, [expanded, activeTab, hoveredIndex, pinnedNotes, contextMenu]);
 
   const openDueCount = dueTasks.filter((t) => !t.checked).length;
   const isLeft = config.side === 'left';
@@ -468,14 +504,18 @@ export const FloatingPillView: React.FC = () => {
         {/* Invisible edge-trigger strip fallback for non-win32 / unit tests */}
         <div
           data-testid="floating-pill-trigger"
+          data-preview={previewActive ? 'true' : 'false'}
           onMouseEnter={handleTriggerMouseEnter}
           style={{
             width: `${config.triggerWidthPx}px`,
             height: `${config.triggerHeightPx}px`,
-            backgroundColor: 'rgba(0, 0, 0, 0.01)',
+            top: `calc(50% + ${config.triggerOffsetYPx}px)`,
+            transform: 'translateY(-50%)',
+            backgroundColor: previewActive ? 'rgba(56, 189, 248, 0.55)' : 'rgba(0, 0, 0, 0.01)',
+            boxShadow: previewActive ? '0 0 14px rgba(56, 189, 248, 0.75)' : undefined,
           }}
-          className={`absolute top-1/2 -translate-y-1/2 z-10 pointer-events-auto ${
-            isLeft ? 'left-0' : 'right-0'
+          className={`absolute z-10 pointer-events-auto transition-all duration-150 ${
+            isLeft ? 'left-0 rounded-r-full' : 'right-0 rounded-l-full'
           }`}
         />
 
@@ -508,8 +548,9 @@ export const FloatingPillView: React.FC = () => {
         >
           {/* Layer 1: .clip */}
           <div
+            ref={clipRef}
             data-testid="nova-glass-clip"
-            className="relative flex flex-col p-3 overflow-visible isolation-isolate rounded-[inherit] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88)]"
+            className="relative flex flex-col p-3 overflow-visible isolation-isolate rounded-[inherit]"
           >
             {/* Layer 2: .tint */}
             <div
@@ -549,26 +590,28 @@ export const FloatingPillView: React.FC = () => {
 
             {/* 3-Zone Top Bar */}
             <div className="relative z-10 flex items-center justify-between gap-2 pb-3">
-              {/* Left Zone: Home Status Pill */}
-              <button
-                type="button"
-                title="Home"
-                aria-label="Home"
-                onClick={() => void DesktopApi.focusHome().catch(() => {})}
-                className="flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/[0.07] border border-white/[0.1] text-zinc-100 hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors duration-150 shrink-0"
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full shrink-0 transition-colors duration-200"
-                  style={{
-                    backgroundColor: ambientTint,
-                    boxShadow: `0 0 8px ${ambientTint}cc`,
-                  }}
-                />
-                <span className="text-[11.5px] font-semibold tracking-tight text-zinc-100">
-                  NoteBook
-                </span>
-              </button>
+              {/* Left Zone: Home & Settings Icon Buttons */}
+              <div data-testid="edge-top-actions" className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  title="Home"
+                  aria-label="Home"
+                  onClick={() => void DesktopApi.focusHome().catch(() => {})}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] border border-white/[0.09] text-zinc-300 hover:bg-white/[0.15] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
+                >
+                  <Home className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  title="Settings"
+                  aria-label="Settings"
+                  onClick={() => void DesktopApi.openSettings().catch(() => {})}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] border border-white/[0.09] text-zinc-300 hover:bg-white/[0.15] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                </button>
+              </div>
 
               {/* Center Zone: Segmented Pill Tab Switcher */}
               <div
@@ -642,7 +685,7 @@ export const FloatingPillView: React.FC = () => {
                 </button>
               </div>
 
-              {/* Right Zone: Settings + Live Clock & Date */}
+              {/* Right Zone: Live Clock & Date */}
               <div className="flex items-center gap-2 shrink-0">
                 <div className="flex flex-col items-end leading-none text-right">
                   <span
@@ -658,16 +701,6 @@ export const FloatingPillView: React.FC = () => {
                     {clockDate}
                   </span>
                 </div>
-
-                <button
-                  type="button"
-                  title="Settings"
-                  aria-label="Settings"
-                  onClick={() => void DesktopApi.openSettings().catch(() => {})}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] border border-white/[0.09] text-zinc-300 hover:bg-white/[0.15] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                </button>
               </div>
             </div>
 
@@ -684,7 +717,7 @@ export const FloatingPillView: React.FC = () => {
               >
                 {pinnedNotes.length > 0 ? (
                   <div
-                    className="flex flex-col gap-1.5 w-full max-h-[calc(100vh-130px)] overflow-y-auto overflow-x-visible px-1 -mx-1 py-0.5"
+                    className="flex flex-col gap-1.5 w-full max-h-[calc(100vh-130px)] overflow-y-auto overflow-x-visible [&::-webkit-scrollbar]:hidden [scrollbar-width:none] px-2 -mx-2 py-1.5"
                     onMouseLeave={() => {
                       setHoveredIndex(null);
                     }}
@@ -698,7 +731,7 @@ export const FloatingPillView: React.FC = () => {
                         hoveredIndex={hoveredIndex}
                         onHoverChange={(idx) => setHoveredIndex(idx)}
                         onOpen={(id) => void DesktopApi.openStickyNote(id).catch(() => {})}
-                        onUnpin={(e, id) => void handleUnpinNote(e, id)}
+                        onContextMenu={handleNoteContextMenu}
                       />
                     ))}
                   </div>
@@ -724,7 +757,7 @@ export const FloatingPillView: React.FC = () => {
                 className="relative z-10"
               >
                 {dueTasks.length > 0 ? (
-                  <div className="flex flex-col gap-1.5 w-full max-h-[calc(100vh-130px)] overflow-y-auto overflow-x-visible px-1 -mx-1 py-0.5">
+                  <div className="flex flex-col gap-1.5 w-full max-h-[calc(100vh-130px)] overflow-y-auto overflow-x-visible [&::-webkit-scrollbar]:hidden [scrollbar-width:none] px-2 -mx-2 py-1.5">
                     {dueTasks.map((task) => (
                       <DueTaskRow
                         key={`${task.noteId}:${task.blockId}:${task.rowId}`}
@@ -750,6 +783,29 @@ export const FloatingPillView: React.FC = () => {
                 <span className="text-[10px] text-zinc-500 tracking-wide">
                   Click to open · Right-click to unpin
                 </span>
+              </div>
+            )}
+
+            {contextMenu && (
+              <div
+                ref={menuRef}
+                role="menu"
+                data-testid="edge-note-context-menu"
+                style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
+                className="absolute z-50 min-w-[120px] rounded-xl bg-zinc-900/95 border border-white/[0.14] p-1 backdrop-blur-xl shadow-lg"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const targetId = contextMenu.noteId;
+                    setContextMenu(null);
+                    void handleUnpinNote(targetId);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] font-medium text-rose-300 hover:bg-white/[0.1] hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors"
+                >
+                  Unpin
+                </button>
               </div>
             )}
           </div>

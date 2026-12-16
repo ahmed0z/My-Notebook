@@ -244,19 +244,54 @@ describe('FloatingPillView', () => {
     expect(DesktopApi.openSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('unpins a note on right-click (contextmenu) and rolls back if updatePillConfig fails', async () => {
+  it('opens a floating context menu on right-click, unpins on Unpin click with rollback on failure, and dismisses on Escape or outside pointerdown', async () => {
+    let sseCallback: ((event: DesktopEvent) => void) | null = null;
+    vi.spyOn(DesktopApi, 'subscribeDesktopEvents').mockImplementation((cb) => {
+      sseCallback = cb;
+      return () => {};
+    });
+
     render(<FloatingPillView />);
 
     const note1Btn = await screen.findByRole('button', { name: 'Grocery List' });
     expect(screen.getByRole('button', { name: 'Project Ideas' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unpin Grocery List' })).not.toBeInTheDocument();
 
-    fireEvent.contextMenu(note1Btn);
+    act(() => {
+      sseCallback?.({ type: 'pill-state', expanded: true });
+    });
+
+    // Right-click opens context menu without unpinning or opening sticky note
+    fireEvent.contextMenu(note1Btn, { clientX: 120, clientY: 140 });
+    const menu = screen.getByTestId('edge-note-context-menu');
+    expect(menu).toHaveAttribute('role', 'menu');
+    expect(DesktopApi.updatePillConfig).not.toHaveBeenCalled();
+    expect(DesktopApi.openStickyNote).not.toHaveBeenCalled();
+
+    // Pressing Escape dismisses menu without unpinning and without closing pill
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('edge-note-context-menu')).not.toBeInTheDocument();
+    expect(DesktopApi.updatePillConfig).not.toHaveBeenCalled();
+    expect(DesktopApi.closePill).not.toHaveBeenCalled();
+
+    // Re-open and dismiss by clicking outside (pointerdown)
+    fireEvent.contextMenu(note1Btn, { clientX: 120, clientY: 140 });
+    expect(screen.getByTestId('edge-note-context-menu')).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByTestId('edge-note-context-menu')).not.toBeInTheDocument();
+    expect(DesktopApi.updatePillConfig).not.toHaveBeenCalled();
+
+    // Re-open and click Unpin menuitem
+    fireEvent.contextMenu(note1Btn, { clientX: 120, clientY: 140 });
+    const unpinItem = screen.getByRole('menuitem', { name: /unpin/i });
+    fireEvent.click(unpinItem);
 
     await waitFor(() => {
       expect(DesktopApi.updatePillConfig).toHaveBeenCalledWith({
         pinnedNoteIds: ['note-2', 'note-3'],
       });
       expect(screen.queryByRole('button', { name: 'Grocery List' })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('edge-note-context-menu')).not.toBeInTheDocument();
     });
     expect(screen.getByRole('button', { name: 'Project Ideas' })).toBeInTheDocument();
 
@@ -265,26 +300,13 @@ describe('FloatingPillView', () => {
     vi.spyOn(DesktopApi, 'updatePillConfig').mockRejectedValueOnce(new Error('Network error'));
 
     const note2Btn = screen.getByRole('button', { name: 'Project Ideas' });
-    fireEvent.contextMenu(note2Btn);
+    fireEvent.contextMenu(note2Btn, { clientX: 120, clientY: 160 });
+    fireEvent.click(screen.getByRole('menuitem', { name: /unpin/i }));
 
     await waitFor(() => {
       expect(consoleErrorSpy).toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Project Ideas' })).toBeInTheDocument();
     });
-  });
-
-  it('unpins a note via the reveal-on-hover unpin button without opening sticky note', async () => {
-    render(<FloatingPillView />);
-
-    const unpinBtn = await screen.findByRole('button', { name: 'Unpin Grocery List' });
-    fireEvent.click(unpinBtn);
-
-    await waitFor(() => {
-      expect(DesktopApi.updatePillConfig).toHaveBeenCalledWith({
-        pinnedNoteIds: ['note-2', 'note-3'],
-      });
-    });
-    expect(DesktopApi.openStickyNote).not.toHaveBeenCalled();
   });
 
   it('refreshes notes when pill-config-updated SSE arrives so newly created, renamed, or recolored notes appear', async () => {
@@ -450,13 +472,15 @@ describe('FloatingPillView', () => {
     expect(DesktopApi.closePill).not.toHaveBeenCalled();
   });
 
-  it('renders Nova Island 288px shell with 4-layer glass stack (.clip, .tint, .glow, .sheen)', async () => {
+  it('renders Nova Island 288px shell with shadowless .clip and 4-layer glass stack (.clip, .tint, .glow, .sheen)', async () => {
     render(<FloatingPillView />);
 
     await screen.findByRole('button', { name: 'Grocery List' });
     const pillPanel = screen.getByTestId('floating-pill-panel');
     expect(pillPanel.className).toContain('w-[288px]');
-    expect(pillPanel.querySelector('[data-testid="nova-glass-clip"]')).toBeInTheDocument();
+    const clip = pillPanel.querySelector('[data-testid="nova-glass-clip"]');
+    expect(clip).toBeInTheDocument();
+    expect(clip?.className).not.toMatch(/\bshadow-/);
     const tint = pillPanel.querySelector('[data-testid="nova-glass-tint"]');
     expect(tint).toBeInTheDocument();
     expect(tint?.className).toContain('backdrop-blur-[44px]');
@@ -464,7 +488,7 @@ describe('FloatingPillView', () => {
     expect(pillPanel.querySelector('[data-testid="nova-glass-sheen"]')).toBeInTheDocument();
   });
 
-  it('renders 3-zone top bar with NoteBook Home pill, Pinned/Due segmented tabs, and live clock & date', async () => {
+  it('renders 3-zone top bar with side-by-side Home and Settings icon buttons, Pinned/Due segmented tabs, and live clock & date', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 14, 10, 24, 0));
 
@@ -473,8 +497,12 @@ describe('FloatingPillView', () => {
       await Promise.resolve();
     });
 
-    const homeBtn = screen.getByRole('button', { name: /home/i });
-    expect(homeBtn).toHaveTextContent('NoteBook');
+    const topActions = screen.getByTestId('edge-top-actions');
+    const homeBtn = screen.getByRole('button', { name: 'Home' });
+    const settingsBtn = screen.getByRole('button', { name: 'Settings' });
+    expect(topActions).toContainElement(homeBtn);
+    expect(topActions).toContainElement(settingsBtn);
+    expect(homeBtn).not.toHaveTextContent('NoteBook');
 
     const pinnedTab = screen.getByRole('tab', { name: /pinned/i });
     const dueTab = screen.getByRole('tab', { name: /due/i });
@@ -588,5 +616,65 @@ describe('FloatingPillView', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(DesktopApi.closePill).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides scrollbars on pinned and due list containers so hover magnification never shows a scrollbar', async () => {
+    const dueTasks: DueTaskItemDto[] = [
+      {
+        noteId: 'note-1',
+        noteTitle: 'Grocery List',
+        blockId: 'blk-1',
+        rowId: 'row-1',
+        checked: false,
+        columns: ['Task', 'Due'],
+        cells: ['Buy oat milk', '2026-12-14'],
+        dueDate: '2026-12-14',
+      },
+    ];
+    vi.spyOn(ApiClient, 'getDueTasks').mockResolvedValue(dueTasks);
+
+    render(<FloatingPillView />);
+
+    const note1Row = await screen.findByTestId('dock-note-row-note-1');
+    const pinnedList = note1Row.parentElement;
+    expect(pinnedList?.className).toContain('[&::-webkit-scrollbar]:hidden');
+    expect(pinnedList?.className).toContain('[scrollbar-width:none]');
+
+    fireEvent.click(screen.getByRole('tab', { name: /due/i }));
+    const taskBtn1 = await screen.findByRole('button', { name: /Buy oat milk/i });
+    const dueList = taskBtn1.parentElement;
+    expect(dueList?.className).toContain('[&::-webkit-scrollbar]:hidden');
+    expect(dueList?.className).toContain('[scrollbar-width:none]');
+  });
+
+  it('tracks pill-preview SSE on floating-pill-trigger and positions it with triggerOffsetYPx', async () => {
+    let sseCallback: ((event: DesktopEvent) => void) | null = null;
+    vi.spyOn(DesktopApi, 'subscribeDesktopEvents').mockImplementation((cb) => {
+      sseCallback = cb;
+      return () => {};
+    });
+    vi.spyOn(DesktopApi, 'getPillConfig').mockResolvedValue({
+      ...defaultConfig,
+      triggerOffsetYPx: 42,
+    });
+
+    await act(async () => {
+      render(<FloatingPillView />);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    const triggerStrip = screen.getByTestId('floating-pill-trigger');
+    expect(triggerStrip).toHaveAttribute('data-preview', 'false');
+    expect(triggerStrip.style.top).toBe('calc(50% + 42px)');
+
+    act(() => {
+      sseCallback?.({ type: 'pill-preview', active: true });
+    });
+    expect(triggerStrip).toHaveAttribute('data-preview', 'true');
+
+    act(() => {
+      sseCallback?.({ type: 'pill-preview', active: false });
+    });
+    expect(triggerStrip).toHaveAttribute('data-preview', 'false');
   });
 });
