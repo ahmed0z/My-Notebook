@@ -484,6 +484,7 @@ function clearOpenRevealTimer(): void {
 function openPill(): void {
   clearClickThroughRestoreTimer();
   clearOpenRevealTimer();
+  clearPillPreviewTimer();
   hoverEnterTimestamp = null;
   hoverExitTimestamp = null;
   if (pillExpanded || !pillConfig.enabled) {
@@ -591,6 +592,10 @@ function syncPillWindow(): void {
     hoverExitTimestamp = null;
     clearClickThroughRestoreTimer();
     broadcastDesktopEvent({ type: "pill-state", expanded: false });
+  }
+  if (!pillConfig.enabled && pillPreviewTimer !== null) {
+    clearPillPreviewTimer();
+    broadcastDesktopEvent({ type: "pill-preview", active: false });
   }
   const frame = computeFixedPillWindowFrame(pillConfig, getWorkArea());
   try {
@@ -878,6 +883,7 @@ mainWindow.on("close", () => {
   }
   clearClickThroughRestoreTimer();
   clearOpenRevealTimer();
+  clearPillPreviewTimer();
   for (const controller of sseClients) {
     try {
       controller.close();
