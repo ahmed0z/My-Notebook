@@ -179,6 +179,30 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 };
 
+/**
+ * Overrides theme polarity for dark-only surfaces (such as desktop Sticky Note windows)
+ * so nested rich editors and contrast calculations stay dark regardless of main-app theme.
+ */
+export const ForcedThemeProvider: React.FC<{
+  mode: 'dark' | 'light';
+  children: React.ReactNode;
+}> = ({ mode, children }) => {
+  const parent = useTheme();
+  const forcedIsDark = mode === 'dark';
+  const contextValue: ThemeContextValue = useMemo(
+    () => ({
+      ...parent,
+      theme: mode,
+      isDark: forcedIsDark,
+      getNoteCardColor: (c?: string | null, dark?: boolean) =>
+        getNoteCardColor(c, dark !== undefined ? dark : forcedIsDark),
+    }),
+    [parent, mode, forcedIsDark],
+  );
+
+  return <ThemeContext.Provider value={contextValue}>{children}</ThemeContext.Provider>;
+};
+
 export const useTheme = (): ThemeContextValue => {
   try {
     const ctx = useContext(ThemeContext);

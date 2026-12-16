@@ -55,7 +55,6 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
   const tint = resolveNoteTint(note.color);
   const isRowHovered = hoveredIndex === index;
   const discreteScale = getDiscreteDockScale(index, hoveredIndex);
-  const nudgeX = isRowHovered ? (isLeft ? 3 : -3) : 0;
   const relativeUpdated = formatRelativeTime(note.updatedAt) || 'Pinned';
 
   return (
@@ -66,10 +65,10 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
       onMouseLeave={() => onHoverChange(null)}
       animate={{
         scale: discreteScale,
-        x: nudgeX,
+        x: 0,
       }}
       style={{
-        transformOrigin: isLeft ? 'left center' : 'right center',
+        transformOrigin: 'center center',
       }}
       transition={{
         type: 'spring',
@@ -77,7 +76,9 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
         damping: 26,
         mass: 0.65,
       }}
-      className="group relative flex items-center w-[calc(100%-8px)] mx-auto rounded-2xl bg-white/[0.06] border border-white/[0.08] will-change-transform"
+      className={`group relative flex items-center w-[calc(100%-20px)] mx-auto rounded-2xl bg-white/[0.06] border border-white/[0.08] will-change-transform ${
+        isRowHovered ? 'z-20' : 'z-10'
+      }`}
     >
       {/* Shared-element spring highlight pill gliding between hovered notes */}
       {isRowHovered && (
@@ -136,20 +137,39 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
 
 interface DueTaskRowProps {
   task: DueTaskItemDto;
+  index: number;
+  hoveredIndex: number | null;
+  onHoverChange: (index: number | null) => void;
   onOpen: (noteId: string) => void;
 }
 
-const DueTaskRow: React.FC<DueTaskRowProps> = ({ task, onOpen }) => {
+const DueTaskRow: React.FC<DueTaskRowProps> = ({
+  task,
+  index,
+  hoveredIndex,
+  onHoverChange,
+  onOpen,
+}) => {
   const taskText = task.cells.find(Boolean) || 'Untitled task';
   const noteTitle = task.noteTitle?.trim() || 'Untitled Note';
+  const discreteScale = getDiscreteDockScale(index, hoveredIndex);
+  const isRowHovered = hoveredIndex === index;
 
   return (
-    <button
+    <motion.button
       type="button"
+      data-scale={discreteScale}
+      onMouseEnter={() => onHoverChange(index)}
+      onMouseLeave={() => onHoverChange(null)}
+      animate={{ scale: discreteScale }}
+      style={{ transformOrigin: 'center center' }}
+      transition={{ type: 'spring', stiffness: 460, damping: 26, mass: 0.65 }}
       title={`${taskText} — ${noteTitle}`}
       aria-label={`${taskText} (${noteTitle})`}
       onClick={() => onOpen(task.noteId)}
-      className="group relative flex items-center gap-2.5 w-[calc(100%-8px)] mx-auto px-3 py-2 rounded-2xl bg-white/[0.06] border border-white/[0.08] text-left hover:bg-white/[0.1] hover:border-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors duration-150"
+      className={`group relative flex items-center gap-2.5 w-[calc(100%-20px)] mx-auto px-3 py-2 rounded-2xl bg-white/[0.06] border border-white/[0.08] text-left hover:bg-white/[0.11] hover:border-white/[0.16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 will-change-transform ${
+        isRowHovered ? 'z-20' : 'z-10'
+      }`}
     >
       <span className="shrink-0 flex items-center justify-center">
         {task.checked ? (
@@ -177,7 +197,7 @@ const DueTaskRow: React.FC<DueTaskRowProps> = ({ task, onOpen }) => {
           {noteTitle}
         </span>
       </span>
-    </button>
+    </motion.button>
   );
 };
 
@@ -194,6 +214,7 @@ export const FloatingPillView: React.FC = () => {
   const [expanded, setExpanded] = useState(false);
   const [previewActive, setPreviewActive] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [hoveredDueIndex, setHoveredDueIndex] = useState<number | null>(null);
   const [contextMenu, setContextMenu] = useState<{ noteId: string; x: number; y: number } | null>(
     null,
   );
@@ -340,6 +361,7 @@ export const FloatingPillView: React.FC = () => {
           void refreshNotesAndTasks();
         } else {
           setHoveredIndex(null);
+          setHoveredDueIndex(null);
           setContextMenu(null);
         }
       } else if (event.type === 'pill-preview') {
@@ -531,6 +553,7 @@ export const FloatingPillView: React.FC = () => {
 
   const clockTime = formatClockTime(now);
   const clockDate = formatClockDate(now);
+  const isMagnifying = hoveredIndex !== null || hoveredDueIndex !== null;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -559,9 +582,10 @@ export const FloatingPillView: React.FC = () => {
           }`}
         />
 
-        {/* Nova Island Flush Side-Edge Shelf */}
+        {/* Nova Island Flush Side-Edge Shelf — smoothly expands from 280px to 314px when magnifying a row */}
         <motion.aside
           data-testid="floating-pill-panel"
+          data-magnified={isMagnifying ? 'true' : 'false'}
           onMouseEnter={handleContainerMouseEnter}
           initial={false}
           animate={
@@ -571,6 +595,7 @@ export const FloatingPillView: React.FC = () => {
                   filter: 'blur(0px)',
                   scale: 1,
                   x: 0,
+                  width: isMagnifying ? 314 : 280,
                   transition: { type: 'spring', stiffness: 420, damping: 28 },
                 }
               : {
@@ -578,6 +603,7 @@ export const FloatingPillView: React.FC = () => {
                   filter: 'blur(6px)',
                   scale: 0.92,
                   x: isLeft ? -28 : 28,
+                  width: 280,
                   transition: { duration: 0.16, ease: [0.4, 0, 1, 1] },
                 }
           }
@@ -585,7 +611,7 @@ export const FloatingPillView: React.FC = () => {
             transformOrigin: isLeft ? 'left center' : 'right center',
             marginTop: shelfTopPx !== null ? `${shelfTopPx}px` : undefined,
           }}
-          className={`relative z-20 w-[288px] ${
+          className={`relative z-20 w-[280px] ${
             isLeft ? 'rounded-r-[28px] border-l-0' : 'rounded-l-[28px] border-r-0'
           } ${expanded ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
         >
@@ -670,6 +696,7 @@ export const FloatingPillView: React.FC = () => {
                   onClick={() => {
                     setActiveTab('pinned');
                     setHoveredIndex(null);
+                    setHoveredDueIndex(null);
                   }}
                   className={`relative flex items-center justify-center gap-1.5 h-6 rounded-full text-[11.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
                     activeTab === 'pinned'
@@ -699,6 +726,7 @@ export const FloatingPillView: React.FC = () => {
                   onClick={() => {
                     setActiveTab('due');
                     setHoveredIndex(null);
+                    setHoveredDueIndex(null);
                   }}
                   className={`relative flex items-center justify-center gap-1.5 h-6 rounded-full text-[11.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
                     activeTab === 'due'
@@ -800,11 +828,17 @@ export const FloatingPillView: React.FC = () => {
                 className="relative z-10"
               >
                 {dueTasks.length > 0 ? (
-                  <div className="flex flex-col gap-1.5 w-full max-h-[calc(100vh-130px)] overflow-y-auto overflow-x-visible [&::-webkit-scrollbar]:hidden [scrollbar-width:none] px-2 -mx-2 py-1.5">
-                    {dueTasks.map((task) => (
+                  <div
+                    className="flex flex-col gap-1.5 w-full max-h-[calc(100vh-130px)] overflow-y-auto overflow-x-visible [&::-webkit-scrollbar]:hidden [scrollbar-width:none] px-2 -mx-2 py-1.5"
+                    onMouseLeave={() => setHoveredDueIndex(null)}
+                  >
+                    {dueTasks.map((task, idx) => (
                       <DueTaskRow
                         key={`${task.noteId}:${task.blockId}:${task.rowId}`}
                         task={task}
+                        index={idx}
+                        hoveredIndex={hoveredDueIndex}
+                        onHoverChange={setHoveredDueIndex}
                         onOpen={(id) => void DesktopApi.openStickyNote(id).catch(() => {})}
                       />
                     ))}

@@ -7,8 +7,8 @@ export interface Rect {
   height: number;
 }
 
-export const PILL_WINDOW_WIDTH_PX = 336;
-export const EXPANDED_ISLAND_WIDTH_PX = 288;
+export const PILL_WINDOW_WIDTH_PX = 344;
+export const EXPANDED_ISLAND_WIDTH_PX = 314;
 export const EXPANDED_ISLAND_EDGE_INSET_PX = 0;
 
 /**

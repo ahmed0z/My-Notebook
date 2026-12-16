@@ -472,12 +472,20 @@ describe('FloatingPillView', () => {
     expect(DesktopApi.closePill).not.toHaveBeenCalled();
   });
 
-  it('renders Nova Island 288px shell with shadowless .clip and 4-layer glass stack (.clip, .tint, .glow, .sheen)', async () => {
+  it('renders Nova Island 280px shell expanding to fit magnified hovered rows without shadows', async () => {
     render(<FloatingPillView />);
 
     await screen.findByRole('button', { name: 'Grocery List' });
     const pillPanel = screen.getByTestId('floating-pill-panel');
-    expect(pillPanel.className).toContain('w-[288px]');
+    expect(pillPanel.className).toContain('w-[280px]');
+    expect(pillPanel).toHaveAttribute('data-magnified', 'false');
+
+    fireEvent.mouseEnter(screen.getByTestId('dock-note-row-note-1'));
+    expect(pillPanel).toHaveAttribute('data-magnified', 'true');
+
+    fireEvent.mouseLeave(screen.getByTestId('dock-note-row-note-1'));
+    expect(pillPanel).toHaveAttribute('data-magnified', 'false');
+
     const clip = pillPanel.querySelector('[data-testid="nova-glass-clip"]');
     expect(clip).toBeInTheDocument();
     expect(clip?.className).not.toMatch(/\bshadow-/);

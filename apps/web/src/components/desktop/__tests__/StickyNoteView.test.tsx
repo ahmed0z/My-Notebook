@@ -359,4 +359,17 @@ describe('StickyNoteView', () => {
       window.requestAnimationFrame = originalRaf;
     }
   });
+
+  it('forces dark obsidian shell and --sticky-accent even when main app theme is set to light', async () => {
+    localStorage.setItem('notebook_theme', 'light');
+    try {
+      renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+      const dialog = await screen.findByTestId('block-editor-modal-dialog');
+      expect(dialog.className).toContain('dark');
+      expect(dialog.className).toContain('sticky-obsidian-shell');
+      expect(dialog.style.getPropertyValue('--sticky-accent')).toBe('#fef08a');
+    } finally {
+      localStorage.removeItem('notebook_theme');
+    }
+  });
 });

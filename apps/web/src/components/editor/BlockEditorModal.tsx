@@ -3538,7 +3538,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                       }
                     : undefined
                 }
-                className={`space-y-1.5 ${isViewOnly ? 'pointer-events-none select-text' : ''}`}
+                className={`${isStickyMode ? 'space-y-1' : 'space-y-1.5'} ${isViewOnly ? 'pointer-events-none select-text' : ''}`}
                 onDragOver={isViewOnly ? undefined : handleContainerDragOver}
                 onDrop={isViewOnly ? undefined : handleContainerDrop}
                 onDragLeave={isViewOnly ? undefined : handleContainerDragLeave}
@@ -3610,7 +3610,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                         const insertIndex = computeInsertIndexFromPointer(e.clientY, rect, idx, sourceIdx);
                         void handleDrop(e, insertIndex);
                       }}
-                      className={`group relative flex items-start gap-1 py-0.5 px-1 rounded-xl transition-all ${
+                      className={`group relative flex items-start ${
+                        isStickyMode ? 'py-0.5 pl-1 pr-0.5 rounded-lg' : 'gap-1 py-0.5 px-1 rounded-xl'
+                      } transition-all ${
                         draggedIndex === idx ? 'opacity-40 ring-1 ring-inset ring-stone-300 dark:ring-stone-700' : ''
                       }`}
                     >
@@ -3620,9 +3622,15 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                       {idx === blocks.length - 1 && dragOverIndex === blocks.length && (
                         <DropIndicatorLine testId="drag-indicator-line" position="bottom" className="mx-2" />
                       )}
-                        {/* Notion Style Grip Handle & Menu (omitted on columns since each side has its own handles) */}
+                        {/* Notion Style Grip Handle & Menu (overlay-flush in sticky mode so content spans full width) */}
                         {block.type !== 'columns' && (
-                          <div className="relative pt-1 flex items-center">
+                          <div
+                            className={
+                              isStickyMode
+                                ? 'absolute -left-3.5 top-1 flex items-center z-10'
+                                : 'relative pt-1 flex items-center'
+                            }
+                          >
                             <div
                               role="button"
                               tabIndex={0}
@@ -4012,7 +4020,12 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     return (
       <div
         data-testid="block-editor-modal-dialog"
-        style={{ '--note-modal-bg': '#0b0d14' } as React.CSSProperties}
+        style={
+          {
+            '--note-modal-bg': '#0b0d14',
+            '--sticky-accent': accentHex,
+          } as React.CSSProperties
+        }
         className={`dark sticky-obsidian-shell relative w-full h-full flex flex-col overflow-hidden ${
           isStickyMaximized ? 'rounded-none' : 'rounded-[20px]'
         }`}

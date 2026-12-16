@@ -3,6 +3,7 @@ import { Loader2, Maximize2, Minimize2, Minus, X } from 'lucide-react';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { DesktopApi } from '../../api/desktop';
+import { ForcedThemeProvider } from '../../context/ThemeContext';
 import { BlockEditorModal } from '../editor/BlockEditorModal';
 
 export interface StickyNoteViewProps {
@@ -424,50 +425,52 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
   );
 
   return (
-    <div
-      ref={containerRef}
-      data-testid="sticky-note-root"
-      className="dark h-screen w-screen relative overflow-hidden bg-transparent text-[#f4f5f8]"
-    >
-      <BlockEditorModal
-        note={note}
-        notes={notes}
-        spaces={spaces}
-        isStickyMode
-        stickyScale={scale}
-        isStickyMaximized={isMaximized}
-        onStickyHeaderPointerDown={handleHeaderPointerDown}
-        stickyHeaderControls={stickyHeaderControls}
-        alwaysOnTop={alwaysOnTop}
-        onToggleAlwaysOnTop={() => void handleToggleAlwaysOnTop()}
-        onToggleMaximizeSticky={() => void handleToggleMaximize()}
-        onClose={handleClose}
-        onNoteUpdated={(updated) => setNote((prev) => (prev ? { ...prev, ...updated } : updated))}
-        onDeleteNote={async (deletedId) => {
-          if (note.accessLevel && note.accessLevel !== 'owner') {
-            return;
-          }
-          try {
-            await ApiClient.deleteNote(deletedId);
-          } finally {
-            void DesktopApi.closeStickyNote(noteId);
-          }
-        }}
-        onOpenNote={async (targetId) => {
-          await DesktopApi.openStickyNote(targetId);
-        }}
-      />
+    <ForcedThemeProvider mode="dark">
+      <div
+        ref={containerRef}
+        data-testid="sticky-note-root"
+        className="dark h-screen w-screen relative overflow-hidden bg-transparent text-[#f4f5f8]"
+      >
+        <BlockEditorModal
+          note={note}
+          notes={notes}
+          spaces={spaces}
+          isStickyMode
+          stickyScale={scale}
+          isStickyMaximized={isMaximized}
+          onStickyHeaderPointerDown={handleHeaderPointerDown}
+          stickyHeaderControls={stickyHeaderControls}
+          alwaysOnTop={alwaysOnTop}
+          onToggleAlwaysOnTop={() => void handleToggleAlwaysOnTop()}
+          onToggleMaximizeSticky={() => void handleToggleMaximize()}
+          onClose={handleClose}
+          onNoteUpdated={(updated) => setNote((prev) => (prev ? { ...prev, ...updated } : updated))}
+          onDeleteNote={async (deletedId) => {
+            if (note.accessLevel && note.accessLevel !== 'owner') {
+              return;
+            }
+            try {
+              await ApiClient.deleteNote(deletedId);
+            } finally {
+              void DesktopApi.closeStickyNote(noteId);
+            }
+          }}
+          onOpenNote={async (targetId) => {
+            await DesktopApi.openStickyNote(targetId);
+          }}
+        />
 
-      {/* 8-way window resize handles (hidden while maximized) */}
-      {!isMaximized &&
-        RESIZE_HANDLES.map(({ dir, className }) => (
-          <div
-            key={dir}
-            data-testid={`sticky-resize-${dir}`}
-            onPointerDown={(e) => startResize(e, dir)}
-            className={`fixed z-[130] ${className}`}
-          />
-        ))}
-    </div>
+        {/* 8-way window resize handles (hidden while maximized) */}
+        {!isMaximized &&
+          RESIZE_HANDLES.map(({ dir, className }) => (
+            <div
+              key={dir}
+              data-testid={`sticky-resize-${dir}`}
+              onPointerDown={(e) => startResize(e, dir)}
+              className={`fixed z-[130] ${className}`}
+            />
+          ))}
+      </div>
+    </ForcedThemeProvider>
   );
 };

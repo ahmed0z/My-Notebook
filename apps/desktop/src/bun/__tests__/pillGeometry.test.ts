@@ -29,9 +29,9 @@ describe("pillGeometry", () => {
       const manyFrame = computeFixedPillWindowFrame(manyNotesConfig, workArea);
 
       expect(emptyFrame).toEqual({
-        x: 1920 - 336,
+        x: 1920 - 344,
         y: 0,
-        width: 336,
+        width: 344,
         height: 1040,
       });
       expect(manyFrame).toEqual(emptyFrame);
@@ -50,7 +50,7 @@ describe("pillGeometry", () => {
       expect(frame).toEqual({
         x: 100,
         y: 40,
-        width: 336,
+        width: 344,
         height: 900,
       });
     });
@@ -60,7 +60,7 @@ describe("pillGeometry", () => {
         { ...DEFAULT_PILL_CONFIG, triggerOffsetYPx: 400 },
         { x: 0, y: 40, width: 1920, height: 900 },
       );
-      expect(shiftedDown).toEqual({ x: 1920 - 336, y: 40, width: 336, height: 900 });
+      expect(shiftedDown).toEqual({ x: 1920 - 344, y: 40, width: 344, height: 900 });
     });
   });
 
@@ -72,7 +72,7 @@ describe("pillGeometry", () => {
         triggerWidthPx: 10,
         triggerHeightPx: 160,
       };
-      const windowRect: Rect = { x: 1584, y: 370, width: 336, height: 300 };
+      const windowRect: Rect = { x: 1576, y: 370, width: 344, height: 300 };
 
       const trigger = computeEdgeTriggerRect(config, windowRect);
 
@@ -91,7 +91,7 @@ describe("pillGeometry", () => {
         triggerWidthPx: 12,
         triggerHeightPx: 180,
       };
-      const windowRect: Rect = { x: 0, y: 370, width: 336, height: 300 };
+      const windowRect: Rect = { x: 0, y: 370, width: 344, height: 300 };
 
       const trigger = computeEdgeTriggerRect(config, windowRect);
 
@@ -104,7 +104,7 @@ describe("pillGeometry", () => {
     });
 
     it("shifts y by triggerOffsetYPx * scale and clamps within windowRect", () => {
-      const windowRect: Rect = { x: 1584, y: 370, width: 336, height: 300 };
+      const windowRect: Rect = { x: 1576, y: 370, width: 344, height: 300 };
 
       const shifted = computeEdgeTriggerRect(
         { ...DEFAULT_PILL_CONFIG, triggerHeightPx: 160, triggerOffsetYPx: 30 },
@@ -124,8 +124,8 @@ describe("pillGeometry", () => {
       );
       expect(clampedBottom.y).toBe(370 + 300 - 160);
 
-      // 150% DPI scaling (windowRect.width = 504 -> scale = 1.5)
-      const hiDpiWindow: Rect = { x: 2376, y: 555, width: 504, height: 450 };
+      // 150% DPI scaling (windowRect.width = 516 -> scale = 1.5)
+      const hiDpiWindow: Rect = { x: 2364, y: 555, width: 516, height: 450 };
       const hiDpiShifted = computeEdgeTriggerRect(
         { ...DEFAULT_PILL_CONFIG, triggerHeightPx: 160, triggerOffsetYPx: 20 },
         hiDpiWindow,
@@ -136,34 +136,34 @@ describe("pillGeometry", () => {
   });
 
   describe("computeExpandedIslandRect", () => {
-    it("covers the flush 288px shelf on the right side centered on triggerOffsetYPx", () => {
+    it("covers the flush 314px shelf on the right side centered on triggerOffsetYPx", () => {
       const config: DesktopPillConfig = { ...DEFAULT_PILL_CONFIG, side: "right" };
-      const windowRect: Rect = { x: 1584, y: 0, width: 336, height: 1040 };
+      const windowRect: Rect = { x: 1576, y: 0, width: 344, height: 1040 };
 
       const island = computeExpandedIslandRect(config, windowRect);
 
       expect(island).toEqual({
-        x: 1632,
+        x: 1606,
         y: 310,
-        width: 288,
+        width: 314,
         height: 420,
       });
     });
 
-    it("covers the flush 288px shelf on the left side clamped within windowRect", () => {
+    it("covers the flush 314px shelf on the left side clamped within windowRect", () => {
       const config: DesktopPillConfig = {
         ...DEFAULT_PILL_CONFIG,
         side: "left",
         triggerOffsetYPx: -400,
       };
-      const windowRect: Rect = { x: 0, y: 0, width: 336, height: 1040 };
+      const windowRect: Rect = { x: 0, y: 0, width: 344, height: 1040 };
 
       const island = computeExpandedIslandRect(config, windowRect);
 
       expect(island).toEqual({
         x: 0,
         y: 0,
-        width: 288,
+        width: 314,
         height: 420,
       });
     });
@@ -190,9 +190,9 @@ describe("pillGeometry", () => {
     });
   });
 
-  describe("HiDPI physical pixel scaling (150% DPI, windowRect.width = 504)", () => {
-    const hiDpiRightWindowRect: Rect = { x: 2376, y: 555, width: 504, height: 450 };
-    const hiDpiLeftWindowRect: Rect = { x: 0, y: 555, width: 504, height: 450 };
+  describe("HiDPI physical pixel scaling (150% DPI, windowRect.width = 516)", () => {
+    const hiDpiRightWindowRect: Rect = { x: 2364, y: 555, width: 516, height: 450 };
+    const hiDpiLeftWindowRect: Rect = { x: 0, y: 555, width: 516, height: 450 };
 
     it("scales computeEdgeTriggerRect into physical pixel coordinates on right and left edges", () => {
       const rightConfig: DesktopPillConfig = {
@@ -227,15 +227,15 @@ describe("pillGeometry", () => {
       const leftConfig: DesktopPillConfig = { ...DEFAULT_PILL_CONFIG, side: "left" };
 
       expect(computeExpandedIslandRect(rightConfig, hiDpiRightWindowRect)).toEqual({
-        x: 2448,
+        x: 2409,
         y: 555,
-        width: 432,
+        width: 471,
         height: 450,
       });
       expect(computeExpandedIslandRect(leftConfig, hiDpiLeftWindowRect)).toEqual({
         x: 0,
         y: 555,
-        width: 432,
+        width: 471,
         height: 450,
       });
     });
@@ -246,9 +246,9 @@ describe("pillGeometry", () => {
       const scaledMargin = scaleMargin(hiDpiRightWindowRect, 12);
 
       expect(scaledMargin).toBe(18);
-      // 18px outside left edge of island (2448 - 18 = 2430) is inside hysteresis
-      expect(isPointInRect(2430, 700, island, scaledMargin)).toBe(true);
-      expect(isPointInRect(2429, 700, island, scaledMargin)).toBe(false);
+      // 18px outside left edge of island (2409 - 18 = 2391) is inside hysteresis
+      expect(isPointInRect(2391, 700, island, scaledMargin)).toBe(true);
+      expect(isPointInRect(2390, 700, island, scaledMargin)).toBe(false);
     });
   });
 });
