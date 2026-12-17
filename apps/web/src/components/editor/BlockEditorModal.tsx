@@ -17,6 +17,7 @@ import {
   DueTaskItemDto,
 } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
+import { DesktopApi, DESKTOP_CLIENT_ID } from '../../api/desktop';
 import { TextBlock } from './blocks/TextBlock';
 import { ChecklistBlock } from './blocks/ChecklistBlock';
 import { TableBlock } from './blocks/TableBlock';
@@ -784,6 +785,58 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       cancelPendingNoteSaveTimers();
     };
   }, [initialNote.id]);
+
+  useEffect(() => {
+    if (isStickyMode) return;
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+    void DesktopApi.isDesktopApp().then((isDesktop) => {
+      if (!active || !isDesktop) return;
+      unsubscribe = DesktopApi.subscribeDesktopEvents((event) => {
+        if (
+          event.type === 'note-updated' &&
+          event.noteId === noteRef.current.id &&
+          event.sourceId !== DESKTOP_CLIENT_ID
+        ) {
+          void ApiClient.getNote(event.noteId)
+            .then((fresh) => {
+              if (!active || currentNoteIdRef.current !== fresh.id) return;
+              if (!metaSaveTimer.current) {
+                noteRef.current = {
+                  ...fresh,
+                  title:
+                    document.activeElement?.getAttribute('aria-label') === 'Note title'
+                      ? noteRef.current.title
+                      : fresh.title,
+                };
+                setNote(noteRef.current);
+              }
+              const incomingBlocks = fresh.blocks || [];
+              const mergedBlocks = incomingBlocks.map((incoming) => {
+                const hasPendingTimer = Boolean(blockSaveTimers.current[incoming.id]);
+                const activeEl = document.activeElement as HTMLElement | null;
+                const isFocusedBlock = Boolean(
+                  activeEl?.closest(`[data-block-id="${incoming.id}"]`),
+                );
+                if (hasPendingTimer || isFocusedBlock) {
+                  const localMatch = blocksRef.current.find((b) => b.id === incoming.id);
+                  return localMatch || incoming;
+                }
+                return incoming;
+              });
+              blocksRef.current = mergedBlocks;
+              setBlocks(mergedBlocks);
+              seedOrQueueHistoryInit(fresh.id, toNoteSnapshot(noteRef.current.title, mergedBlocks));
+            })
+            .catch(() => {});
+        }
+      });
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [isStickyMode, seedOrQueueHistoryInit]);
 
   // Load all notes for autocomplete & link resolving
   useEffect(() => {

@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
 
 export interface ConfirmDialogProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  const { isDark } = useTheme();
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -43,7 +45,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-[fadeIn_140ms_ease-out]"
+      className={`fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-[fadeIn_140ms_ease-out] ${
+        isDark ? 'dark' : ''
+      }`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onCancel();

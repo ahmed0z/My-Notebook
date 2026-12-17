@@ -10,11 +10,17 @@ export interface DesktopPillConfig {
   pinnedNoteIds: string[];
 }
 
+export const DESKTOP_CLIENT_ID =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
 export type DesktopEvent =
-  | { type: 'navigate'; target: 'home' | 'settings' }
+  | { type: 'navigate'; target: 'home' | 'settings' | 'note'; noteId?: string }
   | { type: 'pill-config-updated'; config: DesktopPillConfig }
   | { type: 'pill-state'; expanded: boolean }
-  | { type: 'pill-preview'; active: boolean };
+  | { type: 'pill-preview'; active: boolean }
+  | { type: 'note-updated'; noteId: string; sourceId?: string };
 
 export const DEFAULT_PILL_CONFIG: DesktopPillConfig = {
   enabled: true,
@@ -211,6 +217,22 @@ export const DesktopApi = {
 
   async openSettings(): Promise<void> {
     await desktopFetchJson('/__desktop/open-settings', { method: 'POST' });
+  },
+
+  async openNoteInMain(noteId: string): Promise<void> {
+    await desktopFetchJson('/__desktop/open-note-in-main', {
+      method: 'POST',
+      body: JSON.stringify({ noteId }),
+    });
+  },
+
+  async notifyNoteUpdated(noteId: string): Promise<void> {
+    const isDesktop = await this.isDesktopApp();
+    if (!isDesktop || !noteId) return;
+    await desktopFetchJson('/__desktop/note-updated', {
+      method: 'POST',
+      body: JSON.stringify({ noteId, sourceId: DESKTOP_CLIENT_ID }),
+    });
   },
 
   async openStickyNote(

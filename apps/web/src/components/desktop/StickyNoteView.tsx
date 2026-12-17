@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Loader2, Maximize2, Minimize2, Minus, X } from 'lucide-react';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
-import { DesktopApi } from '../../api/desktop';
+import { DesktopApi, DESKTOP_CLIENT_ID } from '../../api/desktop';
 import { ForcedThemeProvider } from '../../context/ThemeContext';
 import { StickyNoteCanvas } from './StickyNoteCanvas';
 
@@ -88,6 +88,25 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
   useEffect(() => {
     void loadNoteData();
   }, [loadNoteData]);
+
+  useEffect(() => {
+    const unsubscribe = DesktopApi.subscribeDesktopEvents((event) => {
+      if (
+        event.type === 'note-updated' &&
+        event.noteId === noteId &&
+        event.sourceId !== DESKTOP_CLIENT_ID
+      ) {
+        void ApiClient.getNote(noteId)
+          .then((fresh) => {
+            setNote(fresh);
+          })
+          .catch(() => {});
+      }
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [noteId]);
 
   useEffect(() => {
     let active = true;

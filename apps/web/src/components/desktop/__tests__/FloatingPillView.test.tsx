@@ -66,6 +66,7 @@ describe('FloatingPillView', () => {
     vi.spyOn(DesktopApi, 'closePill').mockResolvedValue({ expanded: false });
     vi.spyOn(DesktopApi, 'focusHome').mockResolvedValue(undefined);
     vi.spyOn(DesktopApi, 'openSettings').mockResolvedValue(undefined);
+    vi.spyOn(DesktopApi, 'openNoteInMain').mockResolvedValue(undefined);
     vi.spyOn(DesktopApi, 'openStickyNote').mockResolvedValue({
       ok: true,
       noteId: 'note-1',
@@ -280,6 +281,13 @@ describe('FloatingPillView', () => {
     fireEvent.pointerDown(document.body);
     expect(screen.queryByTestId('edge-note-context-menu')).not.toBeInTheDocument();
     expect(DesktopApi.updatePillConfig).not.toHaveBeenCalled();
+
+    // Re-open and click Open in main app menuitem
+    fireEvent.contextMenu(note1Btn, { clientX: 120, clientY: 140 });
+    const openInMainItem = screen.getByRole('menuitem', { name: /open in main app/i });
+    fireEvent.click(openInMainItem);
+    expect(DesktopApi.openNoteInMain).toHaveBeenCalledWith('note-1');
+    expect(screen.queryByTestId('edge-note-context-menu')).not.toBeInTheDocument();
 
     // Re-open and click Unpin menuitem
     fireEvent.contextMenu(note1Btn, { clientX: 120, clientY: 140 });

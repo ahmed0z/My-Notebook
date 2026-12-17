@@ -1,4 +1,4 @@
-import { dlopen, FFIType, ptr, type Pointer } from "bun:ffi";
+import { CFunction, dlopen, FFIType, ptr, read, type Pointer } from "bun:ffi";
 import { accessSync, constants, existsSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -106,6 +106,161 @@ function setWindowsTitleBarIcon(hwnd: Pointer | null): void {
   }
 }
 
+function buildPropertyKey(pid: number): Uint8Array {
+  // FMTID_AppUserModel = {9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}
+  const buf = new Uint8Array(20);
+  const view = new DataView(buf.buffer);
+  view.setUint32(0, 0x9f4c2855, true);
+  view.setUint16(4, 0x9f79, true);
+  view.setUint16(6, 0x4b39, true);
+  buf.set([0xa8, 0xd0, 0xe1, 0xd4, 0x2d, 0xe1, 0xd5, 0xf3], 8);
+  view.setUint32(16, pid, true);
+  return buf;
+}
+
+function buildIPropertyStoreIid(): Uint8Array {
+  // IID_IPropertyStore = {886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99}
+  const buf = new Uint8Array(16);
+  const view = new DataView(buf.buffer);
+  view.setUint32(0, 0x886d8eeb, true);
+  view.setUint16(4, 0x8cf2, true);
+  view.setUint16(6, 0x4446, true);
+  buf.set([0x8d, 0x02, 0xcd, 0xba, 0x1d, 0xbd, 0xcf, 0x99], 8);
+  return buf;
+}
+
+function resolveWindowsRelaunchCommand(): string | null {
+  const portableExe = process.env["NOTEBOOK_PORTABLE_EXE"]?.trim();
+  if (portableExe && existsSync(portableExe)) {
+    return `"${portableExe}"`;
+  }
+  const launcherExe = path.join(path.dirname(process.execPath), "launcher.exe");
+  if (existsSync(launcherExe)) {
+    return `"${launcherExe}"`;
+  }
+  return null;
+}
+
+function setWindowsAppUserModelId(appId: string): void {
+  if (process.platform !== "win32") {
+    return;
+  }
+  try {
+    const shell32 = dlopen("shell32.dll", {
+      SetCurrentProcessExplicitAppUserModelID: {
+        args: [FFIType.ptr],
+        returns: FFIType.i32,
+      },
+    });
+    const appIdBuf = Buffer.from(`${appId}\0`, "utf16le");
+    shell32.symbols.SetCurrentProcessExplicitAppUserModelID(ptr(appIdBuf));
+  } catch (error) {
+    console.warn("Could not set Windows AppUserModelID:", error);
+  }
+}
+
+function configureWindowsTaskbarPinning(
+  hwnd: Pointer | null,
+  options: {
+    appId: string;
+    relaunchCommand?: string | null;
+    displayName?: string;
+    iconPath?: string | null;
+    preventPinning?: boolean;
+  },
+): void {
+  if (process.platform !== "win32" || !hwnd) {
+    return;
+  }
+  try {
+    const shell32 = dlopen("shell32.dll", {
+      SHGetPropertyStoreForWindow: {
+        args: [FFIType.ptr, FFIType.ptr, FFIType.ptr],
+        returns: FFIType.i32,
+      },
+    });
+    const iidBuf = buildIPropertyStoreIid();
+    const outStore = new BigUint64Array(1);
+    const hr = shell32.symbols.SHGetPropertyStoreForWindow(hwnd, ptr(iidBuf), ptr(outStore));
+    const storeAddr = outStore[0];
+    if (hr !== 0 || !storeAddr) {
+      return;
+    }
+    const storePtr = Number(storeAddr) as unknown as Pointer;
+    const vtableAddr = read.ptr(storePtr, 0);
+    if (!vtableAddr) {
+      return;
+    }
+    const vtablePtr = Number(vtableAddr) as unknown as Pointer;
+    const setValueAddr = read.ptr(vtablePtr, 6 * 8);
+    const commitAddr = read.ptr(vtablePtr, 7 * 8);
+    const releaseAddr = read.ptr(vtablePtr, 2 * 8);
+    if (!setValueAddr || !commitAddr || !releaseAddr) {
+      return;
+    }
+
+    const setValue = CFunction({
+      ptr: Number(setValueAddr) as unknown as Pointer,
+      args: [FFIType.ptr, FFIType.ptr, FFIType.ptr],
+      returns: FFIType.i32,
+    });
+    const commit = CFunction({
+      ptr: Number(commitAddr) as unknown as Pointer,
+      args: [FFIType.ptr],
+      returns: FFIType.i32,
+    });
+    const release = CFunction({
+      ptr: Number(releaseAddr) as unknown as Pointer,
+      args: [FFIType.ptr],
+      returns: FFIType.u32,
+    });
+
+    const keepBuffers: Array<Uint8Array | Buffer> = [];
+    const setStringProp = (pid: number, value: string) => {
+      const pkey = buildPropertyKey(pid);
+      const strBuf = Buffer.from(`${value}\0`, "utf16le");
+      const propVar = new Uint8Array(24);
+      const view = new DataView(propVar.buffer);
+      view.setUint16(0, 31, true); // VT_LPWSTR
+      const strAddress = BigInt(ptr(strBuf));
+      view.setBigUint64(8, strAddress, true);
+      keepBuffers.push(pkey, strBuf, propVar);
+      setValue(storePtr, ptr(pkey), ptr(propVar));
+    };
+
+    const setBoolProp = (pid: number, value: boolean) => {
+      const pkey = buildPropertyKey(pid);
+      const propVar = new Uint8Array(24);
+      const view = new DataView(propVar.buffer);
+      view.setUint16(0, 11, true); // VT_BOOL
+      view.setInt16(8, value ? -1 : 0, true);
+      keepBuffers.push(pkey, propVar);
+      setValue(storePtr, ptr(pkey), ptr(propVar));
+    };
+
+    try {
+      setStringProp(5, options.appId); // PKEY_AppUserModel_ID
+      if (options.relaunchCommand) {
+        setStringProp(2, options.relaunchCommand); // PKEY_AppUserModel_RelaunchCommand
+      }
+      if (options.iconPath) {
+        setStringProp(3, options.iconPath); // PKEY_AppUserModel_RelaunchIconResource
+      }
+      if (options.displayName) {
+        setStringProp(4, options.displayName); // PKEY_AppUserModel_RelaunchDisplayNameResource
+      }
+      if (options.preventPinning !== undefined) {
+        setBoolProp(9, options.preventPinning); // PKEY_AppUserModel_PreventPinning
+      }
+      commit(storePtr);
+    } finally {
+      release(storePtr);
+    }
+  } catch (error) {
+    console.warn("Could not configure Windows taskbar pinning:", error);
+  }
+}
+
 const GWL_EXSTYLE = -20;
 const WS_EX_TRANSPARENT = 0x00000020n;
 const WS_EX_TOOLWINDOW = 0x00000080n;
@@ -139,6 +294,18 @@ function openUser32PillLibrary() {
     },
     GetWindowRect: {
       args: [FFIType.ptr, FFIType.ptr],
+      returns: FFIType.bool,
+    },
+    IsIconic: {
+      args: [FFIType.ptr],
+      returns: FFIType.bool,
+    },
+    ShowWindow: {
+      args: [FFIType.ptr, FFIType.i32],
+      returns: FFIType.bool,
+    },
+    SetForegroundWindow: {
+      args: [FFIType.ptr],
       returns: FFIType.bool,
     },
   });
@@ -625,10 +792,42 @@ function syncPillWindow(): void {
   }
 }
 
-function focusMainWindowAndNavigate(target: "home" | "settings"): void {
+function restoreAndFocusMainWindow(): void {
+  try {
+    if (mainWindow.isMinimized()) {
+      mainWindow.unminimize();
+    }
+  } catch {
+    // Ignore if unavailable
+  }
   mainWindow.show();
   mainWindow.activate();
+
+  if (process.platform === "win32" && mainWindow.ptr) {
+    const symbols = getUser32PillSymbols();
+    if (symbols) {
+      try {
+        if (symbols.IsIconic(mainWindow.ptr)) {
+          symbols.ShowWindow(mainWindow.ptr, 9); // SW_RESTORE
+        } else {
+          symbols.ShowWindow(mainWindow.ptr, 5); // SW_SHOW
+        }
+        symbols.SetForegroundWindow(mainWindow.ptr);
+      } catch {
+        // Ignore FFI focus restrictions
+      }
+    }
+  }
+}
+
+function focusMainWindowAndNavigate(target: "home" | "settings"): void {
+  restoreAndFocusMainWindow();
   broadcastDesktopEvent({ type: "navigate", target });
+}
+
+function focusMainWindowAndOpenNote(noteId: string): void {
+  restoreAndFocusMainWindow();
+  broadcastDesktopEvent({ type: "navigate", target: "note", noteId });
 }
 
 function openOrFocusStickyWindow(noteId: string): { alwaysOnTop: boolean; focused: boolean } {
@@ -662,6 +861,10 @@ function openOrFocusStickyWindow(noteId: string): { alwaysOnTop: boolean; focuse
   });
   stickyWin.setAlwaysOnTop(true);
   stickyWindows.set(noteId, { window: stickyWin, alwaysOnTop: true, restoreFrame: null });
+  configureWindowsTaskbarPinning(stickyWin.ptr, {
+    appId: "com.notebook.desktop.sticky",
+    preventPinning: true,
+  });
   stickyWin.on("close", () => {
     if (stickyWindows.get(noteId)?.window === stickyWin) {
       stickyWindows.delete(noteId);
@@ -748,6 +951,26 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
   if (method === "POST" && pathname === "/__desktop/open-settings") {
     focusMainWindowAndNavigate("settings");
     return Response.json({ ok: true, target: "settings" });
+  }
+
+  if (method === "POST" && pathname === "/__desktop/open-note-in-main") {
+    const body = await readJsonBody(req);
+    const noteId = typeof body?.["noteId"] === "string" ? body["noteId"] : "";
+    if (!noteId) {
+      return Response.json({ error: "Missing noteId" }, { status: 400 });
+    }
+    focusMainWindowAndOpenNote(noteId);
+    return Response.json({ ok: true, noteId });
+  }
+
+  if (method === "POST" && pathname === "/__desktop/note-updated") {
+    const body = await readJsonBody(req);
+    const noteId = typeof body?.["noteId"] === "string" ? body["noteId"] : "";
+    const sourceId = typeof body?.["sourceId"] === "string" ? body["sourceId"] : undefined;
+    if (noteId) {
+      broadcastDesktopEvent({ type: "note-updated", noteId, sourceId });
+    }
+    return Response.json({ ok: true });
   }
 
   const stickyPrefix = "/__desktop/sticky/";
@@ -841,6 +1064,7 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
 const webRoot = resolveWebRoot();
 const server = startLocalServer(webRoot, handleDesktopRequest);
 appUrl = `http://127.0.0.1:${server.port}/`;
+setWindowsAppUserModelId("com.notebook.desktop");
 
 mainWindow = new BrowserWindow({
   title: "NoteBook",
@@ -854,7 +1078,19 @@ mainWindow = new BrowserWindow({
 });
 
 setWindowsTitleBarIcon(mainWindow.ptr);
-const startupTitleBarIconTimer = setTimeout(() => setWindowsTitleBarIcon(mainWindow.ptr), 150);
+const applyMainWindowPinning = () => {
+  configureWindowsTaskbarPinning(mainWindow.ptr, {
+    appId: "com.notebook.desktop",
+    relaunchCommand: resolveWindowsRelaunchCommand(),
+    displayName: "NoteBook",
+    iconPath: resolveWindowsIconPath(),
+  });
+};
+applyMainWindowPinning();
+const startupTitleBarIconTimer = setTimeout(() => {
+  setWindowsTitleBarIcon(mainWindow.ptr);
+  applyMainWindowPinning();
+}, 150);
 
 const initialPillFrame = computeFixedPillWindowFrame(pillConfig, getWorkArea());
 pillWindow = new BrowserWindow({
@@ -876,6 +1112,10 @@ pillWindow = new BrowserWindow({
 });
 pillWindow.setAlwaysOnTop(true);
 pillWindow.setVisibleOnAllWorkspaces(true);
+configureWindowsTaskbarPinning(pillWindow.ptr, {
+  appId: "com.notebook.desktop.pill",
+  preventPinning: true,
+});
 setWindowClickThrough(pillWindow.ptr, true);
 const startupClickThroughTimer = setTimeout(() => {
   if (!isShuttingDown) {

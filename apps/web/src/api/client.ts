@@ -8,11 +8,27 @@ import {
   CalendarSummaryResponse,
   PatchTaskRowRequest,
 } from '@notebook/shared';
+import { DesktopApi } from './desktop';
 
 const API_BASE = '/api';
 
 export class ApiClient {
   private static token: string | null = localStorage.getItem('notebook_token');
+  private static blockNoteMap = new Map<string, string>();
+
+  private static indexNoteBlocks(note?: NoteDto | null): void {
+    if (!note?.id || !Array.isArray(note.blocks)) return;
+    for (const blk of note.blocks) {
+      if (blk?.id) {
+        this.blockNoteMap.set(blk.id, note.id);
+      }
+    }
+  }
+
+  private static emitNoteSync(noteId?: string | null): void {
+    if (!noteId) return;
+    void DesktopApi.notifyNoteUpdated(noteId).catch(() => {});
+  }
 
   public static setToken(token: string | null) {
     this.token = token;
@@ -178,32 +194,46 @@ export class ApiClient {
   // Notes
   public static async getNotes(spaceId?: string | null): Promise<NoteDto[]> {
     const query = spaceId ? `?spaceId=${encodeURIComponent(spaceId)}` : '';
-    return this.request<NoteDto[]>(`/notes${query}`);
+    const notes = await this.request<NoteDto[]>(`/notes${query}`);
+    for (const note of notes) {
+      this.indexNoteBlocks(note);
+    }
+    return notes;
   }
 
   public static async getNote(id: string): Promise<NoteDto> {
-    return this.request<NoteDto>(`/notes/${id}`);
+    const note = await this.request<NoteDto>(`/notes/${id}`);
+    this.indexNoteBlocks(note);
+    return note;
   }
 
   public static async createNote(title: string, color?: string, spaceId?: string | null): Promise<NoteDto> {
-    return this.request<NoteDto>('/notes', {
+    const created = await this.request<NoteDto>('/notes', {
       method: 'POST',
       body: JSON.stringify({ title, color, spaceId: spaceId ?? null })
     });
+    this.indexNoteBlocks(created);
+    this.emitNoteSync(created.id);
+    return created;
   }
 
   public static async moveNote(noteId: string, spaceId: string | null): Promise<NoteDto> {
-    return this.request<NoteDto>(`/notes/${noteId}/move`, {
+    const moved = await this.request<NoteDto>(`/notes/${noteId}/move`, {
       method: 'PUT',
       body: JSON.stringify({ spaceId: spaceId ?? null })
     });
+    this.emitNoteSync(noteId);
+    return moved;
   }
 
   public static async updateNote(id: string, updates: Partial<NoteDto>): Promise<NoteDto> {
-    return this.request<NoteDto>(`/notes/${id}`, {
+    const updated = await this.request<NoteDto>(`/notes/${id}`, {
       method: 'PUT',
       body: JSON.stringify(updates)
     });
+    this.indexNoteBlocks(updated);
+    this.emitNoteSync(id);
+    return updated;
   }
 
   public static async reorderNotes(noteIds: string[]): Promise<void> {
@@ -214,9 +244,10 @@ export class ApiClient {
   }
 
   public static async deleteNote(id: string): Promise<void> {
-    return this.request<void>(`/notes/${id}`, {
+    await this.request<void>(`/notes/${id}`, {
       method: 'DELETE'
     });
+    this.emitNoteSync(id);
   }
 
   public static async getBacklinks(noteId: string): Promise<NoteDto[]> {
@@ -229,30 +260,48 @@ export class ApiClient {
 
   // Blocks
   public static async addBlock(noteId: string, type: string, contentJson: string, position: number): Promise<BlockDto> {
-    return this.request<BlockDto>(`/notes/${noteId}/blocks`, {
+    const block = await this.request<BlockDto>(`/notes/${noteId}/blocks`, {
       method: 'POST',
       body: JSON.stringify({ type, contentJson, position })
     });
+    if (block?.id) {
+      this.blockNoteMap.set(block.id, block.noteId || noteId);
+    }
+    this.emitNoteSync(block?.noteId || noteId);
+    return block;
   }
 
   public static async patchBlock(id: string, updates: { contentJson?: string; position?: number }): Promise<BlockDto> {
-    return this.request<BlockDto>(`/blocks/${id}`, {
+    const block = await this.request<BlockDto>(`/blocks/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(updates)
     });
+    const resolvedNoteId = block?.noteId || this.blockNoteMap.get(id);
+    if (block?.id && resolvedNoteId) {
+      this.blockNoteMap.set(block.id, resolvedNoteId);
+    }
+    this.emitNoteSync(resolvedNoteId);
+    return block;
   }
 
   public static async deleteBlock(id: string): Promise<void> {
-    return this.request<void>(`/blocks/${id}`, {
+    const resolvedNoteId = this.blockNoteMap.get(id);
+    await this.request<void>(`/blocks/${id}`, {
       method: 'DELETE'
     });
+    this.blockNoteMap.delete(id);
+    this.emitNoteSync(resolvedNoteId);
   }
 
   public static async reorderBlocks(noteId: string, blockIds: string[]): Promise<void> {
-    return this.request<void>(`/notes/${noteId}/blocks/reorder`, {
+    await this.request<void>(`/notes/${noteId}/blocks/reorder`, {
       method: 'PUT',
       body: JSON.stringify({ blockIds })
     });
+    for (const blkId of blockIds) {
+      this.blockNoteMap.set(blkId, noteId);
+    }
+    this.emitNoteSync(noteId);
   }
 
   // Tasks & Calendar
@@ -298,13 +347,15 @@ export class ApiClient {
     rowId: string,
     payload: PatchTaskRowRequest
   ): Promise<DueTaskItemDto> {
-    return this.request<DueTaskItemDto>(
+    const updated = await this.request<DueTaskItemDto>(
       `/tasks/${noteId}/blocks/${blockId}/rows/${encodeURIComponent(rowId)}`,
       {
         method: 'PATCH',
         body: JSON.stringify(payload)
       }
     );
+    this.emitNoteSync(noteId);
+    return updated;
   }
 
   // Uploads
@@ -327,10 +378,12 @@ export class ApiClient {
     email: string,
     permission: SharePermission
   ): Promise<NoteShareDto> {
-    return this.request<NoteShareDto>(`/notes/${noteId}/shares`, {
+    const shared = await this.request<NoteShareDto>(`/notes/${noteId}/shares`, {
       method: 'POST',
       body: JSON.stringify({ email, permission }),
     });
+    this.emitNoteSync(noteId);
+    return shared;
   }
 
   public static async updateNoteShare(
@@ -338,15 +391,18 @@ export class ApiClient {
     shareId: string,
     permission: SharePermission
   ): Promise<NoteShareDto> {
-    return this.request<NoteShareDto>(`/notes/${noteId}/shares/${shareId}`, {
+    const updated = await this.request<NoteShareDto>(`/notes/${noteId}/shares/${shareId}`, {
       method: 'PATCH',
       body: JSON.stringify({ permission }),
     });
+    this.emitNoteSync(noteId);
+    return updated;
   }
 
   public static async revokeNoteShare(noteId: string, shareId: string): Promise<void> {
-    return this.request<void>(`/notes/${noteId}/shares/${shareId}`, {
+    await this.request<void>(`/notes/${noteId}/shares/${shareId}`, {
       method: 'DELETE',
     });
+    this.emitNoteSync(noteId);
   }
 }

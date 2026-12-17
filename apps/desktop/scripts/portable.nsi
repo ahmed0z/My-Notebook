@@ -7,13 +7,16 @@ SilentInstall silent
 SetCompressor /SOLID lzma
 
 !ifndef PORTABLE_TAG
-  !define PORTABLE_TAG "0.1.3"
+  !define PORTABLE_TAG "0.1.4"
 !endif
 
 InstallDir "$LOCALAPPDATA\NoteBook\portable\${PORTABLE_TAG}"
 
 Section "RunPortable"
-  IfFileExists "$INSTDIR\.portable-ready" LaunchApp ExtractApp
+  IfFileExists "$INSTDIR\.portable-ready" CheckLauncher ExtractApp
+
+  CheckLauncher:
+    IfFileExists "$INSTDIR\bin\launcher.exe" LaunchApp ExtractApp
 
   ExtractApp:
     SetOutPath "$INSTDIR"
@@ -23,6 +26,7 @@ Section "RunPortable"
     FileClose $0
 
   LaunchApp:
+    System::Call 'Kernel32::SetEnvironmentVariable(t "NOTEBOOK_PORTABLE_EXE", t "$EXEPATH")'
     SetOutPath "$INSTDIR\bin"
     Exec '"$INSTDIR\bin\launcher.exe"'
 SectionEnd

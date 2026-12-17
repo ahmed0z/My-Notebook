@@ -14,7 +14,7 @@ import {
   getTodayIsoDate,
   parseDailyNoteTitle,
 } from '@notebook/shared';
-import { Check, CheckSquare, ChevronRight, Image as ImageIcon, ListTodo, Loader2, Table, Type, X } from 'lucide-react';
+import { Check, CheckSquare, ChevronRight, Image as ImageIcon, ListTodo, Loader2, Table, Type } from 'lucide-react';
 import { ApiClient } from '../../api/client';
 import { useConfirmDialog } from '../../context/ConfirmContext';
 import { FormattingBar } from '../editor/FormattingBar';
@@ -211,6 +211,7 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
   noteRef.current = note;
   const blocksRef = useRef(blocks);
   blocksRef.current = blocks;
+  const prevInitialIdRef = useRef(initialNote.id);
   const blockTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const metaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
@@ -231,9 +232,38 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
   }, []);
 
   useEffect(() => {
-    setNote(initialNote);
-    setBlocks([...(initialNote.blocks || [])].sort((a, b) => a.position - b.position));
-  }, [initialNote.id]);
+    const incomingSorted = [...(initialNote.blocks || [])].sort(
+      (a, b) => a.position - b.position,
+    );
+    if (prevInitialIdRef.current !== initialNote.id) {
+      prevInitialIdRef.current = initialNote.id;
+      setNote(initialNote);
+      setBlocks(incomingSorted);
+      return;
+    }
+
+    const activeEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const isEditingTitle = activeEl?.getAttribute('aria-label') === 'Sticky note title';
+    if (!metaTimerRef.current) {
+      setNote((prev) => ({
+        ...initialNote,
+        title: isEditingTitle ? prev.title : initialNote.title,
+      }));
+    }
+
+    if (Array.isArray(initialNote.blocks)) {
+      setBlocks((prevBlocks) =>
+        incomingSorted.map((incoming) => {
+          const hasPending = Boolean(blockTimersRef.current[incoming.id]);
+          const isFocused = Boolean(activeEl?.closest(`[data-block-id="${incoming.id}"]`));
+          if (hasPending || isFocused) {
+            return prevBlocks.find((b) => b.id === incoming.id) || incoming;
+          }
+          return incoming;
+        }),
+      );
+    }
+  }, [initialNote]);
 
   useEffect(() => {
     if (propNotes) {
@@ -574,6 +604,14 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
         <StickyTaskTableBlock
           content={normalizeTaskTableContent(parsed)}
           readOnly={isViewOnly}
+          onConfirmDeleteTask={() =>
+            confirm({
+              title: 'Delete task?',
+              message: 'Are you sure you want to delete this task?',
+              confirmLabel: 'Delete',
+              tone: 'danger',
+            })
+          }
           onChange={(updated) => onContentChange(updated, true)}
         />
       );
@@ -619,12 +657,19 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
         left: Array.isArray(parsed['left']) ? (parsed['left'] as NestedBlock[]) : [],
         right: Array.isArray(parsed['right']) ? (parsed['right'] as NestedBlock[]) : [],
       };
+      const flattened = [
+        ...colContent.left.map((nested) => ({ sideKey: 'left' as const, nested })),
+        ...colContent.right.map((nested) => ({ sideKey: 'right' as const, nested })),
+      ];
       return (
-        <div className="space-y-1.5">
-          {(['left', 'right'] as const).map((sideKey) =>
-            colContent[sideKey].map((nested) => (
-              <div key={nested.id}>
-                {renderBlockBody(nested.id, nested.type, nested.content, (next) => {
+        <div data-testid="sticky-split-blocks" className="space-y-1.5">
+          {flattened.map(({ sideKey, nested }, itemIdx) => (
+            <div key={nested.id || `${sideKey}-${itemIdx}`} data-block-id={nested.id}>
+              {renderBlockBody(
+                nested.id || `${blockId}-${sideKey}-${itemIdx}`,
+                nested.type,
+                (nested as any).contentJson ?? nested.content,
+                (next, immediate) => {
                   onContentChange(
                     {
                       ...colContent,
@@ -634,12 +679,12 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
                           : c,
                       ),
                     },
-                    true,
+                    immediate,
                   );
-                })}
-              </div>
-            )),
-          )}
+                },
+              )}
+            </div>
+          ))}
         </div>
       );
     }
@@ -848,17 +893,6 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
                       data-block-id={block.id}
                       className="group relative"
                     >
-                      {!isViewOnly && blocks.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteBlock(block.id)}
-                          title="Remove block"
-                          aria-label="Remove block"
-                          className="opacity-0 group-hover:opacity-100 absolute -right-1 top-1 z-10 p-0.5 rounded text-zinc-500 hover:text-red-400 transition"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
                       {renderBlockBody(
                         block.id,
                         block.type,

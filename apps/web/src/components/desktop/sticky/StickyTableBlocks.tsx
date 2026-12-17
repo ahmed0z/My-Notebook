@@ -240,19 +240,21 @@ export interface StickyTaskTableBlockProps {
   content: TaskTableBlockContent;
   readOnly?: boolean;
   onChange: (updated: TaskTableBlockContent) => void;
+  onConfirmDeleteTask?: (row: TaskTableRow) => Promise<boolean>;
   syncedRows?: DueTaskItemDto[];
   onToggleSyncedRow?: (item: DueTaskItemDto) => void;
   onOpenSourceNote?: (noteId: string) => void;
 }
 
 /**
- * Sticky-native task list view for `task_table` blocks.
- * Transforms wide task-table spreadsheets into clean interactive task cards with due pills.
+ * Sticky-native task table view for `task_table` blocks.
+ * Renders as a clean compact normal table keeping the circular checkbox and due-date pill.
  */
 export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
   content,
   readOnly = false,
   onChange,
+  onConfirmDeleteTask,
   syncedRows = [],
   onToggleSyncedRow,
   onOpenSourceNote,
@@ -309,178 +311,209 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
     });
   };
 
-  const removeTaskRow = (rowId: string) => {
+  const removeTaskRow = async (row: TaskTableRow) => {
     if (readOnly) return;
+    if (onConfirmDeleteTask) {
+      const confirmed = await onConfirmDeleteTask(row);
+      if (!confirmed) return;
+    }
     onChange({
       ...content,
       columns,
-      rows: rows.filter((r) => r.id !== rowId),
+      rows: rows.filter((r) => r.id !== row.id),
     });
   };
 
   return (
-    <div data-testid="sticky-task-table-cards" className="w-full space-y-1.5 my-1">
-      {rows.map((row) => {
-        const primaryText = row.cells?.[0] ?? '';
-        const isToday = Boolean(row.dueDate && row.dueDate === today);
-        const isOverdue = Boolean(row.dueDate && row.dueDate < today && !row.checked);
-        const extraCols = columns.slice(1);
-
-        return (
-          <div
-            key={row.id}
-            className={`group flex flex-col gap-1.5 rounded-xl border px-2.5 py-2 transition-colors ${
-              row.checked
-                ? 'bg-white/[0.025] border-white/[0.05] opacity-70'
-                : 'bg-white/[0.045] border-white/[0.08] hover:bg-white/[0.07]'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={row.checked}
-                aria-label={primaryText || 'Task item'}
-                disabled={readOnly}
-                onClick={() => toggleRow(row.id)}
-                className="w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                style={{
-                  backgroundColor: row.checked ? 'var(--sticky-accent, #38bdf8)' : 'transparent',
-                  borderColor: row.checked
-                    ? 'var(--sticky-accent, #38bdf8)'
-                    : 'rgba(152, 162, 179, 0.55)',
-                }}
+    <div
+      data-testid="sticky-task-table-cards"
+      className="w-full my-1 rounded-xl border border-white/[0.09] bg-white/[0.025] overflow-hidden"
+    >
+      <table className="w-full table-fixed border-collapse">
+        <thead>
+          <tr className="bg-white/[0.05] border-b border-white/[0.08]">
+            <th className="w-8 px-2 py-1.5 text-center text-[11px] font-semibold text-zinc-400" aria-label="Done">
+              <Check className="w-3 h-3 mx-auto opacity-60" />
+            </th>
+            {columns.map((col, cIdx) => (
+              <th
+                key={cIdx}
+                className="px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-300/85 truncate"
               >
-                {row.checked && <Check className="w-2.5 h-2.5 text-[#0b0d14]" strokeWidth={3} />}
-              </button>
+                {col?.trim() || (cIdx === 0 ? 'Task' : `Col ${cIdx + 1}`)}
+              </th>
+            ))}
+            <th className="w-[82px] px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-300/85">
+              Due
+            </th>
+            {!readOnly && <th className="w-6" aria-hidden="true" />}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const primaryText = row.cells?.[0] ?? '';
+            const isToday = Boolean(row.dueDate && row.dueDate === today);
+            const isOverdue = Boolean(row.dueDate && row.dueDate < today && !row.checked);
 
-              <input
-                type="text"
-                value={primaryText}
-                readOnly={readOnly}
-                aria-label={primaryText ? `Task: ${primaryText}` : 'Task title'}
-                placeholder="Task..."
-                onChange={(e) => updateRowCell(row.id, 0, e.target.value)}
-                className={`flex-1 min-w-0 bg-transparent border-none text-[13px] focus:outline-none placeholder:text-zinc-500 ${
-                  row.checked ? 'line-through text-zinc-400' : 'text-white font-medium'
+            return (
+              <tr
+                key={row.id}
+                className={`group border-b border-white/[0.06] last:border-b-0 transition-colors hover:bg-white/[0.035] ${
+                  row.checked ? 'opacity-65' : ''
                 }`}
-              />
-
-              <label
-                className={`relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium shrink-0 cursor-pointer border transition-colors ${
-                  isOverdue
-                    ? 'bg-rose-500/15 border-rose-400/35 text-rose-300'
-                    : isToday
-                      ? 'bg-sky-500/15 border-sky-400/35 text-sky-300'
-                      : 'bg-white/[0.05] border-white/[0.09] text-zinc-400 hover:text-zinc-200'
-                }`}
-                title={row.dueDate ? `Due ${row.dueDate}` : 'Set due date'}
               >
-                <Calendar className="w-2.5 h-2.5 shrink-0" />
-                <span>{row.dueDate ? formatCompactDueDate(row.dueDate) : 'Date'}</span>
+                <td className="w-8 px-2 py-1.5 text-center align-middle">
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={row.checked}
+                    aria-label={primaryText || 'Task item'}
+                    disabled={readOnly}
+                    onClick={() => toggleRow(row.id)}
+                    className="w-4 h-4 rounded-full border-[1.5px] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    style={{
+                      backgroundColor: row.checked ? 'var(--sticky-accent, #38bdf8)' : 'transparent',
+                      borderColor: row.checked
+                        ? 'var(--sticky-accent, #38bdf8)'
+                        : 'rgba(152, 162, 179, 0.55)',
+                    }}
+                  >
+                    {row.checked && <Check className="w-2.5 h-2.5 text-[#0b0d14]" strokeWidth={3} />}
+                  </button>
+                </td>
+
+                {columns.map((col, colIndex) => (
+                  <td key={colIndex} className="px-2 py-1.5 align-middle">
+                    <input
+                      type="text"
+                      value={row.cells?.[colIndex] ?? ''}
+                      readOnly={readOnly}
+                      aria-label={
+                        colIndex === 0
+                          ? primaryText
+                            ? `Task: ${primaryText}`
+                            : 'Task title'
+                          : `${col?.trim() || `Column ${colIndex + 1}`} value`
+                      }
+                      placeholder={colIndex === 0 ? 'Task...' : '—'}
+                      onChange={(e) => updateRowCell(row.id, colIndex, e.target.value)}
+                      className={`w-full min-w-0 bg-transparent border-none text-[12.5px] focus:outline-none placeholder:text-zinc-500 ${
+                        colIndex === 0
+                          ? row.checked
+                            ? 'line-through text-zinc-400'
+                            : 'font-medium text-white'
+                          : 'text-zinc-300'
+                      }`}
+                    />
+                  </td>
+                ))}
+
+                <td className="w-[82px] px-1.5 py-1.5 align-middle">
+                  <label
+                    className={`relative inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium shrink-0 cursor-pointer border transition-colors ${
+                      isOverdue
+                        ? 'bg-rose-500/15 border-rose-400/35 text-rose-300'
+                        : isToday
+                          ? 'bg-sky-500/15 border-sky-400/35 text-sky-300'
+                          : 'bg-white/[0.05] border-white/[0.09] text-zinc-400 hover:text-zinc-200'
+                    }`}
+                    title={row.dueDate ? `Due ${row.dueDate}` : 'Set due date'}
+                  >
+                    <Calendar className="w-2.5 h-2.5 shrink-0" />
+                    <span className="truncate max-w-[52px]">
+                      {row.dueDate ? formatCompactDueDate(row.dueDate) : 'Date'}
+                    </span>
+                    {!readOnly && (
+                      <input
+                        type="date"
+                        aria-label="Due date"
+                        value={row.dueDate || ''}
+                        onChange={(e) => updateRowDueDate(row.id, e.target.value)}
+                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                      />
+                    )}
+                  </label>
+                </td>
+
                 {!readOnly && (
-                  <input
-                    type="date"
-                    aria-label="Due date"
-                    value={row.dueDate || ''}
-                    onChange={(e) => updateRowDueDate(row.id, e.target.value)}
-                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                  />
+                  <td className="w-6 pr-1.5 text-right align-middle">
+                    <button
+                      type="button"
+                      onClick={() => void removeTaskRow(row)}
+                      aria-label="Delete task"
+                      title="Delete task"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-zinc-500 hover:text-red-400 transition"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </td>
                 )}
-              </label>
+              </tr>
+            );
+          })}
 
-              {!readOnly && (
+          {syncedRows.map((item) => (
+            <tr
+              key={`${item.noteId}:${item.blockId}:${item.rowId}`}
+              className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03]"
+            >
+              <td className="w-8 px-2 py-1.5 text-center align-middle">
                 <button
                   type="button"
-                  onClick={() => removeTaskRow(row.id)}
-                  aria-label="Delete task"
-                  className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-zinc-500 hover:text-red-400 transition"
+                  role="checkbox"
+                  aria-checked={item.checked}
+                  aria-label={item.cells[0] || 'Synced task'}
+                  disabled={readOnly}
+                  onClick={() => onToggleSyncedRow?.(item)}
+                  className="w-4 h-4 rounded-full border-[1.5px] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: item.checked ? 'var(--sticky-accent, #38bdf8)' : 'transparent',
+                    borderColor: item.checked
+                      ? 'var(--sticky-accent, #38bdf8)'
+                      : 'rgba(152, 162, 179, 0.55)',
+                  }}
                 >
-                  <X className="w-3 h-3" />
+                  {item.checked && <Check className="w-2.5 h-2.5 text-[#0b0d14]" strokeWidth={3} />}
                 </button>
-              )}
-            </div>
-
-            {extraCols.length > 0 && (
-              <div className="pl-6 flex flex-wrap gap-x-3 gap-y-1">
-                {extraCols.map((colLabel, idx) => {
-                  const colIndex = idx + 1;
-                  const val = row.cells?.[colIndex] ?? '';
-                  return (
-                    <div key={colIndex} className="inline-flex items-center gap-1 min-w-0">
-                      <span className="text-[10px] font-medium text-zinc-500">
-                        {colLabel || `Field ${colIndex}`}:
-                      </span>
-                      <input
-                        type="text"
-                        value={val}
-                        readOnly={readOnly}
-                        placeholder="—"
-                        aria-label={`${colLabel || `Field ${colIndex}`} value`}
-                        onChange={(e) => updateRowCell(row.id, colIndex, e.target.value)}
-                        className="w-20 min-w-0 bg-transparent border-none text-[11px] text-zinc-300 placeholder:text-zinc-600 focus:outline-none"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      {syncedRows.map((item) => (
-        <div
-          key={`${item.noteId}:${item.blockId}:${item.rowId}`}
-          className="flex items-center gap-2 rounded-xl bg-white/[0.035] border border-white/[0.07] px-2.5 py-1.5"
-        >
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={item.checked}
-            aria-label={item.cells[0] || 'Synced task'}
-            disabled={readOnly}
-            onClick={() => onToggleSyncedRow?.(item)}
-            className="w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-            style={{
-              backgroundColor: item.checked ? 'var(--sticky-accent, #38bdf8)' : 'transparent',
-              borderColor: item.checked
-                ? 'var(--sticky-accent, #38bdf8)'
-                : 'rgba(152, 162, 179, 0.55)',
-            }}
-          >
-            {item.checked && <Check className="w-2.5 h-2.5 text-[#0b0d14]" strokeWidth={3} />}
-          </button>
-          <span
-            className={`flex-1 min-w-0 truncate text-[12.5px] ${
-              item.checked ? 'line-through text-zinc-500' : 'text-zinc-100'
-            }`}
-          >
-            {item.cells.find(Boolean) || 'Untitled task'}
-          </span>
-          {onOpenSourceNote && (
-            <button
-              type="button"
-              onClick={() => onOpenSourceNote(item.noteId)}
-              title={`Open ${item.noteTitle || 'source note'}`}
-              className="inline-flex items-center gap-1 text-[10.5px] text-zinc-400 hover:text-white shrink-0"
-            >
-              <span className="truncate max-w-[80px]">{item.noteTitle || 'Note'}</span>
-              <ExternalLink className="w-2.5 h-2.5" />
-            </button>
-          )}
-        </div>
-      ))}
+              </td>
+              <td className="px-2 py-1.5 align-middle" colSpan={columns.length}>
+                <span
+                  className={`block truncate text-[12.5px] ${
+                    item.checked ? 'line-through text-zinc-500' : 'text-zinc-100'
+                  }`}
+                >
+                  {item.cells.find(Boolean) || 'Untitled task'}
+                </span>
+              </td>
+              <td className="w-[82px] px-1.5 py-1.5 align-middle" colSpan={!readOnly ? 2 : 1}>
+                {onOpenSourceNote && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenSourceNote(item.noteId)}
+                    title={`Open ${item.noteTitle || 'source note'}`}
+                    className="inline-flex items-center gap-1 text-[10.5px] text-zinc-400 hover:text-white truncate max-w-[74px]"
+                  >
+                    <span className="truncate">{item.noteTitle || 'Note'}</span>
+                    <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       {!readOnly && (
-        <button
-          type="button"
-          onClick={addTaskRow}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] transition"
-        >
-          <Plus className="w-3 h-3" />
-          <span>Add task</span>
-        </button>
+        <div className="border-t border-white/[0.06] px-2 py-1">
+          <button
+            type="button"
+            onClick={addTaskRow}
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] transition"
+          >
+            <Plus className="w-3 h-3" />
+            <span>Add task</span>
+          </button>
+        </div>
       )}
     </div>
   );

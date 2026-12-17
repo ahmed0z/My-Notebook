@@ -13,7 +13,7 @@ import { MobileTabBar } from './components/MobileTabBar';
 import { CommandPalette } from './components/CommandPalette';
 import { BlockEditorModal } from './components/editor/BlockEditorModal';
 import { ApiClient } from './api/client';
-import { DesktopApi } from './api/desktop';
+import { DesktopApi, DESKTOP_CLIENT_ID } from './api/desktop';
 import { FloatingPillView } from './components/desktop/FloatingPillView';
 import { StickyNoteView } from './components/desktop/StickyNoteView';
 import { NoteDto, SpaceDto } from '@notebook/shared';
@@ -125,7 +125,27 @@ export const AppContent: React.FC = () => {
           } else if (event.target === 'settings') {
             setActivePage('settings');
             setSelectedNote(null);
+          } else if (event.target === 'note' && event.noteId) {
+            setActivePage('home');
+            void ApiClient.getNote(event.noteId)
+              .then((fresh) => {
+                if (active) setSelectedNote(fresh);
+              })
+              .catch(() => {});
           }
+        } else if (event.type === 'note-updated' && event.sourceId !== DESKTOP_CLIENT_ID) {
+          void loadNotes();
+          setSelectedNote((prev) => {
+            if (!prev || prev.id !== event.noteId) return prev;
+            void ApiClient.getNote(event.noteId)
+              .then((fresh) => {
+                if (active) {
+                  setSelectedNote((curr) => (curr && curr.id === fresh.id ? fresh : curr));
+                }
+              })
+              .catch(() => {});
+            return prev;
+          });
         }
       });
     });
@@ -133,7 +153,7 @@ export const AppContent: React.FC = () => {
       active = false;
       unsubscribe?.();
     };
-  }, [token, isDesktopSubWindow]);
+  }, [token, isDesktopSubWindow, loadNotes]);
 
   const handleNoteCreated = (newNote: NoteDto) => {
     setNotes(prev => [newNote, ...prev]);

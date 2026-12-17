@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
-import { CalendarCheck, CheckCircle2, Circle, Home, Pin, Settings } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, Circle, ExternalLink, Home, Pin, Settings } from 'lucide-react';
 import { DueTaskItemDto, NoteDto, getTodayIsoDate } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { DesktopApi, DesktopPillConfig, DEFAULT_PILL_CONFIG } from '../../api/desktop';
@@ -76,7 +76,7 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
         damping: 26,
         mass: 0.65,
       }}
-      className={`group relative flex items-center w-[calc(100%-20px)] mx-auto rounded-2xl bg-white/[0.06] border border-white/[0.08] will-change-transform ${
+      className={`group relative flex items-center w-[calc(100%-20px)] mx-auto rounded-2xl bg-[#121726]/95 border border-white/[0.11] will-change-transform ${
         isRowHovered ? 'z-20' : 'z-10'
       }`}
     >
@@ -167,7 +167,7 @@ const DueTaskRow: React.FC<DueTaskRowProps> = ({
       title={`${taskText} — ${noteTitle}`}
       aria-label={`${taskText} (${noteTitle})`}
       onClick={() => onOpen(task.noteId)}
-      className={`group relative flex items-center gap-2.5 w-[calc(100%-20px)] mx-auto px-3 py-2 rounded-2xl bg-white/[0.06] border border-white/[0.08] text-left hover:bg-white/[0.11] hover:border-white/[0.16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 will-change-transform ${
+      className={`group relative flex items-center gap-2.5 w-[calc(100%-20px)] mx-auto px-3 py-2 rounded-2xl bg-[#121726]/95 border border-white/[0.11] text-left hover:bg-[#192036]/95 hover:border-white/[0.18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 will-change-transform ${
         isRowHovered ? 'z-20' : 'z-10'
       }`}
     >
@@ -366,6 +366,8 @@ export const FloatingPillView: React.FC = () => {
         }
       } else if (event.type === 'pill-preview') {
         setPreviewActive(event.active);
+      } else if (event.type === 'note-updated') {
+        void refreshNotesAndTasks();
       }
     });
 
@@ -626,7 +628,7 @@ export const FloatingPillView: React.FC = () => {
               data-testid="nova-glass-tint"
               aria-hidden="true"
               style={{
-                backgroundColor: 'rgba(8, 10, 15, 0.96)',
+                background: 'linear-gradient(165deg, rgba(14, 19, 34, 0.97), rgba(6, 9, 17, 0.99))',
                 backdropFilter: 'blur(44px) saturate(1.8)',
                 WebkitBackdropFilter: 'blur(44px) saturate(1.8)',
               }}
@@ -666,7 +668,7 @@ export const FloatingPillView: React.FC = () => {
                   title="Home"
                   aria-label="Home"
                   onClick={() => void DesktopApi.focusHome().catch(() => {})}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] border border-white/[0.09] text-zinc-300 hover:bg-white/[0.15] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#131827]/95 border border-white/[0.12] text-zinc-200 hover:bg-[#1c243b] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
                 >
                   <Home className="w-3.5 h-3.5" />
                 </button>
@@ -676,7 +678,7 @@ export const FloatingPillView: React.FC = () => {
                   title="Settings"
                   aria-label="Settings"
                   onClick={() => void DesktopApi.openSettings().catch(() => {})}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] border border-white/[0.09] text-zinc-300 hover:bg-white/[0.15] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#131827]/95 border border-white/[0.12] text-zinc-200 hover:bg-[#1c243b] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
                 >
                   <Settings className="w-3.5 h-3.5" />
                 </button>
@@ -686,7 +688,7 @@ export const FloatingPillView: React.FC = () => {
               <div
                 role="tablist"
                 aria-label="Edge Shelf Tabs"
-                className="relative flex items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5 border border-white/[0.09] shrink-0"
+                className="relative flex items-center gap-0.5 rounded-full bg-[#131827]/95 p-0.5 border border-white/[0.12] shrink-0"
               >
                 <button
                   type="button"
@@ -869,8 +871,21 @@ export const FloatingPillView: React.FC = () => {
                 role="menu"
                 data-testid="edge-note-context-menu"
                 style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
-                className="absolute z-50 min-w-[120px] rounded-xl bg-zinc-900/95 border border-white/[0.14] p-1 backdrop-blur-xl shadow-lg"
+                className="absolute z-50 min-w-[152px] rounded-xl bg-[#0c101c]/98 border border-white/[0.15] p-1 backdrop-blur-xl shadow-lg"
               >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const targetId = contextMenu.noteId;
+                    setContextMenu(null);
+                    void DesktopApi.openNoteInMain(targetId).catch(() => {});
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] font-medium text-zinc-100 hover:bg-white/[0.1] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  <span>Open in main app</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"

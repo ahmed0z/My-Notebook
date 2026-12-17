@@ -4,7 +4,7 @@ import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NoteDto } from '@notebook/shared';
 import { StickyNoteView } from '../StickyNoteView';
-import { DesktopApi } from '../../../api/desktop';
+import { DesktopApi, DesktopEvent } from '../../../api/desktop';
 import { ApiClient } from '../../../api/client';
 import { ThemeProvider } from '../../../context/ThemeContext';
 import { SettingsProvider } from '../../../context/SettingsContext';
@@ -72,6 +72,7 @@ describe('StickyNoteView', () => {
     vi.spyOn(DesktopApi, 'minimizeStickyNote').mockResolvedValue(undefined);
     vi.spyOn(DesktopApi, 'toggleMaximizeStickyNote').mockResolvedValue({ maximized: true });
     vi.spyOn(DesktopApi, 'closeStickyNote').mockResolvedValue(undefined);
+    vi.spyOn(DesktopApi, 'subscribeDesktopEvents').mockImplementation(() => () => {});
   });
 
   it('renders compact sticky header [color dot] [title] [3-dots] [close] without duplicate body title or main chrome', async () => {
@@ -377,8 +378,14 @@ describe('StickyNoteView', () => {
     }
   });
 
-  it('renders 3+ column tables as card-stacks, task tables as interactive task cards, and checklists with progress', async () => {
-    vi.spyOn(ApiClient, 'getNote').mockResolvedValue({
+  it('renders 3+ column tables as card-stacks, task tables as normal compact tables with checkboxes/due pills and confirm delete, splits columns vertically, and syncs cross-window updates', async () => {
+    let sseCallback: ((event: DesktopEvent) => void) | null = null;
+    vi.spyOn(DesktopApi, 'subscribeDesktopEvents').mockImplementation((cb) => {
+      sseCallback = cb;
+      return () => {};
+    });
+
+    const getNoteSpy = vi.spyOn(ApiClient, 'getNote').mockResolvedValue({
       ...sampleNote,
       blocks: [
         {
@@ -426,6 +433,19 @@ describe('StickyNoteView', () => {
           createdAt: '2026-12-10T08:00:00.000Z',
           updatedAt: '2026-12-10T08:00:00.000Z',
         },
+        {
+          id: 'split-1',
+          noteId: 'sticky-note-1',
+          type: 'columns',
+          position: 3,
+          content: {
+            leftRatio: 0.5,
+            left: [{ id: 'left-1', type: 'text', content: { text: 'First half', level: 'paragraph' } }],
+            right: [{ id: 'right-1', type: 'text', content: { text: 'Second half', level: 'paragraph' } }],
+          },
+          createdAt: '2026-12-10T08:00:00.000Z',
+          updatedAt: '2026-12-10T08:00:00.000Z',
+        },
       ],
     });
 
@@ -436,14 +456,56 @@ describe('StickyNoteView', () => {
     expect(screen.getByDisplayValue('Matcha')).toBeInTheDocument();
     expect(screen.getByDisplayValue('$14')).toBeInTheDocument();
 
-    const taskCards = screen.getByTestId('sticky-task-table-cards');
-    expect(taskCards).toBeInTheDocument();
+    // No block X button anywhere
+    expect(screen.queryByRole('button', { name: /remove block/i })).not.toBeInTheDocument();
+
+    // Split columns render both left & right vertically
+    const splitContainer = screen.getByTestId('sticky-split-blocks');
+    expect(splitContainer).toBeInTheDocument();
+    expect(screen.getByText('First half')).toBeInTheDocument();
+    expect(screen.getByText('Second half')).toBeInTheDocument();
+
+    // Task table renders inside a normal table element with checkbox, owner column, and due date
+    const taskTableContainer = screen.getByTestId('sticky-task-table-cards');
+    expect(taskTableContainer.querySelector('table')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Alex')).toBeInTheDocument();
     const taskCheckbox = screen.getByRole('checkbox', { name: 'Ship build' });
     expect(taskCheckbox).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(taskCheckbox);
     expect(taskCheckbox).toHaveAttribute('aria-checked', 'true');
 
+    // Deleting a task requires confirmation dialog before removing
+    fireEvent.click(screen.getByRole('button', { name: /delete task/i }));
+    const confirmDialog = await screen.findByTestId('in-app-confirm-dialog');
+    expect(confirmDialog).toHaveTextContent('Delete task?');
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => {
+      expect(screen.queryByDisplayValue('Ship build')).not.toBeInTheDocument();
+    });
+
     const checklistCard = screen.getByTestId('sticky-checklist-card');
     expect(checklistCard).toHaveTextContent('1/2');
+
+    // Incoming note-updated SSE refreshes note UI from main app
+    getNoteSpy.mockResolvedValueOnce({
+      ...sampleNote,
+      title: 'Synced From Main App',
+      blocks: [
+        {
+          id: 'blk-synced',
+          noteId: 'sticky-note-1',
+          type: 'text',
+          position: 0,
+          content: { text: 'Synced body line', level: 'paragraph' },
+          createdAt: '2026-12-10T08:00:00.000Z',
+          updatedAt: '2026-12-10T08:00:00.000Z',
+        },
+      ],
+    });
+    act(() => {
+      sseCallback?.({ type: 'note-updated', noteId: 'sticky-note-1', sourceId: 'other-window' });
+    });
+    expect(await screen.findByDisplayValue('Synced From Main App')).toBeInTheDocument();
+    expect(await screen.findByText('Synced body line')).toBeInTheDocument();
   });
 });
