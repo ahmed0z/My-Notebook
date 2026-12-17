@@ -4,7 +4,7 @@ import { NoteDto, SpaceDto } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { DesktopApi } from '../../api/desktop';
 import { ForcedThemeProvider } from '../../context/ThemeContext';
-import { BlockEditorModal } from '../editor/BlockEditorModal';
+import { StickyNoteCanvas } from './StickyNoteCanvas';
 
 export interface StickyNoteViewProps {
   noteId: string;
@@ -431,18 +431,17 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
         data-testid="sticky-note-root"
         className="dark h-screen w-screen relative overflow-hidden bg-transparent text-[#f4f5f8]"
       >
-        <BlockEditorModal
+        <StickyNoteCanvas
           note={note}
           notes={notes}
           spaces={spaces}
-          isStickyMode
           stickyScale={scale}
           isStickyMaximized={isMaximized}
-          onStickyHeaderPointerDown={handleHeaderPointerDown}
+          onHeaderPointerDown={handleHeaderPointerDown}
           stickyHeaderControls={stickyHeaderControls}
           alwaysOnTop={alwaysOnTop}
           onToggleAlwaysOnTop={() => void handleToggleAlwaysOnTop()}
-          onToggleMaximizeSticky={() => void handleToggleMaximize()}
+          onToggleMaximize={() => void handleToggleMaximize()}
           onClose={handleClose}
           onNoteUpdated={(updated) => setNote((prev) => (prev ? { ...prev, ...updated } : updated))}
           onDeleteNote={async (deletedId) => {

@@ -52,6 +52,10 @@ describe('StickyNoteView', () => {
     vi.spyOn(ApiClient, 'getNotes').mockResolvedValue([sampleNote]);
     vi.spyOn(ApiClient, 'getBacklinks').mockResolvedValue([]);
     vi.spyOn(ApiClient, 'updateNote').mockResolvedValue(sampleNote);
+    vi.spyOn(ApiClient, 'patchBlock').mockResolvedValue(sampleNote.blocks![0]);
+    vi.spyOn(ApiClient, 'addBlock').mockResolvedValue(sampleNote.blocks![0]);
+    vi.spyOn(ApiClient, 'deleteBlock').mockResolvedValue(undefined);
+    vi.spyOn(ApiClient, 'reorderBlocks').mockResolvedValue(undefined);
     vi.spyOn(DesktopApi, 'setStickyAlwaysOnTop').mockResolvedValue({ alwaysOnTop: false });
     vi.spyOn(DesktopApi, 'getStickyFrame').mockResolvedValue({
       x: 100,
@@ -371,5 +375,75 @@ describe('StickyNoteView', () => {
     } finally {
       localStorage.removeItem('notebook_theme');
     }
+  });
+
+  it('renders 3+ column tables as card-stacks, task tables as interactive task cards, and checklists with progress', async () => {
+    vi.spyOn(ApiClient, 'getNote').mockResolvedValue({
+      ...sampleNote,
+      blocks: [
+        {
+          id: 'tbl-3col',
+          noteId: 'sticky-note-1',
+          type: 'table',
+          position: 0,
+          content: {
+            columns: ['Item', 'Qty', 'Price'],
+            rows: [['Matcha', '2', '$14']],
+          },
+          createdAt: '2026-12-10T08:00:00.000Z',
+          updatedAt: '2026-12-10T08:00:00.000Z',
+        },
+        {
+          id: 'task-tbl-1',
+          noteId: 'sticky-note-1',
+          type: 'task_table',
+          position: 1,
+          content: {
+            columns: ['Task', 'Owner'],
+            rows: [
+              {
+                id: 'r-1',
+                checked: false,
+                cells: ['Ship build', 'Alex'],
+                dueDate: '2026-12-17',
+              },
+            ],
+          },
+          createdAt: '2026-12-10T08:00:00.000Z',
+          updatedAt: '2026-12-10T08:00:00.000Z',
+        },
+        {
+          id: 'chk-1',
+          noteId: 'sticky-note-1',
+          type: 'checklist',
+          position: 2,
+          content: {
+            items: [
+              { id: 'c1', text: 'First', checked: true },
+              { id: 'c2', text: 'Second', checked: false },
+            ],
+          },
+          createdAt: '2026-12-10T08:00:00.000Z',
+          updatedAt: '2026-12-10T08:00:00.000Z',
+        },
+      ],
+    });
+
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+
+    const cardStack = await screen.findByTestId('sticky-table-card-stack');
+    expect(cardStack).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Matcha')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('$14')).toBeInTheDocument();
+
+    const taskCards = screen.getByTestId('sticky-task-table-cards');
+    expect(taskCards).toBeInTheDocument();
+    const taskCheckbox = screen.getByRole('checkbox', { name: 'Ship build' });
+    expect(taskCheckbox).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(taskCheckbox);
+    expect(taskCheckbox).toHaveAttribute('aria-checked', 'true');
+
+    const checklistCard = screen.getByTestId('sticky-checklist-card');
+    expect(checklistCard).toHaveTextContent('1/2');
   });
 });
