@@ -1,0 +1,67 @@
+name: Keep HF Space Awake
+
+on:
+  schedule:
+    # Runs every 6 hours at minute 17
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ping-space:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Playwright and Chromium
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+
+      - name: Visit HF Space with Headless Browser
+        env:
+          HF_URL: ${{ secrets.HF_SPACE_URL }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - << 'EOF'
+          import os
+          import sys
+          from playwright.sync_api import sync_playwright
+
+          url = os.environ["HF_URL"].strip()
+          token = os.environ["HF_TOKEN"].strip()
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              context = browser.new_context(
+                  extra_http_headers={"Authorization": f"Bearer {token}"}
+              )
+              page = context.new_page()
+              response = page.goto(url, wait_until="domcontentloaded", timeout=90000)
+
+              if response is None or response.status >= 400:
+                  print(f"Failed to load Space. HTTP status: {response.status if response else 'None'}")
+                  sys.exit(1)
+
+              # Keep browser open long enough for JS and WebSockets to connect
+              page.wait_for_timeout(15000)
+              print(f"Success! HTTP {response.status} | Title: {page.title()}")
+              browser.close()
+          EOF
+
+      - name: Commit heartbeat to keep repo active
+        run: |
+          date -u +"Last successful ping: %Y-%m-%d %H:%M:%S UTC" > last_ping.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add last_ping.txt
+          git commit -m "chore: keep-alive ping" || exit 0
+          git push
