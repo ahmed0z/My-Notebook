@@ -26,10 +26,11 @@ jobs:
           pip install playwright
           playwright install --with-deps chromium
 
-      - name: Visit HF Space with Headless Browser
+      - name: Visit HF Space and Run sync-now
         env:
           HF_URL: ${{ secrets.HF_SPACE_URL }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          CODE_SERVER_PASSWORD: ${{ secrets.CODE_SERVER_PASSWORD }}
         run: |
           python - << 'EOF'
           import os
@@ -38,6 +39,7 @@ jobs:
 
           url = os.environ["HF_URL"].strip()
           token = os.environ["HF_TOKEN"].strip()
+          cs_password = os.environ.get("CODE_SERVER_PASSWORD", "").strip()
 
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
@@ -51,9 +53,39 @@ jobs:
                   print(f"Failed to load Space. HTTP status: {response.status if response else 'None'}")
                   sys.exit(1)
 
-              # Keep browser open long enough for JS and WebSockets to connect
-              page.wait_for_timeout(15000)
-              print(f"Success! HTTP {response.status} | Title: {page.title()}")
+              # Handle code-server login screen if password protection is enabled
+              password_input = page.locator("input[type='password']")
+              try:
+                  password_input.wait_for(state="visible", timeout=5000)
+                  if not cs_password:
+                      print("code-server requires a password, but CODE_SERVER_PASSWORD secret is empty.")
+                      sys.exit(1)
+                  password_input.fill(cs_password)
+                  page.keyboard.press("Enter")
+                  print("Submitted code-server password.")
+              except Exception:
+                  pass  # No password screen; continue to workbench
+
+              # Wait for VS Code workbench to finish loading
+              page.locator(".monaco-workbench").wait_for(state="visible", timeout=60000)
+              page.wait_for_timeout(5000)
+
+              # Open a new integrated terminal via Command Palette
+              page.keyboard.press("F1")
+              page.wait_for_timeout(1000)
+              page.keyboard.type("Terminal: Create New Terminal")
+              page.wait_for_timeout(1000)
+              page.keyboard.press("Enter")
+
+              # Wait for terminal to initialize, then run sync-now
+              page.locator(".xterm-helper-textarea").first.wait_for(state="attached", timeout=30000)
+              page.wait_for_timeout(3000)
+              page.keyboard.type("nohup sync-now > /tmp/sync-now.log 2>&1 &")
+              page.keyboard.press("Enter")
+
+              # Keep session open briefly so the command launches cleanly
+              page.wait_for_timeout(10000)
+              print(f"Success! HTTP {response.status} | Triggered sync-now")
               browser.close()
           EOF
 
