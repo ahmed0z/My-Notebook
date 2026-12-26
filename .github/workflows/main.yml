@@ -2,8 +2,8 @@ name: Keep HF Space Awake
 
 on:
   schedule:
-    # Runs every 6 hours at minute 17
-    - cron: "17 */6 * * *"
+    # Runs every 3 hours at minute 17
+    - cron: "17 */3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -57,36 +57,39 @@ jobs:
               password_input = page.locator("input[type='password']")
               try:
                   password_input.wait_for(state="visible", timeout=5000)
-                  if not cs_password:
-                      print("code-server requires a password, but CODE_SERVER_PASSWORD secret is empty.")
-                      sys.exit(1)
-                  password_input.fill(cs_password)
-                  page.keyboard.press("Enter")
-                  print("Submitted code-server password.")
+                  if cs_password:
+                      password_input.fill(cs_password)
+                      page.keyboard.press("Enter")
+                      print("Submitted code-server password.")
+                  else:
+                      print("Warning: Password prompt detected, but CODE_SERVER_PASSWORD is empty.")
               except Exception:
                   pass  # No password screen; continue to workbench
 
-              # Wait for VS Code workbench to finish loading
-              page.locator(".monaco-workbench").wait_for(state="visible", timeout=60000)
-              page.wait_for_timeout(5000)
+              # Best-effort sync-now: never fails the keep-alive ping
+              try:
+                  page.locator(".monaco-workbench").wait_for(state="visible", timeout=60000)
+                  page.wait_for_timeout(5000)
 
-              # Open a new integrated terminal via Command Palette
-              page.keyboard.press("F1")
-              page.wait_for_timeout(1000)
-              page.keyboard.type("Terminal: Create New Terminal")
-              page.wait_for_timeout(1000)
-              page.keyboard.press("Enter")
+                  page.keyboard.press("F1")
+                  page.wait_for_timeout(1000)
+                  page.keyboard.type("Terminal: Create New Terminal")
+                  page.wait_for_timeout(1000)
+                  page.keyboard.press("Enter")
 
-              # Wait for terminal to initialize, then run sync-now
-              page.locator(".xterm-helper-textarea").first.wait_for(state="attached", timeout=30000)
-              page.wait_for_timeout(3000)
-              page.keyboard.type("nohup sync-now > /tmp/sync-now.log 2>&1 &")
-              page.keyboard.press("Enter")
+                  page.locator(".xterm-helper-textarea").first.wait_for(state="attached", timeout=30000)
+                  page.wait_for_timeout(3000)
+                  page.keyboard.type("nohup sync-now > /tmp/sync-now.log 2>&1 &")
+                  page.keyboard.press("Enter")
 
-              # Keep session open briefly so the command launches cleanly
-              page.wait_for_timeout(10000)
-              print(f"Success! HTTP {response.status} | Triggered sync-now")
-              browser.close()
+                  page.wait_for_timeout(10000)
+                  print(f"Success! HTTP {response.status} | Triggered sync-now")
+              except Exception as e:
+                  # Still hold the browser open briefly so HF registers active session traffic
+                  page.wait_for_timeout(10000)
+                  print(f"Ping succeeded (HTTP {response.status}), but sync-now skipped: {e}")
+              finally:
+                  browser.close()
           EOF
 
       - name: Commit heartbeat to keep repo active
