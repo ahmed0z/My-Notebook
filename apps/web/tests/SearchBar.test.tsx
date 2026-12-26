@@ -16,7 +16,7 @@ describe('SearchBar (Web)', () => {
     render(<SearchBar onSearch={() => {}} />);
     const input = screen.getByRole('textbox', { name: /search/i });
     expect(input).toBeInTheDocument();
-    expect(input).toHaveAttribute('placeholder', 'Search notes...');
+    expect(input).toHaveAttribute('placeholder', 'Search notes');
   });
 
   it('renders with custom placeholder and initial value', () => {
@@ -124,12 +124,20 @@ describe('SearchBar (Web)', () => {
     expect(handleSearch2).not.toHaveBeenCalled();
   });
 
-  it('includes required glass token Tailwind classes', () => {
-    render(<SearchBar onSearch={() => {}} />);
+  it('includes Anchor matte surface token classes and ⌘K command palette chip', () => {
+    const handleOpen = vi.fn();
+    render(<SearchBar onSearch={() => {}} onOpenCommandPalette={handleOpen} />);
     const input = screen.getByRole('textbox', { name: /search/i });
+    const field = input.closest('[data-search-field]') as HTMLElement;
 
-    expect(input.className).toContain('bg-notebook-panel');
-    expect(input.className).toContain('border-notebook-line');
-    expect(input.className).toContain('text-notebook-ink');
+    expect(field.className).toContain('bg-[var(--surface)]');
+    expect(field.className).toContain('shadow-[inset_0_0_0_1px_var(--field-line),var(--sh-xs)]');
+    expect(input.className).toContain('text-[var(--ink)]');
+    expect(input.className).not.toContain('glass');
+
+    const kbdBtn = screen.getByRole('button', { name: /open command palette/i });
+    expect(kbdBtn).toHaveTextContent('⌘K');
+    fireEvent.click(kbdBtn);
+    expect(handleOpen).toHaveBeenCalledTimes(1);
   });
 });

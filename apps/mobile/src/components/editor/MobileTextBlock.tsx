@@ -4,8 +4,9 @@ import {
   MobileFocusableTextInput as TextInput,
   MobileFocusableTouchable as TouchableOpacity,
 } from '../MobileFocusable';
-import { TextBlockContent, splitTextByRuns } from '@notebook/shared';
+import { ANCHOR_RADII, TextBlockContent, splitTextByRuns } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
+import { fontFamilies } from '../../theme/fonts';
 import {
   mapInlineStyleToTextStyle,
   useMobileRichTextTarget,
@@ -91,15 +92,23 @@ export const MobileTextBlock: React.FC<MobileTextBlockProps> = ({ content, onCha
             }}
             style={[
               styles.levelBtn,
-              { backgroundColor: colors.inputBg },
-              currentLevel === lvl && { backgroundColor: colors.buttonBg }
+              {
+                backgroundColor:
+                  currentLevel === lvl
+                    ? (colors.inverse ?? colors.buttonBg)
+                    : (colors.subtle ?? colors.inputBg),
+              },
             ]}
           >
             <Text
               style={[
                 styles.levelBtnText,
-                { color: colors.textMuted },
-                currentLevel === lvl && { color: colors.buttonText }
+                {
+                  color:
+                    currentLevel === lvl
+                      ? (colors.onInverse ?? colors.buttonText)
+                      : colors.textMuted,
+                },
               ]}
             >
               {lvl === 'paragraph' ? 'P' : lvl.toUpperCase()}
@@ -165,12 +174,12 @@ export const MobileTextBlock: React.FC<MobileTextBlockProps> = ({ content, onCha
               style={[
                 styles.linkPill,
                 {
-                  backgroundColor: isDark ? '#1e1b4b' : '#eef2ff',
-                  borderColor: isDark ? '#3730a3' : '#c7d2fe'
-                }
+                  backgroundColor: colors.subtle ?? colors.inputBg,
+                  borderColor: colors.border,
+                },
               ]}
             >
-              <Text style={[styles.linkPillText, { color: isDark ? '#a5b4fc' : '#4338ca' }]}>
+              <Text style={[styles.linkPillText, { color: colors.accentInk ?? colors.text }]}>
                 {`[[${linkTitle}]]`}
               </Text>
             </TouchableOpacity>
@@ -193,43 +202,35 @@ const styles = StyleSheet.create({
   levelBtn: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: '#f5f5f4',
-  },
-  levelBtnActive: {
-    backgroundColor: '#1c1917',
+    borderRadius: ANCHOR_RADII.xs,
   },
   levelBtnText: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 10,
-    fontWeight: 'bold',
-    color: '#78716c',
-  },
-  levelBtnTextActive: {
-    color: '#ffffff',
   },
   displayTouch: {
     minHeight: 28,
     justifyContent: 'center',
   },
   input: {
+    fontFamily: fontFamilies.sans,
     fontSize: 15,
-    color: '#1c1917',
     paddingVertical: 4,
     lineHeight: 22,
   },
   h1: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 22,
-    fontWeight: 'bold',
     lineHeight: 28,
   },
   h2: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 19,
-    fontWeight: 'bold',
     lineHeight: 25,
   },
   h3: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 17,
-    fontWeight: '600',
     lineHeight: 23,
   },
   linksRow: {
@@ -240,16 +241,13 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   linkPill: {
-    backgroundColor: '#eef2ff',
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: ANCHOR_RADII.xs,
     borderWidth: 1,
-    borderColor: '#c7d2fe',
   },
   linkPillText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 12,
-    fontWeight: '600',
-    color: '#4338ca',
   },
 });

@@ -70,12 +70,39 @@ describe('SettingsPage', () => {
     expect(localStorage.getItem('notebook_theme')).toBe('system');
   });
 
-  it('renders 6 accent color buttons and updates useTheme().accent on click', () => {
+  it('renders 6 matte Anchor accent color buttons starting with Coral and migrates legacy violet to indigo', () => {
     function AccentProbe() {
       const { accent } = useTheme();
       return <span data-testid="current-accent">{accent}</span>;
     }
 
+    localStorage.setItem('notebook_theme', 'light');
+    const lightRender = render(
+      <ThemeProvider>
+        <AccentProbe />
+        <SettingsPage onBack={vi.fn()} />
+      </ThemeProvider>
+    );
+
+    const accentKeys = ['coral', 'blue', 'indigo', 'teal', 'green', 'rose'] as const;
+    for (const key of accentKeys) {
+      expect(screen.getByRole('button', { name: `${key} accent` })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('button', { name: 'violet accent' })).not.toBeInTheDocument();
+
+    const coralBtn = screen.getByRole('button', { name: 'coral accent' });
+    expect(coralBtn).toHaveStyle({ backgroundColor: '#cc5f2d' });
+    expect(coralBtn).toHaveAttribute('title', 'Coral');
+    expect(screen.getByTestId('current-accent')).toHaveTextContent('coral');
+
+    fireEvent.click(screen.getByRole('button', { name: 'indigo accent' }));
+    expect(screen.getByTestId('current-accent')).toHaveTextContent('indigo');
+    expect(localStorage.getItem('notebook_accent')).toBe('indigo');
+    lightRender.unmount();
+
+    // Dark mode Coral swatch + legacy 'violet' migration to 'indigo'
+    localStorage.setItem('notebook_theme', 'dark');
+    localStorage.setItem('notebook_accent', 'violet');
     render(
       <ThemeProvider>
         <AccentProbe />
@@ -83,16 +110,9 @@ describe('SettingsPage', () => {
       </ThemeProvider>
     );
 
-    const accentKeys = ['blue', 'indigo', 'violet', 'teal', 'green', 'rose'] as const;
-    for (const key of accentKeys) {
-      expect(screen.getByRole('button', { name: `${key} accent` })).toBeInTheDocument();
-    }
-
-    expect(screen.getByTestId('current-accent')).toHaveTextContent('blue');
-
-    fireEvent.click(screen.getByRole('button', { name: 'violet accent' }));
-    expect(screen.getByTestId('current-accent')).toHaveTextContent('violet');
-    expect(localStorage.getItem('notebook_accent')).toBe('violet');
+    expect(screen.getByTestId('current-accent')).toHaveTextContent('indigo');
+    expect(screen.getByRole('button', { name: 'indigo accent' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'coral accent' })).toHaveStyle({ backgroundColor: '#ef8354' });
   });
 
   it('renders default view options (Compact, Full Screen) and switches active view', () => {

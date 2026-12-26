@@ -12,7 +12,7 @@ export interface SearchBarProps {
 
 export const SearchBar: React.FC<SearchBarProps> = ({
   value = '',
-  placeholder = 'Search notes...',
+  placeholder = 'Search notes',
   debounceMs = 300,
   className = '',
   onSearch,
@@ -65,8 +65,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   };
 
   return (
-    <div className={`relative flex items-center w-full ${className}`}>
-      <Search className="w-4 h-4 text-notebook-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+    <label
+      data-search-field=""
+      className={`group/search relative flex h-[38px] w-full items-center gap-2 rounded-[10px] bg-[var(--surface)] pl-3 pr-2 shadow-[inset_0_0_0_1px_var(--field-line),var(--sh-xs)] transition-[box-shadow,width] duration-300 ease-[cubic-bezier(0.2,0.7,0.2,1)] focus-within:shadow-[inset_0_0_0_2px_var(--accent)] ${className}`}
+    >
+      <Search className="w-4 h-4 text-[var(--muted)] shrink-0 pointer-events-none" aria-hidden="true" />
       <input
         type="text"
         role="textbox"
@@ -74,14 +77,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         value={query}
         placeholder={placeholder}
         onChange={(e) => setQuery(e.target.value)}
-        className="w-full pl-9 pr-16 py-2 rounded-[14px] glass bg-notebook-panel border border-notebook-line text-sm text-notebook-ink placeholder:text-notebook-muted focus:outline-none transition"
+        className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[14px] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus-visible:outline-none"
       />
       {query ? (
         <button
           type="button"
           onClick={handleClear}
           aria-label="Clear search"
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-notebook-muted hover:text-notebook-ink transition"
+          className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-[8px] bg-transparent p-0 text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)] transition-colors"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -90,11 +93,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           type="button"
           onClick={onOpenCommandPalette}
           aria-label="Open command palette"
-          className="hidden sm:inline-flex items-center absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-[6px] bg-notebook-soft text-[11px] font-medium text-notebook-muted hover:text-notebook-ink transition"
+          className="hidden sm:inline-grid shrink-0 group-focus-within/search:hidden"
         >
-          <kbd className="font-sans">Ctrl K</kbd>
+          <kbd className="nc-kbd">⌘K</kbd>
         </button>
       )}
-    </div>
+    </label>
   );
 };

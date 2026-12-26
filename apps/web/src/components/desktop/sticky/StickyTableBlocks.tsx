@@ -97,7 +97,7 @@ export const StickyTableBlock: React.FC<StickyTableBlockProps> = ({
           return (
             <div
               key={rowIndex}
-              className="group relative rounded-xl bg-white/[0.045] border border-white/[0.08] px-3 py-2 transition-colors hover:bg-white/[0.065]"
+              className="group relative rounded-xl bg-[var(--subtle)] border border-[var(--border)] px-3 py-2 transition-colors hover:border-[var(--field-line)]"
             >
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <input
@@ -107,14 +107,14 @@ export const StickyTableBlock: React.FC<StickyTableBlockProps> = ({
                   aria-label={`${primaryLabel} row ${rowIndex + 1}`}
                   placeholder={primaryLabel}
                   onChange={(e) => updateCell(rowIndex, 0, e.target.value)}
-                  className="flex-1 min-w-0 bg-transparent border-none text-[13px] font-semibold text-white placeholder:text-white/35 focus:outline-none"
+                  className="flex-1 min-w-0 bg-transparent border-none text-[13px] font-semibold text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
                 />
                 {!readOnly && rows.length > 1 && (
                   <button
                     type="button"
                     onClick={() => removeRow(rowIndex)}
                     aria-label={`Remove row ${rowIndex + 1}`}
-                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-zinc-400 hover:text-red-400 transition"
+                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-[var(--muted)] hover:text-[var(--danger)] transition"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -126,7 +126,7 @@ export const StickyTableBlock: React.FC<StickyTableBlockProps> = ({
                   const headerLabel = colName?.trim() || `Col ${colIndex + 1}`;
                   return (
                     <div key={colIndex} className="flex flex-col min-w-0">
-                      <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400/80 truncate">
+                      <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--muted)] truncate">
                         {headerLabel}
                       </span>
                       <input
@@ -136,7 +136,7 @@ export const StickyTableBlock: React.FC<StickyTableBlockProps> = ({
                         aria-label={`${headerLabel} row ${rowIndex + 1}`}
                         placeholder="—"
                         onChange={(e) => updateCell(rowIndex, colIndex, e.target.value)}
-                        className="w-full min-w-0 bg-transparent border-none text-[12px] text-zinc-200 placeholder:text-zinc-500 focus:outline-none"
+                        className="w-full min-w-0 bg-transparent border-none text-[12px] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
                       />
                     </div>
                   );
@@ -150,7 +150,7 @@ export const StickyTableBlock: React.FC<StickyTableBlockProps> = ({
           <button
             type="button"
             onClick={addRow}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] transition"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] transition"
           >
             <Plus className="w-3 h-3" />
             <span>Add row</span>
@@ -163,16 +163,16 @@ export const StickyTableBlock: React.FC<StickyTableBlockProps> = ({
   return (
     <div
       data-testid="sticky-table-compact"
-      className="w-full my-1 rounded-xl border border-white/[0.09] bg-white/[0.025] overflow-hidden"
+      className="w-full my-1 rounded-xl border border-[var(--border)] bg-[var(--subtle)] overflow-hidden"
     >
       <table className="w-full table-fixed border-collapse">
         {hasNamedHeaders && (
           <thead>
-            <tr className="bg-white/[0.05] border-b border-white/[0.08]">
+            <tr className="border-b border-[var(--border)]">
               {columns.map((col, cIdx) => (
                 <th
                   key={cIdx}
-                  className="px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-300/80 truncate"
+                  className="px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)] truncate"
                 >
                   {col?.trim() || `Col ${cIdx + 1}`}
                 </th>
@@ -185,7 +185,7 @@ export const StickyTableBlock: React.FC<StickyTableBlockProps> = ({
           {rows.map((row, rowIndex) => (
             <tr
               key={rowIndex}
-              className="group border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03] transition-colors"
+              className="group border-b border-[var(--border)] last:border-b-0 transition-colors"
             >
               {columns.map((col, colIndex) => (
                 <td key={colIndex} className="px-2.5 py-1.5 align-middle">
@@ -196,8 +196,8 @@ export const StickyTableBlock: React.FC<StickyTableBlockProps> = ({
                     aria-label={`${col?.trim() || `Column ${colIndex + 1}`} row ${rowIndex + 1}`}
                     placeholder="—"
                     onChange={(e) => updateCell(rowIndex, colIndex, e.target.value)}
-                    className={`w-full min-w-0 bg-transparent border-none text-[12.5px] focus:outline-none placeholder:text-zinc-500 ${
-                      colIndex === 0 ? 'font-medium text-white' : 'text-zinc-300'
+                    className={`w-full min-w-0 bg-transparent border-none text-[12.5px] focus:outline-none placeholder:text-[var(--muted)] ${
+                      colIndex === 0 ? 'font-medium text-[var(--ink)]' : 'text-[var(--ink)] opacity-90'
                     }`}
                   />
                 </td>
@@ -209,7 +209,7 @@ export const StickyTableBlock: React.FC<StickyTableBlockProps> = ({
                       type="button"
                       onClick={() => removeRow(rowIndex)}
                       aria-label={`Remove row ${rowIndex + 1}`}
-                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-zinc-500 hover:text-red-400 transition"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-[var(--muted)] hover:text-[var(--danger)] transition"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -221,11 +221,11 @@ export const StickyTableBlock: React.FC<StickyTableBlockProps> = ({
         </tbody>
       </table>
       {!readOnly && (
-        <div className="border-t border-white/[0.06] px-2 py-1">
+        <div className="border-t border-[var(--border)] px-2 py-1">
           <button
             type="button"
             onClick={addRow}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] transition"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--sticky-bg,var(--surface))] transition"
           >
             <Plus className="w-3 h-3" />
             <span>Add row</span>
@@ -327,23 +327,23 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
   return (
     <div
       data-testid="sticky-task-table-cards"
-      className="w-full my-1 rounded-xl border border-white/[0.09] bg-white/[0.025] overflow-hidden"
+      className="w-full my-1 rounded-xl border border-[var(--border)] bg-[var(--subtle)] overflow-hidden"
     >
       <table className="w-full table-fixed border-collapse">
         <thead>
-          <tr className="bg-white/[0.05] border-b border-white/[0.08]">
-            <th className="w-8 px-2 py-1.5 text-center text-[11px] font-semibold text-zinc-400" aria-label="Done">
-              <Check className="w-3 h-3 mx-auto opacity-60" />
+          <tr className="border-b border-[var(--border)]">
+            <th className="w-8 px-2 py-1.5 text-center text-[11px] font-semibold text-[var(--muted)]" aria-label="Done">
+              <Check className="w-3 h-3 mx-auto opacity-70" />
             </th>
             {columns.map((col, cIdx) => (
               <th
                 key={cIdx}
-                className="px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-300/85 truncate"
+                className="px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)] truncate"
               >
                 {col?.trim() || (cIdx === 0 ? 'Task' : `Col ${cIdx + 1}`)}
               </th>
             ))}
-            <th className="w-[82px] px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-300/85">
+            <th className="w-[82px] px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
               Due
             </th>
             {!readOnly && <th className="w-6" aria-hidden="true" />}
@@ -358,8 +358,8 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
             return (
               <tr
                 key={row.id}
-                className={`group border-b border-white/[0.06] last:border-b-0 transition-colors hover:bg-white/[0.035] ${
-                  row.checked ? 'opacity-65' : ''
+                className={`group border-b border-[var(--border)] last:border-b-0 transition-colors ${
+                  row.checked ? 'opacity-70' : ''
                 }`}
               >
                 <td className="w-8 px-2 py-1.5 text-center align-middle">
@@ -372,13 +372,13 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
                     onClick={() => toggleRow(row.id)}
                     className="w-4 h-4 rounded-full border-[1.5px] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                     style={{
-                      backgroundColor: row.checked ? 'var(--sticky-accent, #38bdf8)' : 'transparent',
-                      borderColor: row.checked
-                        ? 'var(--sticky-accent, #38bdf8)'
-                        : 'rgba(152, 162, 179, 0.55)',
+                      backgroundColor: row.checked ? 'var(--accent)' : 'transparent',
+                      borderColor: row.checked ? 'var(--accent)' : 'var(--field-line)',
                     }}
                   >
-                    {row.checked && <Check className="w-2.5 h-2.5 text-[#0b0d14]" strokeWidth={3} />}
+                    {row.checked && (
+                      <Check className="w-2.5 h-2.5 text-[var(--check-mark)]" strokeWidth={3} />
+                    )}
                   </button>
                 </td>
 
@@ -397,12 +397,12 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
                       }
                       placeholder={colIndex === 0 ? 'Task...' : '—'}
                       onChange={(e) => updateRowCell(row.id, colIndex, e.target.value)}
-                      className={`w-full min-w-0 bg-transparent border-none text-[12.5px] focus:outline-none placeholder:text-zinc-500 ${
+                      className={`w-full min-w-0 bg-transparent border-none text-[12.5px] focus:outline-none placeholder:text-[var(--muted)] ${
                         colIndex === 0
                           ? row.checked
-                            ? 'line-through text-zinc-400'
-                            : 'font-medium text-white'
-                          : 'text-zinc-300'
+                            ? 'line-through text-[var(--muted)]'
+                            : 'font-medium text-[var(--ink)]'
+                          : 'text-[var(--ink)] opacity-90'
                       }`}
                     />
                   </td>
@@ -412,10 +412,10 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
                   <label
                     className={`relative inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium shrink-0 cursor-pointer border transition-colors ${
                       isOverdue
-                        ? 'bg-rose-500/15 border-rose-400/35 text-rose-300'
+                        ? 'bg-[var(--warn)] border-[var(--danger)] text-[var(--danger)]'
                         : isToday
-                          ? 'bg-sky-500/15 border-sky-400/35 text-sky-300'
-                          : 'bg-white/[0.05] border-white/[0.09] text-zinc-400 hover:text-zinc-200'
+                          ? 'bg-[var(--sticky-bg,var(--surface))] border-[var(--accent)] text-[var(--accent-ink)]'
+                          : 'bg-[var(--sticky-bg,var(--surface))] border-[var(--border)] text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                     title={row.dueDate ? `Due ${row.dueDate}` : 'Set due date'}
                   >
@@ -442,7 +442,7 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
                       onClick={() => void removeTaskRow(row)}
                       aria-label="Delete task"
                       title="Delete task"
-                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-zinc-500 hover:text-red-400 transition"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-[var(--muted)] hover:text-[var(--danger)] transition"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -455,7 +455,7 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
           {syncedRows.map((item) => (
             <tr
               key={`${item.noteId}:${item.blockId}:${item.rowId}`}
-              className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03]"
+              className="border-b border-[var(--border)] last:border-b-0"
             >
               <td className="w-8 px-2 py-1.5 text-center align-middle">
                 <button
@@ -467,19 +467,19 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
                   onClick={() => onToggleSyncedRow?.(item)}
                   className="w-4 h-4 rounded-full border-[1.5px] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                   style={{
-                    backgroundColor: item.checked ? 'var(--sticky-accent, #38bdf8)' : 'transparent',
-                    borderColor: item.checked
-                      ? 'var(--sticky-accent, #38bdf8)'
-                      : 'rgba(152, 162, 179, 0.55)',
+                    backgroundColor: item.checked ? 'var(--accent)' : 'transparent',
+                    borderColor: item.checked ? 'var(--accent)' : 'var(--field-line)',
                   }}
                 >
-                  {item.checked && <Check className="w-2.5 h-2.5 text-[#0b0d14]" strokeWidth={3} />}
+                  {item.checked && (
+                    <Check className="w-2.5 h-2.5 text-[var(--check-mark)]" strokeWidth={3} />
+                  )}
                 </button>
               </td>
               <td className="px-2 py-1.5 align-middle" colSpan={columns.length}>
                 <span
                   className={`block truncate text-[12.5px] ${
-                    item.checked ? 'line-through text-zinc-500' : 'text-zinc-100'
+                    item.checked ? 'line-through text-[var(--muted)]' : 'text-[var(--ink)]'
                   }`}
                 >
                   {item.cells.find(Boolean) || 'Untitled task'}
@@ -491,7 +491,7 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
                     type="button"
                     onClick={() => onOpenSourceNote(item.noteId)}
                     title={`Open ${item.noteTitle || 'source note'}`}
-                    className="inline-flex items-center gap-1 text-[10.5px] text-zinc-400 hover:text-white truncate max-w-[74px]"
+                    className="inline-flex items-center gap-1 text-[10.5px] text-[var(--muted)] hover:text-[var(--ink)] truncate max-w-[74px]"
                   >
                     <span className="truncate">{item.noteTitle || 'Note'}</span>
                     <ExternalLink className="w-2.5 h-2.5 shrink-0" />
@@ -504,11 +504,11 @@ export const StickyTaskTableBlock: React.FC<StickyTaskTableBlockProps> = ({
       </table>
 
       {!readOnly && (
-        <div className="border-t border-white/[0.06] px-2 py-1">
+        <div className="border-t border-[var(--border)] px-2 py-1">
           <button
             type="button"
             onClick={addTaskRow}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] transition"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--sticky-bg,var(--surface))] transition"
           >
             <Plus className="w-3 h-3" />
             <span>Add task</span>

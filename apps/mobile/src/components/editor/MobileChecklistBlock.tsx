@@ -4,8 +4,9 @@ import {
   MobileFocusableTextInput as TextInput,
   MobileFocusableTouchable as TouchableOpacity,
 } from '../MobileFocusable';
-import { ChecklistBlockContent, ChecklistItem, splitTextByRuns } from '@notebook/shared';
+import { ANCHOR_RADII, ChecklistBlockContent, ChecklistItem, splitTextByRuns } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
+import { fontFamilies } from '../../theme/fonts';
 import {
   mapInlineStyleToTextStyle,
   useMobileRichTextTarget,
@@ -24,6 +25,7 @@ const CHECKLIST_BASE_FONT_SIZE = 14;
 
 export const MobileChecklistBlock: React.FC<MobileChecklistBlockProps> = ({ content, onChange }) => {
   const { isDark, colors } = useTheme();
+  const checkMarkColor = colors.checkMark ?? colors.accentText ?? '#ffffff';
   const items = content.items || [];
 
   const [editingItemId, setEditingItemId] = useSafeState<string | null>(null);
@@ -121,10 +123,20 @@ export const MobileChecklistBlock: React.FC<MobileChecklistBlockProps> = ({ cont
               accessibilityState={{ checked: !!it.checked }}
               style={[
                 styles.checkbox,
-                { borderColor: colors.border, backgroundColor: 'transparent' },
+                it.checked
+                  ? {
+                      borderColor: colors.accent,
+                      backgroundColor: colors.accent,
+                    }
+                  : {
+                      borderColor: colors.border,
+                      backgroundColor: 'transparent',
+                    },
               ]}
             >
-              {it.checked && <Text style={[styles.checkmark, { color: colors.text }]}>✓</Text>}
+              {it.checked && (
+                <Text style={[styles.checkmark, { color: checkMarkColor }]}>✓</Text>
+              )}
             </TouchableOpacity>
 
             {isEditing ? (
@@ -236,17 +248,16 @@ const styles = StyleSheet.create({
   checkbox: {
     width: 20,
     height: 20,
-    borderRadius: 6,
+    borderRadius: ANCHOR_RADII.xs,
     borderWidth: 1.5,
-    borderColor: '#78716c',
     backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
   checkmark: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 12,
-    fontWeight: 'bold',
   },
   displayTouch: {
     flex: 1,
@@ -254,34 +265,31 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   displayText: {
+    fontFamily: fontFamilies.sans,
     fontSize: 14,
-    color: '#1c1917',
     lineHeight: 20,
   },
   input: {
+    fontFamily: fontFamilies.sans,
     flex: 1,
     fontSize: 14,
-    color: '#1c1917',
     paddingVertical: 2,
   },
   inputChecked: {
     textDecorationLine: 'line-through',
-    color: '#a8a29e',
   },
   deleteBtn: {
     padding: 4,
     marginLeft: 6,
   },
   deleteText: {
-    color: '#a8a29e',
     fontSize: 14,
   },
   addBtn: {
     paddingVertical: 6,
   },
   addBtnText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 12,
-    fontWeight: '600',
-    color: '#78716c',
   },
 });

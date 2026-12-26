@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { NoteDto } from '@notebook/shared';
+import { KEEP_HEX_LIST, NoteDto, resolveNotePalette } from '@notebook/shared';
 import { MobileApiClient } from '../src/api/mobileClient';
 import { ArchiveScreen } from '../src/screens/ArchiveScreen';
 import { NoteDetailScreen } from '../src/screens/NoteDetailScreen';
@@ -83,23 +83,39 @@ vi.mock('../src/context/ThemeContext', () => ({
   useTheme: () => ({
     theme: 'light',
     isDark: false,
+    accent: 'coral',
+    setAccent: vi.fn(),
     colors: {
-      background: '#e5f1f5',
+      background: '#f0f4f8',
+      sidebar: '#e9eef3',
       surface: '#ffffff',
       card: '#ffffff',
-      text: '#17252d',
-      textSecondary: '#596d76',
-      textMuted: '#596d76',
-      border: '#d3e2e8',
-      inputBg: '#e5f1f5',
-      accent: '#176f8a',
+      subtle: '#e8ecf1',
+      text: '#2d3142',
+      textSecondary: '#4f5d75',
+      textMuted: '#4f5d75',
+      border: '#d8dee6',
+      divider: '#e6ebf1',
+      fieldLine: '#788497',
+      inputBg: '#ffffff',
+      inverse: '#2d3142',
+      onInverse: '#f5f6f8',
+      overlay: 'rgba(28,31,42,0.36)',
+      accent: '#cc5f2d',
+      accentInk: '#a44004',
       accentText: '#ffffff',
-      buttonBg: '#176f8a',
-      buttonText: '#ffffff',
+      buttonBg: '#2d3142',
+      buttonText: '#f5f6f8',
+      danger: '#c0392b',
+      onDanger: '#ffffff',
+      warnFill: '#fdecc8',
+      warnText: '#8a4b08',
+      checkMark: '#ffffff',
     },
     toggleTheme: vi.fn(),
     setTheme: vi.fn(),
-    getNoteCardColor: () => '#ffffff',
+    getNoteCardColor: (color?: string | null) => resolveNotePalette(color, false).bg,
+    getNotePalette: (color?: string | null) => resolveNotePalette(color, false),
   }),
 }));
 
@@ -136,6 +152,7 @@ vi.mock('../src/storage/authStorage', () => ({
   getEmail: vi.fn().mockResolvedValue(null),
   saveEmail: vi.fn().mockResolvedValue(undefined),
   saveToken: vi.fn().mockResolvedValue(undefined),
+  clearToken: vi.fn().mockResolvedValue(undefined),
   getServerUrl: vi.fn().mockResolvedValue('http://localhost:5000'),
   getToken: vi.fn().mockResolvedValue('test-token'),
 }));
@@ -321,7 +338,7 @@ describe('Authenticated secondary screens', () => {
       settings,
       (node) => node.props?.testID === 'save-profile-submit',
     )[0];
-    expect(saveButton.props.style.at(-1)).toEqual({ backgroundColor: '#176f8a' });
+    expect(saveButton.props.style.at(-1)).toEqual({ backgroundColor: '#2d3142' });
 
     resetHooks(['note-1', detailNote, [], [], false, false, false, false]);
     const detail = NoteDetailScreen({ noteId: 'note-1', onBack: vi.fn() });
@@ -329,7 +346,7 @@ describe('Authenticated secondary screens', () => {
       detail,
       (node) => node.type === 'KeyboardAvoidingView',
     )[0];
-    expect(editorFrame.props.style.at(-1)).toEqual({ borderColor: '#d3e2e8' });
+    expect(editorFrame.props.style.at(-1)).toEqual({ borderColor: '#d8dfe6' });
   });
 
   it('keeps note-detail back and linked-note callbacks connected', async () => {
@@ -409,5 +426,89 @@ describe('Authenticated secondary screens', () => {
       detail,
       (node) => node.props?.accessibilityLabel === 'Note title',
     );
+  });
+
+  it('opens color picker with Anchor palette swatches and persists original Keep hex', async () => {
+    resetHooks(['note-1', detailNote, [], [], false, false, false, false, false]);
+    const detail = NoteDetailScreen({ noteId: 'note-1', onBack: vi.fn() });
+
+    const colorBtn = findScreenElements(
+      detail,
+      (node) => node.props?.testID === 'note-color-btn',
+    )[0];
+    expect(colorBtn).toBeDefined();
+    colorBtn.props.onPress();
+
+    const swatches = findScreenElements(
+      detail,
+      (node) =>
+        node.type === 'TouchableOpacity' &&
+        typeof node.props?.testID === 'string' &&
+        node.props.testID.startsWith('note-color-swatch-'),
+    );
+    expect(swatches).toHaveLength(KEEP_HEX_LIST.length);
+
+    const yellowSwatch = swatches.find((s) => s.props.testID === 'note-color-swatch-#fff8b8');
+    expect(yellowSwatch).toBeDefined();
+    expect(yellowSwatch.props.accessibilityLabel).toBe('Set note color Yellow');
+    const flatten = (style: any): Record<string, any> =>
+      Array.isArray(style) ? Object.assign({}, ...style.filter(Boolean).map(flatten)) : style || {};
+    const expectedYellow = resolveNotePalette('#fff8b8', false);
+    expect(flatten(yellowSwatch.props.style)).toMatchObject({
+      backgroundColor: expectedYellow.bg,
+      borderColor: expectedYellow.border,
+    });
+
+    await yellowSwatch.props.onPress();
+    expect(MobileApiClient.updateNote).toHaveBeenCalledWith('note-1', { color: '#fff8b8' });
+  });
+
+  it('toggles note archive state and ignores invalid updatedAt timestamps', async () => {
+    resetHooks([
+      'note-1',
+      { ...detailNote, isArchived: false, updatedAt: 'not-a-date' },
+      [],
+      [],
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    const detail = NoteDetailScreen({ noteId: 'note-1', onBack: vi.fn() });
+
+    const texts = findScreenElements(detail, (node) => typeof node.props?.children === 'string').map(
+      (node) => node.props.children,
+    );
+    expect(texts.some((t) => String(t).includes('Invalid Date'))).toBe(false);
+
+    const archiveBtn = findScreenElements(
+      detail,
+      (node) => node.props?.accessibilityLabel === 'Archive note',
+    )[0];
+    expect(archiveBtn).toBeDefined();
+    await archiveBtn.props.onPress();
+    expect(MobileApiClient.updateNote).toHaveBeenCalledWith('note-1', { isArchived: true });
+
+    vi.mocked(MobileApiClient.updateNote).mockClear();
+    resetHooks([
+      'note-1',
+      { ...detailNote, isArchived: true },
+      [],
+      [],
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    const archivedDetail = NoteDetailScreen({ noteId: 'note-1', onBack: vi.fn() });
+    const unarchiveBtn = findScreenElements(
+      archivedDetail,
+      (node) => node.props?.accessibilityLabel === 'Unarchive note',
+    )[0];
+    expect(unarchiveBtn).toBeDefined();
+    await unarchiveBtn.props.onPress();
+    expect(MobileApiClient.updateNote).toHaveBeenCalledWith('note-1', { isArchived: false });
   });
 });

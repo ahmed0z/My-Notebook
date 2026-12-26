@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import { getServerUrl } from '../storage/authStorage';
+import { useTheme } from '../context/ThemeContext';
+import { fontFamilies } from '../theme/fonts';
 import { resolveImageUrl } from './editor/MobileImageBlock';
 
 export interface GeometricAvatarPreset {
@@ -355,6 +357,7 @@ export const MobileAvatar: React.FC<MobileAvatarProps> = ({
   username,
   size = 36,
 }) => {
+  const { colors } = useTheme();
   const trimmedAvatar = avatarUrl?.trim() || '';
   const shapeId = trimmedAvatar ? getShapeId(trimmedAvatar) : null;
   const isImage = Boolean(trimmedAvatar && isImageUrl(trimmedAvatar));
@@ -430,6 +433,8 @@ export const MobileAvatar: React.FC<MobileAvatarProps> = ({
           width: size,
           height: size,
           borderRadius: size / 2,
+          backgroundColor: colors.subtle ?? colors.border,
+          borderColor: colors.border,
         },
       ]}
     >
@@ -437,6 +442,7 @@ export const MobileAvatar: React.FC<MobileAvatarProps> = ({
         style={[
           styles.fallbackText,
           {
+            color: colors.text,
             fontSize: Math.max(11, Math.round(size * 0.44)),
           },
         ]}
@@ -459,10 +465,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fallbackCircle: {
-    backgroundColor: '#e7e5e4',
+    borderWidth: 1,
   },
   fallbackText: {
-    color: '#44403c',
-    fontWeight: '700',
+    fontFamily: fontFamilies.sansBold,
   },
 });

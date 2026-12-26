@@ -643,7 +643,7 @@ describe('ToggleBlock (Web)', () => {
     const emptyArea = screen.getByTestId('nested-empty-click-area');
     const nestedListContainer = emptyArea.parentElement!;
 
-    expect(emptyArea.className).not.toContain('border-blue-400');
+    expect(emptyArea.className).not.toContain('border-[var(--accent)]');
 
     const dataTransfer = {
       effectAllowed: '',
@@ -657,12 +657,12 @@ describe('ToggleBlock (Web)', () => {
     fireEvent.dragOver(nestedListContainer, { dataTransfer });
     expect(screen.getByTestId('nested-drag-indicator-line')).toBeInTheDocument();
     expect(emptyArea.className).toContain('border-dashed');
-    expect(emptyArea.className).toContain('border-blue-400');
+    expect(emptyArea.className).toContain('border-[var(--accent)]');
 
     // Window dragend resets nested-drag-indicator-line and empty-area highlight
     fireEvent(window, new Event('dragend'));
     expect(screen.queryByTestId('nested-drag-indicator-line')).not.toBeInTheDocument();
-    expect(emptyArea.className).not.toContain('border-blue-400');
+    expect(emptyArea.className).not.toContain('border-[var(--accent)]');
   });
 
   it('does not render nested-drag-indicator-line on self-hover or last-item end-zone hover', () => {

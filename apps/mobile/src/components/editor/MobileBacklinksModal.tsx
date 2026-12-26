@@ -8,9 +8,10 @@ import {
   StyleSheet
 } from 'react-native';
 import { MobileFocusableTouchable as TouchableOpacity } from '../MobileFocusable';
-import { NoteDto, BlockDto } from '@notebook/shared';
+import { ANCHOR_RADII, NoteDto, BlockDto } from '@notebook/shared';
 import { MobileApiClient } from '../../api/mobileClient';
 import { useTheme } from '../../context/ThemeContext';
+import { fontFamilies } from '../../theme/fonts';
 
 export function extractMobileBacklinkSnippet(blocks?: BlockDto[] | any[]): string {
   if (!blocks || blocks.length === 0) return '';
@@ -88,7 +89,9 @@ export const MobileBacklinksModal: React.FC<MobileBacklinksModalProps> = ({
     return () => { isMounted = false; };
   }, [visible, noteId]);
 
-  const { isDark, colors } = useTheme();
+  const { colors } = useTheme();
+  const overlayColor = colors.overlay ?? 'rgba(28,31,42,0.36)';
+  const dividerColor = colors.divider ?? colors.border;
 
   if (!visible) return null;
 
@@ -99,10 +102,10 @@ export const MobileBacklinksModal: React.FC<MobileBacklinksModalProps> = ({
       transparent={true}
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
-        <View style={[styles.sheetContainer, { backgroundColor: colors.surface }]}>
+      <View style={[styles.overlay, { backgroundColor: overlayColor }]}>
+        <View style={[styles.sheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {/* Header */}
-          <View style={[styles.header, { borderBottomColor: colors.border }]}>
+          <View style={[styles.header, { borderBottomColor: dividerColor }]}>
             <Text style={[styles.headerTitle, { color: colors.text }]}>
               Backlinks {backlinks.length > 0 ? `(${backlinks.length})` : ''}
             </Text>
@@ -167,22 +170,16 @@ export const MobileBacklinksModal: React.FC<MobileBacklinksModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#ffffff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: ANCHOR_RADII.sheet,
+    borderTopRightRadius: ANCHOR_RADII.sheet,
+    borderTopWidth: 1,
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 40,
     maxHeight: '50%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 8,
   },
   header: {
     flexDirection: 'row',
@@ -190,19 +187,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#f5f5f4',
   },
   headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1c1917',
+    fontFamily: fontFamilies.sansSemiBold,
+    fontSize: 16.5,
   },
   closeBtn: {
     padding: 6,
   },
   closeBtnText: {
     fontSize: 16,
-    color: '#78716c',
   },
   center: {
     paddingVertical: 32,
@@ -210,19 +204,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   loadingText: {
+    fontFamily: fontFamilies.sans,
     marginTop: 8,
     fontSize: 13,
-    color: '#78716c',
   },
   emptyText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 14,
-    fontWeight: '600',
-    color: '#78716c',
     marginBottom: 4,
   },
   emptySubText: {
+    fontFamily: fontFamilies.sans,
     fontSize: 12,
-    color: '#a8a29e',
     textAlign: 'center',
   },
   list: {
@@ -230,10 +223,8 @@ const styles = StyleSheet.create({
   },
   card: {
     padding: 14,
-    borderRadius: 14,
-    backgroundColor: '#fafaf9',
+    borderRadius: ANCHOR_RADII.xl,
     borderWidth: 1,
-    borderColor: '#e7e5e4',
     marginBottom: 10,
   },
   cardHeader: {
@@ -242,19 +233,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   noteTitle: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1c1917',
     flex: 1,
   },
   arrowIcon: {
     fontSize: 14,
-    color: '#78716c',
     marginLeft: 8,
   },
   snippet: {
+    fontFamily: fontFamilies.sans,
     fontSize: 12,
-    color: '#78716c',
     marginTop: 6,
     lineHeight: 16,
   },

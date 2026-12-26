@@ -1,7 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { getToken, getUsername, getAvatarUrl, saveUsername, saveAvatarUrl, saveEmail } from './src/storage/authStorage';
+import {
+  clearToken,
+  clearUsername,
+  getToken,
+  getUsername,
+  getAvatarUrl,
+  saveUsername,
+  saveAvatarUrl,
+  saveEmail,
+} from './src/storage/authStorage';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { NotesGridScreen } from './src/screens/NotesGridScreen';
 import { ArchiveScreen } from './src/screens/ArchiveScreen';
@@ -12,8 +21,10 @@ import { MobileApiClient } from './src/api/mobileClient';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { SettingsProvider } from './src/context/SettingsContext';
+import { useAnchorFonts } from './src/theme/fonts';
 
 export function AppContent() {
+  useAnchorFonts();
   const [token, setToken] = useState<string | null>(null);
   const [username, setUsername] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -23,7 +34,7 @@ export function AppContent() {
   const [selectedNote, setSelectedNote] = useState<NoteDto | null>(null);
   const [activeScreen, setActiveScreen] = useState<'notes' | 'archive' | 'settings'>('notes');
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
-  const { isDark, colors } = useTheme();
+  const { isDark, colors, toggleTheme } = useTheme();
 
   const loadSpaces = async () => {
     try {
@@ -85,6 +96,23 @@ export function AppContent() {
     }
   };
 
+  const handleLogout = async () => {
+    await Promise.all([
+      clearToken().catch(() => {}),
+      clearUsername().catch(() => {}),
+      saveAvatarUrl(null).catch(() => {}),
+      saveEmail(null).catch(() => {}),
+    ]);
+    setToken(null);
+    setUsername(null);
+    setAvatarUrl(null);
+    setSelectedNote(null);
+    setActiveSpaceId(null);
+    setSpaces([]);
+    setActiveScreen('notes');
+    setSideMenuOpen(false);
+  };
+
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
@@ -108,6 +136,9 @@ export function AppContent() {
         currentScreen={activeScreen}
         username={username}
         avatarUrl={avatarUrl}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+        onLogout={handleLogout}
         spaces={spaces}
         activeSpaceId={activeSpaceId}
         onSelectSpace={(spaceId) => {
@@ -144,6 +175,7 @@ export function AppContent() {
           onBack={() => setActiveScreen('notes')}
           onToggleSideMenu={toggleSideMenu}
           currentUsername={username ?? undefined}
+          onLogout={handleLogout}
           onProfileUpdated={(profile) => {
             setUsername(profile.username);
             setAvatarUrl(profile.avatarUrl ?? null);
@@ -152,17 +184,15 @@ export function AppContent() {
       ) : (
         <NotesGridScreen
           onSelectNote={(note) => setSelectedNote(note)}
-          onLogout={() => {
-            setToken(null);
-            setUsername(null);
-            setAvatarUrl(null);
-            setSelectedNote(null);
-          }}
+          onLogout={handleLogout}
           onToggleSideMenu={toggleSideMenu}
           onNavigate={(screen) => setActiveScreen(screen)}
           spaces={spaces}
           activeSpaceId={activeSpaceId}
           onSelectSpace={setActiveSpaceId}
+          onCreateSpace={handleCreateSpace}
+          onUpdateSpace={handleUpdateSpace}
+          onDeleteSpace={handleDeleteSpace}
         />
       )}
     </View>

@@ -185,7 +185,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[6px] grid place-items-start justify-center pt-[14vh]"
+      className="fixed inset-0 z-50 bg-[var(--overlay)] grid place-items-start justify-center pt-[14vh]"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -197,7 +197,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         aria-modal="true"
         aria-label="Command palette"
         onKeyDown={handleKeyDown}
-        className="w-[min(560px,92vw)] bg-notebook-solid border border-notebook-line rounded-[18px] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.5)] overflow-hidden backdrop-blur-[26px]"
+        className="w-[min(560px,92vw)] bg-[var(--surface)] border border-[var(--border)] rounded-[20px] shadow-[var(--shadow-dialog)] overflow-hidden"
       >
         <input
           ref={inputRef}
@@ -205,12 +205,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search notes or run a command"
-          className="w-full border-0 border-b border-notebook-line bg-transparent px-5 py-4 text-[17px] text-notebook-ink placeholder:text-notebook-muted outline-none focus:outline-none"
+          className="w-full border-0 border-b border-[var(--divider)] bg-transparent px-5 py-4 text-[17px] text-[var(--ink)] placeholder:text-[var(--muted)] outline-none focus:outline-none"
         />
 
         <ul className="list-none m-0 p-1.5 max-h-[60vh] overflow-y-auto">
           {items.length === 0 ? (
-            <li className="px-3 py-4 text-sm text-notebook-muted text-center">
+            <li className="px-3 py-4 text-sm text-[var(--muted)] text-center">
               No matching notes or commands
             </li>
           ) : (
@@ -222,16 +222,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     type="button"
                     onClick={item.action}
                     onMouseEnter={() => setActiveIndex(idx)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-left text-sm text-notebook-ink transition ${
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-left text-sm text-[var(--ink)] transition ${
                       isActive
-                        ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
-                        : 'hover:bg-[var(--soft)]'
+                        ? 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
+                        : 'hover:bg-[var(--subtle)]'
                     }`}
                   >
-                    <span className="text-notebook-muted">{item.icon}</span>
+                    <span className={isActive ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}>{item.icon}</span>
                     <span className="truncate">{item.label}</span>
                     {item.badge && (
-                      <small className="ml-auto text-xs opacity-60 shrink-0">
+                      <small className="ml-auto text-xs text-[var(--muted)] shrink-0">
                         {item.badge}
                       </small>
                     )}

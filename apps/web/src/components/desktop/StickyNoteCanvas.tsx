@@ -17,6 +17,7 @@ import {
 import { Check, CheckSquare, ChevronRight, Image as ImageIcon, ListTodo, Loader2, Table, Type } from 'lucide-react';
 import { ApiClient } from '../../api/client';
 import { useConfirmDialog } from '../../context/ConfirmContext';
+import { useTheme } from '../../context/ThemeContext';
 import { FormattingBar } from '../editor/FormattingBar';
 import { NoteActionsMenu } from '../editor/NoteActionsMenu';
 import { SlashCommandOption } from '../editor/SlashCommandMenu';
@@ -134,13 +135,13 @@ const StickyToggleCard: React.FC<StickyToggleCardProps> = ({
   const children = Array.isArray(content.children) ? content.children : [];
 
   return (
-    <div className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 my-1">
+    <div className="w-full rounded-xl border border-[var(--border)] bg-[var(--sticky-surface,var(--subtle))] px-2.5 py-2 my-1">
       <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => onChange({ ...content, isOpen: !isOpen })}
           aria-label={isOpen ? 'Collapse section' : 'Expand section'}
-          className="p-0.5 rounded text-zinc-400 hover:text-white transition"
+          className="p-0.5 rounded text-[var(--muted)] hover:text-[var(--ink)] transition"
         >
           <ChevronRight
             className={`w-3.5 h-3.5 transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`}
@@ -152,11 +153,11 @@ const StickyToggleCard: React.FC<StickyToggleCardProps> = ({
           readOnly={readOnly}
           placeholder="Toggle section..."
           onChange={(e) => onChange({ ...content, title: e.target.value })}
-          className="flex-1 min-w-0 bg-transparent border-none text-[13px] font-semibold text-white placeholder:text-zinc-500 focus:outline-none"
+          className="flex-1 min-w-0 bg-transparent border-none text-[13px] font-semibold text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
         />
       </div>
       {isOpen && children.length > 0 && (
-        <div className="pl-4 mt-1.5 space-y-1.5 border-l border-white/[0.1]">
+        <div className="pl-4 mt-1.5 space-y-1.5 border-l border-[var(--border)]">
           {children.map((child) => (
             <div key={child.id}>
               {renderNested(child, (nextChildContent) => {
@@ -195,6 +196,7 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
 }) => {
   const formatting = useFormatting();
   const { confirm, confirmDialogElement } = useConfirmDialog();
+  const { isDark, getNotePalette } = useTheme();
 
   const [note, setNote] = useState<NoteDto>(initialNote);
   const [blocks, setBlocks] = useState<BlockDto[]>(() =>
@@ -219,8 +221,8 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
   const isOwner = !note.accessLevel || note.accessLevel === 'owner';
   const isViewOnly = note.accessLevel === 'view';
   const dailyIsoDate = parseDailyNoteTitle(note.title);
-  const isColoredNote = Boolean(note.color && note.color !== 'default' && note.color !== '#ffffff');
-  const accentHex = isColoredNote ? note.color : '#38bdf8';
+  const notePalette = getNotePalette(note.color, isDark);
+  const isColoredNote = notePalette.key !== 'none';
 
   useEffect(() => {
     mountedRef.current = true;
@@ -619,7 +621,7 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
 
     if (type === 'image') {
       return (
-        <div className="my-1 rounded-xl overflow-hidden border border-white/[0.08]">
+        <div className="my-1 rounded-xl overflow-hidden border border-[var(--border)]">
           <ImageBlock
             content={{
               url: typeof parsed['url'] === 'string' ? parsed['url'] : '',
@@ -697,37 +699,21 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
       data-testid="block-editor-modal-dialog"
       style={
         {
-          '--note-modal-bg': '#0b0d14',
-          '--sticky-accent': accentHex,
+          '--note-modal-bg': notePalette.bg,
+          '--sticky-bg': notePalette.bg,
+          '--sticky-border': notePalette.border,
+          '--sticky-surface': notePalette.surface,
+          '--sticky-muted': notePalette.muted,
+          '--sticky-accent': 'var(--accent)',
+          backgroundColor: notePalette.bg,
+          border: `1px solid ${notePalette.border}`,
+          boxShadow: 'var(--shadow-dialog)',
         } as React.CSSProperties
       }
-      className={`dark sticky-obsidian-shell relative w-full h-full flex flex-col overflow-hidden ${
+      className={`relative w-full h-full flex flex-col overflow-hidden text-[var(--ink)] ${
         isStickyMaximized ? 'rounded-none' : 'rounded-[20px]'
       }`}
     >
-      {/* Top note-color accent hairline */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] z-30"
-        style={{
-          background: `linear-gradient(90deg, transparent, ${accentHex}d0, transparent)`,
-        }}
-      />
-      {/* Ambient note-color glass wash */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: `radial-gradient(380px 180px at 14% 0%, color-mix(in srgb, ${accentHex} 22%, transparent), transparent 72%), radial-gradient(320px 180px at 88% 100%, color-mix(in srgb, ${accentHex} 12%, transparent), transparent 74%)`,
-        }}
-      />
-      {/* Crisp 1px specular rim */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[inherit] z-30"
-        style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.13)' }}
-      />
-
       {/* 1:1 Un-scaled Draggable Title Header */}
       <div
         data-testid="note-editor-header"
@@ -739,15 +725,16 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
           }
           onToggleMaximize();
         }}
-        className="relative z-20 flex h-[42px] shrink-0 items-center justify-between border-b border-white/[0.08] px-3 select-none cursor-grab active:cursor-grabbing"
+        style={{ borderBottomColor: notePalette.border }}
+        className="relative z-20 flex h-[42px] shrink-0 items-center justify-between border-b px-3 select-none cursor-grab active:cursor-grabbing"
       >
         <div className="flex items-center flex-1 min-w-0 mr-2 gap-2">
           <span
             data-testid="sticky-header-color-dot"
-            className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
+            className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border"
             style={{
-              backgroundColor: accentHex,
-              boxShadow: `0 0 8px ${accentHex}85`,
+              backgroundColor: isColoredNote ? notePalette.muted : 'var(--accent)',
+              borderColor: notePalette.border,
             }}
             aria-hidden="true"
           />
@@ -762,7 +749,7 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
             onChange={(e) => {
               if (!isViewOnly) handleTitleChange(e.target.value);
             }}
-            className="w-auto max-w-[52%] min-w-[56px] bg-transparent border-none text-[13px] font-semibold text-white placeholder:text-white/40 focus:outline-none truncate cursor-text"
+            className="w-auto max-w-[52%] min-w-[56px] bg-transparent border-none text-[13px] font-semibold text-[var(--ink)] placeholder:text-[var(--sticky-muted)] focus:outline-none truncate cursor-text"
           />
         </div>
 
@@ -814,6 +801,10 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
           style={
             {
               '--sticky-scale': stickyScale.toFixed(2),
+              '--subtle': notePalette.surface,
+              '--border': notePalette.border,
+              '--divider': notePalette.border,
+              '--muted': notePalette.muted,
               zoom: stickyScale.toFixed(2),
               width: `${(100 / stickyScale).toFixed(4)}%`,
               height: `${(100 / stickyScale).toFixed(4)}%`,
@@ -843,11 +834,17 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
               <article className="paper relative flex-1 flex flex-col">
                 {!isOwner && (
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-medium text-white/90">
+                    <span
+                      className="inline-flex items-center rounded-full border px-2.5 py-0.5 font-medium text-[var(--ink)]"
+                      style={{
+                        backgroundColor: notePalette.surface,
+                        borderColor: notePalette.border,
+                      }}
+                    >
                       {isViewOnly ? 'View only' : 'Can edit'}
                     </span>
                     {(note.ownerName || note.ownerEmail) && (
-                      <span className="text-white/60">
+                      <span className="text-[var(--sticky-muted)]">
                         Shared by {note.ownerName || note.ownerEmail}
                       </span>
                     )}
@@ -880,7 +877,7 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleAddBlock('text')}
-                      className="w-full text-left py-2 text-[13.5px] text-zinc-500 hover:text-zinc-300 transition"
+                      className="w-full text-left py-2 text-[13.5px] text-[var(--sticky-muted)] hover:text-[var(--ink)] transition"
                     >
                       Click to write a quick note, or type / for blocks...
                     </button>
@@ -914,7 +911,11 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
       {!isViewOnly && (
         <div
           data-testid="editor-toolbar"
-          className="relative z-20 flex h-8 shrink-0 items-center justify-between border-t border-white/[0.08] bg-white/[0.025] px-2.5 text-[11px] text-zinc-400"
+          style={{
+            borderTopColor: notePalette.border,
+            backgroundColor: notePalette.surface,
+          }}
+          className="relative z-20 flex h-8 shrink-0 items-center justify-between border-t px-2.5 text-[11px] text-[var(--sticky-muted)]"
         >
           <div className="flex items-center gap-0.5">
             <button
@@ -922,57 +923,57 @@ const StickyNoteCanvasInner: React.FC<StickyNoteCanvasProps> = ({
               aria-label="Add text block"
               title="Add note text"
               onClick={() => void handleAddBlock('text')}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-white/[0.08] hover:text-white transition"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[var(--sticky-muted)] hover:bg-[var(--sticky-bg)] hover:text-[var(--ink)] transition"
             >
-              <Type className="w-3 h-3" style={{ color: accentHex }} />
+              <Type className="w-3 h-3 text-[var(--accent)]" />
             </button>
             <button
               type="button"
               aria-label="Add to-do list"
               title="Add checklist"
               onClick={() => void handleAddBlock('checklist')}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-white/[0.08] hover:text-white transition"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[var(--sticky-muted)] hover:bg-[var(--sticky-bg)] hover:text-[var(--ink)] transition"
             >
-              <CheckSquare className="w-3 h-3" style={{ color: accentHex }} />
+              <CheckSquare className="w-3 h-3 text-[var(--accent)]" />
             </button>
             <button
               type="button"
               aria-label="Add table"
               title="Add table"
               onClick={() => void handleAddBlock('table')}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-white/[0.08] hover:text-white transition"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[var(--sticky-muted)] hover:bg-[var(--sticky-bg)] hover:text-[var(--ink)] transition"
             >
-              <Table className="w-3 h-3" style={{ color: accentHex }} />
+              <Table className="w-3 h-3 text-[var(--accent)]" />
             </button>
             <button
               type="button"
               aria-label="Add task list"
               title="Add task list"
               onClick={() => void handleAddBlock('task_table')}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-white/[0.08] hover:text-white transition"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[var(--sticky-muted)] hover:bg-[var(--sticky-bg)] hover:text-[var(--ink)] transition"
             >
-              <ListTodo className="w-3 h-3" style={{ color: accentHex }} />
+              <ListTodo className="w-3 h-3 text-[var(--accent)]" />
             </button>
             <button
               type="button"
               aria-label="Add image"
               title="Add image"
               onClick={() => void handleAddBlock('image')}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-white/[0.08] hover:text-white transition"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[var(--sticky-muted)] hover:bg-[var(--sticky-bg)] hover:text-[var(--ink)] transition"
             >
-              <ImageIcon className="w-3 h-3" style={{ color: accentHex }} />
+              <ImageIcon className="w-3 h-3 text-[var(--accent)]" />
             </button>
           </div>
 
           <div data-testid="save-status-indicator" className="flex items-center gap-1 text-[10.5px]">
             {isSaving ? (
               <>
-                <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                <Loader2 className="w-2.5 h-2.5 animate-spin text-[var(--accent)]" />
                 <span>Saving…</span>
               </>
             ) : lastSaved ? (
               <>
-                <Check className="w-2.5 h-2.5 text-emerald-400" />
+                <Check className="w-2.5 h-2.5 text-[var(--accent)]" />
                 <span>Saved</span>
               </>
             ) : (

@@ -175,7 +175,7 @@ export const Avatar: React.FC<AvatarProps> = ({
       <img
         src={trimmedAvatar}
         alt={username || 'Avatar'}
-        className={`rounded-full object-cover border border-stone-300 dark:border-stone-600 shadow-sm shrink-0 ${sizeClass} ${className}`.trim()}
+        className={`rounded-full object-cover border border-[var(--border)] shrink-0 ${sizeClass} ${className}`.trim()}
       />
     );
   }
@@ -183,7 +183,7 @@ export const Avatar: React.FC<AvatarProps> = ({
   const initial = (username?.trim().charAt(0) || 'U').toUpperCase();
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-full bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-300 font-bold uppercase shrink-0 ${sizeClass} ${className}`.trim()}
+      className={`inline-flex items-center justify-center rounded-full bg-[var(--subtle)] border border-[var(--border)] text-[var(--ink)] font-bold uppercase shrink-0 ${sizeClass} ${className}`.trim()}
     >
       {initial}
     </span>

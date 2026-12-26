@@ -100,7 +100,7 @@ describe('CalendarFilterBar', () => {
     expect(screen.getByText('Prepare demo')).toBeInTheDocument();
 
     const checkbox = screen.getByRole('checkbox', { name: /prepare demo/i });
-    expect(checkbox.className).toContain('rounded-full');
+    expect(checkbox.className).toContain('rounded-[5px]');
     fireEvent.click(checkbox);
     expect(onToggleTask).toHaveBeenCalledWith(sampleTasks[0]);
 

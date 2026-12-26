@@ -12,6 +12,12 @@ import {
   type DesktopPillConfig,
 } from "./pillConfig";
 import {
+  loadThemeConfig,
+  sanitizeThemeConfig,
+  saveThemeConfig,
+  type DesktopThemeConfig,
+} from "./themeConfig";
+import {
   computeEdgeTriggerRect,
   computeExpandedIslandRect,
   computeFixedPillWindowFrame,
@@ -481,8 +487,8 @@ function startLocalServer(
   throw new Error("Failed to bind local NoteBook desktop server on localhost");
 }
 
-function resolvePillConfigPath(): string {
-  const bundledPath = path.join(RESOURCES_FOLDER, "..", "desktop-pill-config.json");
+function resolveDesktopConfigPath(filename: string): string {
+  const bundledPath = path.join(RESOURCES_FOLDER, "..", filename);
   const bundledDir = path.dirname(bundledPath);
   try {
     if (existsSync(bundledPath)) {
@@ -502,7 +508,7 @@ function resolvePillConfigPath(): string {
       : process.platform === "darwin"
         ? path.join(os.homedir(), "Library", "Application Support")
         : process.env["XDG_CONFIG_HOME"] || path.join(os.homedir(), ".config");
-  return path.join(userDataBase, "NoteBook", "desktop-pill-config.json");
+  return path.join(userDataBase, "NoteBook", filename);
 }
 
 function getWorkArea(): Rect {
@@ -572,8 +578,10 @@ if (process.platform === "darwin") {
   ]);
 }
 
-const pillConfigPath = resolvePillConfigPath();
+const pillConfigPath = resolveDesktopConfigPath("desktop-pill-config.json");
+const themeConfigPath = resolveDesktopConfigPath("desktop-theme-config.json");
 let pillConfig = loadPillConfig(pillConfigPath);
+let themeConfig = loadThemeConfig(themeConfigPath);
 let pillExpanded = false;
 
 const stickyWindows = new Map<
@@ -906,6 +914,27 @@ const handleDesktopRequest: DesktopRequestHandler = async (req, url) => {
         Connection: "keep-alive",
       },
     });
+  }
+
+  if (method === "GET" && pathname === "/__desktop/theme") {
+    return Response.json(themeConfig);
+  }
+
+  if (method === "PUT" && pathname === "/__desktop/theme") {
+    const body = await readJsonBody(req);
+    if (!body) {
+      return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+    const sourceId = typeof body["sourceId"] === "string" ? body["sourceId"] : undefined;
+    themeConfig = sanitizeThemeConfig(body as Partial<DesktopThemeConfig>, themeConfig);
+    saveThemeConfig(themeConfigPath, themeConfig);
+    broadcastDesktopEvent({
+      type: "theme-updated",
+      theme: themeConfig.theme,
+      accent: themeConfig.accent,
+      sourceId,
+    });
+    return Response.json(themeConfig);
   }
 
   if (method === "GET" && pathname === "/__desktop/pill-config") {

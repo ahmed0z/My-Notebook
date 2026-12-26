@@ -76,10 +76,10 @@ describe('ChecklistBlock (Web)', () => {
     expect(checkboxes[0].className).toContain('border');
     expect(checkboxes[0].className).toContain('bg-transparent');
 
-    // Checkbox 2 (checked): aria-checked="true", circular, yellow accent background, contains checkmark
+    // Checkbox 2 (checked): aria-checked="true", circular, accent background, contains checkmark
     expect(checkboxes[1]).toHaveAttribute('aria-checked', 'true');
     expect(checkboxes[1].className).toContain('rounded-full');
-    expect(checkboxes[1].className).toContain('bg-[var(--yellow)]');
+    expect(checkboxes[1].className).toContain('bg-[var(--accent)]');
     expect(checkboxes[1].querySelector('svg')).toBeInTheDocument();
   });
 
@@ -206,8 +206,8 @@ describe('ChecklistBlock (Web)', () => {
     const spans = Array.from(itemEditable.querySelectorAll('span'));
     expect(spans.map((s) => s.textContent)).toEqual(['Buy', ' ', 'milk']);
     expect(spans[0].style.fontWeight).toBe('700');
-    expect(spans[0].style.color).toBe('rgb(220, 38, 38)');
-    expect(spans[0].style.backgroundColor).toBe('rgb(254, 243, 199)');
+    expect(spans[0].style.color).toBe('rgb(192, 57, 43)');
+    expect(spans[0].style.backgroundColor).toBe('rgb(248, 231, 181)');
     expect(spans[2].style.fontStyle).toBe('italic');
     expect(spans[2].style.fontSize).toBe('18px');
   });

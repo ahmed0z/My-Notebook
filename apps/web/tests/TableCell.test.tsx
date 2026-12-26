@@ -530,11 +530,11 @@ describe('TableCell', () => {
     expect(spans[0].style.fontWeight).toBe('700');
     expect(spans[0].style.fontStyle).toBe('italic');
     expect(spans[0].style.textDecoration).toContain('underline');
-    expect(spans[0].style.color).toBe('rgb(220, 38, 38)');
-    expect(spans[0].style.backgroundColor).toBe('rgb(254, 243, 199)');
+    expect(spans[0].style.color).toBe('rgb(192, 57, 43)');
+    expect(spans[0].style.backgroundColor).toBe('rgb(248, 231, 181)');
     expect(spans[2].style.fontSize).toBe('18px');
     expect(spans[4].style.fontSize).toBe('12px');
-    expect(spans[4].style.color).toBe('rgb(37, 99, 235)');
+    expect(spans[4].style.color).toBe('rgb(32, 81, 125)');
     unmount();
 
     localStorage.setItem(THEME_STORAGE_KEY, 'dark');
@@ -555,8 +555,8 @@ describe('TableCell', () => {
 
     const darkCell = getEditableCell(darkContainer);
     const darkSpans = Array.from(darkCell.querySelectorAll('span'));
-    expect(darkSpans[0].style.color).toBe('rgb(248, 113, 113)');
-    expect(darkSpans[0].style.backgroundColor).toBe('rgb(113, 63, 18)');
+    expect(darkSpans[0].style.color).toBe('rgb(255, 138, 128)');
+    expect(darkSpans[0].style.backgroundColor).toBe('rgb(69, 54, 13)');
     expect(darkSpans[2].style.fontSize).toBe('15px');
     expect(darkSpans[4].style.fontSize).toBe('10px');
   });

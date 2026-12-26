@@ -24,14 +24,15 @@ interface ColorPickerProps {
 }
 
 export const ColorPicker: React.FC<ColorPickerProps> = ({ currentColor, onSelectColor }) => {
-  const { isDark, getNoteCardColor } = useTheme();
-  const normalizedCurrent = (currentColor || '#ffffff').toLowerCase();
+  const { isDark, getNotePalette } = useTheme();
+  const rawCurrent = (currentColor || '#ffffff').trim().toLowerCase();
+  const normalizedCurrent = rawCurrent === '#fff' ? '#ffffff' : rawCurrent;
 
   return (
-    <div className="glass flex flex-row flex-nowrap items-center gap-2 px-3 py-2 bg-notebook-panel rounded-[18px] shadow-[var(--shadow)] border border-notebook-line z-50 overflow-x-auto whitespace-nowrap custom-scrollbar max-w-[92vw] sm:max-w-none">
+    <div className="flex flex-row flex-nowrap items-center gap-2 px-3 py-2 bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-menu)] rounded-[18px] z-50 overflow-x-auto whitespace-nowrap custom-scrollbar max-w-[calc(100vw-24px)]">
       {KEEP_COLORS.map((c) => {
         const isSelected = normalizedCurrent === c.hex.toLowerCase();
-        const swatchBg = getNoteCardColor(c.hex, isDark);
+        const palette = getNotePalette(c.hex, isDark);
 
         return (
           <button
@@ -46,16 +47,17 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({ currentColor, onSelect
             }}
             className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center transition-transform hover:scale-110 ${
               isSelected
-                ? 'ring-2 ring-notebook-focus ring-offset-2 ring-offset-[var(--solid)] border border-transparent'
-                : 'border border-notebook-line hover:border-notebook-ink/40'
+                ? 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--surface)]'
+                : ''
             }`}
-            style={{ backgroundColor: swatchBg }}
+            style={{
+              backgroundColor: palette.bg,
+              border: `1px solid ${palette.border}`,
+            }}
           >
             {isSelected && (
               <Check
-                className={`w-3.5 h-3.5 stroke-[2.5] ${
-                  isDark ? 'text-stone-100' : 'text-stone-800'
-                }`}
+                className="w-3.5 h-3.5 stroke-[2.5] text-[var(--ink)]"
                 aria-hidden="true"
               />
             )}

@@ -690,8 +690,8 @@ export const TableCell = forwardRef<TableCellHandle, TableCellProps>(({
   const baseClassName =
     'w-full outline-none focus:outline-none select-text cursor-text whitespace-pre-wrap break-words';
   const variantClassName = isHeaderCell
-    ? 'font-semibold text-xs text-stone-700 dark:text-stone-200'
-    : 'text-sm text-stone-800 dark:text-stone-100';
+    ? 'font-semibold text-xs text-[var(--ink)]'
+    : 'text-sm text-[var(--ink)]';
   const combinedClassName = className
     ? `${baseClassName} ${variantClassName} ${className}`
     : `${baseClassName} ${variantClassName} px-2.5 py-1.5 min-h-[1.75rem]`;

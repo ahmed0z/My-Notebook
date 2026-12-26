@@ -53,15 +53,34 @@ vi.mock('../src/context/ThemeContext', () => ({
   useTheme: () => ({
     isDark: false,
     colors: {
-      background: '#fafaf9',
+      background: '#f0f4f8',
+      sidebar: '#e9eef3',
       surface: '#ffffff',
       card: '#ffffff',
-      text: '#1c1917',
-      textSecondary: '#44403c',
-      textMuted: '#78716c',
-      border: '#e7e5e4',
+      subtle: '#e8ecf1',
+      text: '#2d3142',
+      textSecondary: '#4f5d75',
+      textMuted: '#4f5d75',
+      border: '#d8dee6',
+      divider: '#e6ebf1',
+      inputBg: '#ffffff',
+      inverse: '#2d3142',
+      onInverse: '#f5f6f8',
+      accent: '#cc5f2d',
+      accentInk: '#a44004',
+      accentText: '#ffffff',
+      checkMark: '#ffffff',
+      danger: '#c0392b',
+      onDanger: '#ffffff',
     },
     getNoteCardColor: () => '#ffffff',
+    getNotePalette: () => ({
+      key: 'none',
+      bg: '#ffffff',
+      border: '#d8dfe6',
+      muted: '#4f5d75',
+      surface: '#f0f4f7',
+    }),
   }),
 }));
 
@@ -243,5 +262,28 @@ describe('ArchiveScreen (Mobile)', () => {
 
     await unarchiveBtn.props.onPress();
     expect(MobileApiClient.updateNote).toHaveBeenCalledWith('archived-1', { isArchived: false });
+  });
+
+  it('uses Anchor tokens for container, Playfair header title, and empty state', () => {
+    stateStore = [[], false, false];
+    const element = renderArchiveScreen({
+      onBack: vi.fn(),
+      onSelectNote: vi.fn(),
+    });
+
+    const flatten = (style: any): Record<string, any> =>
+      Array.isArray(style) ? Object.assign({}, ...style.filter(Boolean).map(flatten)) : style || {};
+
+    expect(flatten((element as any).props.style).backgroundColor).toBe('#f0f4f8');
+
+    const titleNode = findElements(
+      element,
+      (el) => el.type === 'Text' && el.props?.children === 'Archive'
+    )[0];
+    expect(titleNode).toBeDefined();
+    expect(flatten(titleNode.props.style)).toMatchObject({
+      color: '#2d3142',
+      fontFamily: 'PlayfairDisplay_700Bold',
+    });
   });
 });

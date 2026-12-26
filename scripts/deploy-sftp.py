@@ -19,10 +19,18 @@ def load_env_file(filepath):
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 load_env_file(os.path.join(ROOT_DIR, ".env.production"))
 
-HOST = os.environ.get("MONSTERASP_HOST", "site108609.siteasp.net")
+HOST = os.environ.get("MONSTERASP_HOST", "")
 PORT = int(os.environ.get("MONSTERASP_PORT", "22"))
-USER = os.environ.get("MONSTERASP_USER", "site108609")
-PASS = os.environ.get("MONSTERASP_PASS", "6h?A_Ec5g8D#")
+USER = os.environ.get("MONSTERASP_USER", "")
+PASS = os.environ.get("MONSTERASP_PASS", "")
+
+if not HOST or not USER or not PASS:
+    print(
+        "Missing SFTP credentials. Set MONSTERASP_HOST, MONSTERASP_USER, and MONSTERASP_PASS "
+        "in environment variables or .env.production.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
 LOCAL_DIR = os.environ.get("MONSTERASP_LOCAL_DIR", os.path.join(ROOT_DIR, "publish-anycpu"))
 REMOTE_BASE = os.environ.get("MONSTERASP_REMOTE_BASE", "wwwroot")
 

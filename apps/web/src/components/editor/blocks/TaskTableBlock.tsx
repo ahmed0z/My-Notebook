@@ -745,15 +745,15 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
       }}
       className={`w-[22px] h-[22px] rounded-full border-[1.5px] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
         checked
-          ? 'bg-[var(--yellow)] border-[var(--yellow)]'
+          ? 'bg-[var(--accent)] border-[var(--accent)]'
           : highlightTone === 'red'
             ? 'border-red-500 dark:border-red-400 bg-transparent hover:border-red-600 dark:hover:border-red-300'
             : highlightTone === 'blue'
               ? 'border-notebook-accent bg-transparent hover:border-[var(--accent)]'
-              : 'border-stone-600 dark:border-stone-400 bg-transparent hover:border-[var(--accent)]'
+              : 'border-[var(--field-line)] bg-transparent hover:border-[var(--accent)]'
       }`}
     >
-      {checked && <Check className="w-3 h-3 text-[#1c1c1e]" strokeWidth={3} />}
+      {checked && <Check className="w-3 h-3 text-[var(--check-mark)]" strokeWidth={3} />}
     </button>
   );
 
@@ -830,7 +830,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                 : { type: 'options', top: pos.top, left: pos.left },
                             );
                           }}
-                          className="p-1 rounded text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                          className="p-1 rounded text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] transition-colors"
                         >
                           <SlidersHorizontal className="w-3 h-3" />
                         </button>
@@ -901,7 +901,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                     : { type: 'col', index: colIndex, top: pos.top, left: pos.left },
                                 );
                               }}
-                              className={`group/col-handle absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+                              className={`group/col-handle absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] cursor-grab active:cursor-grabbing transition-all duration-150 ${
                                 activeMenu?.type === 'col' && activeMenu.index === colIndex
                                   ? 'h-3 w-4 rounded-[3px] opacity-100'
                                   : 'h-1.5 w-3 hover:h-3 hover:w-4 hover:rounded-[3px] opacity-100'
@@ -957,7 +957,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                     <th
                       scope="col"
                       style={{ width: `${dueDateWidth}px` }}
-                      className={`relative w-[124px] whitespace-nowrap px-2.5 py-2 text-center text-xs font-semibold text-notebook-ink ${HEADER_BG_CLASS} border-b border-stone-200/90 dark:border-notebook-line rounded-tr-[9px]`}
+                      className={`relative w-[124px] whitespace-nowrap px-2.5 py-2 text-center text-xs font-semibold text-[var(--ink)] ${HEADER_BG_CLASS} border-b border-[var(--border)] rounded-tr-[9px]`}
                     >
                       Due Date
                       <div
@@ -1049,7 +1049,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
 
                         <td
                           style={{ width: `${dueDateWidth}px` }}
-                          className={`w-[124px] px-2.5 py-1.5 align-middle border-b border-stone-200/90 dark:border-notebook-line ${
+                          className={`w-[124px] px-2.5 py-1.5 align-middle border-b border-[var(--border)] ${
                             highlightTone === 'red'
                               ? 'bg-red-500/5'
                               : highlightTone === 'blue'
@@ -1171,7 +1171,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                                     : { type: 'row', index: rowIndex, top: pos.top, left: pos.left },
                                 );
                               }}
-                              className={`group/row-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+                              className={`group/row-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] cursor-grab active:cursor-grabbing transition-all duration-150 ${
                                 activeMenu?.type === 'row' && activeMenu.index === rowIndex
                                   ? 'w-3 h-4 rounded-[3px] opacity-100'
                                   : 'w-1.5 h-3 hover:w-3 hover:h-4 hover:rounded-[3px] opacity-100'
@@ -1249,7 +1249,7 @@ export const TaskTableBlock: React.FC<TaskTableBlockProps> = ({
                           className={`w-[124px] whitespace-nowrap px-2.5 py-1.5 align-middle ${
                             isLastRow
                               ? 'border-b-0 rounded-br-[9px]'
-                              : 'border-b border-stone-200/90 dark:border-notebook-line'
+                              : 'border-b border-[var(--border)]'
                           } ${
                             highlightTone === 'red'
                               ? 'bg-red-500/5'

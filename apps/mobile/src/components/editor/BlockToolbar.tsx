@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { MobileFocusableTouchable as TouchableOpacity } from '../MobileFocusable';
-import { BlockType } from '@notebook/shared';
+import { ANCHOR_RADII, BlockType } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
+import { fontFamilies } from '../../theme/fonts';
 
 export interface BlockToolbarProps {
   onAddBlock: (type: BlockType) => void;
@@ -18,26 +19,29 @@ export const BlockToolbar: React.FC<BlockToolbarProps> = ({
   onRetrySync,
 }) => {
   const { isDark, colors } = useTheme();
+  const chipBg = colors.subtle ?? colors.inputBg;
+  const dividerColor = colors.divider ?? colors.border;
+  const warnText = colors.warnText ?? (isDark ? '#fcd49a' : '#8a4b08');
 
   return (
-    <View style={[styles.container, { borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
+    <View style={[styles.container, { borderBottomColor: dividerColor }]}>
       <View style={styles.buttons}>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('text')}>
+        <TouchableOpacity style={[styles.btn, { backgroundColor: chipBg, borderColor: colors.border }]} onPress={() => onAddBlock('text')}>
           <Text style={[styles.btnText, { color: colors.text }]}>+ Text</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('checklist')}>
+        <TouchableOpacity style={[styles.btn, { backgroundColor: chipBg, borderColor: colors.border }]} onPress={() => onAddBlock('checklist')}>
           <Text style={[styles.btnText, { color: colors.text }]}>+ To-Do</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('table')}>
+        <TouchableOpacity style={[styles.btn, { backgroundColor: chipBg, borderColor: colors.border }]} onPress={() => onAddBlock('table')}>
           <Text style={[styles.btnText, { color: colors.text }]}>+ Table</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('image')}>
+        <TouchableOpacity style={[styles.btn, { backgroundColor: chipBg, borderColor: colors.border }]} onPress={() => onAddBlock('image')}>
           <Text style={[styles.btnText, { color: colors.text }]}>+ Image</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('toggle')}>
+        <TouchableOpacity style={[styles.btn, { backgroundColor: chipBg, borderColor: colors.border }]} onPress={() => onAddBlock('toggle')}>
           <Text style={[styles.btnText, { color: colors.text }]}>+ Toggle</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.inputBg }]} onPress={() => onAddBlock('columns')}>
+        <TouchableOpacity style={[styles.btn, { backgroundColor: chipBg, borderColor: colors.border }]} onPress={() => onAddBlock('columns')}>
           <Text style={[styles.btnText, { color: colors.text }]}>+ 2-Col</Text>
         </TouchableOpacity>
       </View>
@@ -51,9 +55,9 @@ export const BlockToolbar: React.FC<BlockToolbarProps> = ({
           accessibilityRole="button"
           accessibilityLabel="Sync failed, retry"
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          style={styles.retryBtn}
+          style={[styles.retryBtn, { backgroundColor: colors.warnFill }]}
         >
-          <Text style={[styles.retryText, { color: isDark ? '#fbbf24' : '#d97706' }]}>
+          <Text style={[styles.retryText, { color: warnText }]}>
             Sync failed · Retry
           </Text>
         </TouchableOpacity>
@@ -71,7 +75,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.06)',
     marginBottom: 10,
   },
   buttons: {
@@ -82,27 +85,26 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   btn: {
-    backgroundColor: '#f5f5f4',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 8,
+    borderRadius: ANCHOR_RADII.sm,
+    borderWidth: 1,
   },
   btnText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 12,
-    fontWeight: '600',
-    color: '#1c1917',
   },
   statusText: {
+    fontFamily: fontFamilies.sans,
     fontSize: 11,
-    color: '#a8a29e',
   },
   retryBtn: {
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: ANCHOR_RADII.xs,
   },
   retryText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 11,
-    fontWeight: '600',
   },
 });

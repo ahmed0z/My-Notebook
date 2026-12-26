@@ -122,12 +122,12 @@ describe('TextBlock (Web Rich ContentEditable)', () => {
     expect(spans[0].style.fontWeight).toBe('700');
     expect(spans[0].style.fontStyle).toBe('italic');
     expect(spans[0].style.textDecoration).toContain('underline');
-    expect(spans[0].style.color).toBe('rgb(220, 38, 38)');
-    expect(spans[0].style.backgroundColor).toBe('rgb(254, 243, 199)');
+    expect(spans[0].style.color).toBe('rgb(192, 57, 43)');
+    expect(spans[0].style.backgroundColor).toBe('rgb(248, 231, 181)');
 
     expect(spans[2].style.fontSize).toBe('20px');
     expect(spans[4].style.fontSize).toBe('14px');
-    expect(spans[4].style.color).toBe('rgb(37, 99, 235)');
+    expect(spans[4].style.color).toBe('rgb(32, 81, 125)');
     unmount();
 
     localStorage.setItem(THEME_STORAGE_KEY, 'dark');
@@ -139,8 +139,8 @@ describe('TextBlock (Web Rich ContentEditable)', () => {
 
     const darkEditable = screen.getByRole('textbox', { name: 'Text block content' });
     const darkFirst = darkEditable.querySelectorAll('span')[0] as HTMLElement;
-    expect(darkFirst.style.color).toBe('rgb(248, 113, 113)');
-    expect(darkFirst.style.backgroundColor).toBe('rgb(113, 63, 18)');
+    expect(darkFirst.style.color).toBe('rgb(255, 138, 128)');
+    expect(darkFirst.style.backgroundColor).toBe('rgb(69, 54, 13)');
   });
 
   it('applies formatting to a selected range via FormattingProvider and reflects mixed state', () => {

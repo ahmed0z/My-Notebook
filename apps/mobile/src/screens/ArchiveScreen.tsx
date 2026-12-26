@@ -7,11 +7,12 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
-import { NoteDto } from '@notebook/shared';
+import { ANCHOR_RADII, NoteDto } from '@notebook/shared';
 import { MobileApiClient } from '../api/mobileClient';
 import { MobileNoteCard } from '../components/MobileNoteCard';
 import { MobileFocusableTouchable } from '../components/MobileFocusable';
 import { useTheme } from '../context/ThemeContext';
+import { fontFamilies } from '../theme/fonts';
 
 export interface ArchiveScreenProps {
   onBack: () => void;
@@ -141,7 +142,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                 { backgroundColor: colors.surface, borderColor: colors.border },
               ]}
             >
-              <View style={[styles.emptyIconWrap, { backgroundColor: colors.inputBg }]}>
+              <View style={[styles.emptyIconWrap, { backgroundColor: colors.subtle ?? colors.inputBg }]}>
                 <Text style={styles.emptyIcon}>📦</Text>
               </View>
               <Text style={[styles.emptyText, { color: colors.textMuted }]}>
@@ -173,16 +174,21 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   headerBtn: {
-    padding: 6,
+    minWidth: 44,
+    minHeight: 44,
+    padding: 8,
+    borderRadius: ANCHOR_RADII.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerBtnText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 20,
-    fontWeight: 'bold',
   },
   title: {
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '700',
+    fontFamily: fontFamilies.serifBold,
+    fontSize: 28,
+    lineHeight: 34,
   },
   listContent: {
     paddingHorizontal: 20,
@@ -197,14 +203,14 @@ const styles = StyleSheet.create({
     marginTop: 28,
     padding: 24,
     borderWidth: 1,
-    borderRadius: 22,
+    borderRadius: ANCHOR_RADII.note,
     alignItems: 'center',
     gap: 12,
   },
   emptyIconWrap: {
     width: 64,
     height: 64,
-    borderRadius: 22,
+    borderRadius: ANCHOR_RADII.note,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -212,8 +218,8 @@ const styles = StyleSheet.create({
     fontSize: 30,
   },
   emptyText: {
+    fontFamily: fontFamilies.sansMedium,
     fontSize: 15,
     lineHeight: 22,
-    fontWeight: '500',
   },
 });

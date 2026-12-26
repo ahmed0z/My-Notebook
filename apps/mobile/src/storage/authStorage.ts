@@ -6,6 +6,7 @@ const USERNAME_KEY = 'notebook_username';
 const AVATAR_URL_KEY = 'notebook_avatar_url';
 const EMAIL_KEY = 'notebook_email';
 const THEME_KEY = 'notebook_theme';
+export const ACCENT_KEY = 'notebook_accent';
 export const DEFAULT_VIEW_KEY = 'notebook_default_view';
 
 export async function saveToken(token: string): Promise<void> {
@@ -47,6 +48,14 @@ export async function saveTheme(theme: string): Promise<void> {
 
 export async function getTheme(): Promise<string | null> {
   return await SecureStore.getItemAsync(THEME_KEY);
+}
+
+export async function saveAccent(accent: string): Promise<void> {
+  await SecureStore.setItemAsync(ACCENT_KEY, accent);
+}
+
+export async function getAccent(): Promise<string | null> {
+  return await SecureStore.getItemAsync(ACCENT_KEY);
 }
 
 export async function saveDefaultView(view: string): Promise<void> {

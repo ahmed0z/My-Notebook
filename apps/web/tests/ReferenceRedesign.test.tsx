@@ -39,9 +39,9 @@ afterEach(() => {
 
 describe('HomePage note workspace', () => {
   it.each([
-    ['yellow', '#fff8b8', '#453b20'],
-    ['coral', '#faafa8', '#432a3d'],
-    ['blue', '#b4ddd3', '#1f3b3d'],
+    ['yellow', '#fff3ca', '#372904'],
+    ['coral', '#ffe8e4', '#431f1d'],
+    ['blue', '#e0f3ff', '#102e45'],
   ])('renders legacy %s note colors softly in both themes without changing picker values', (storedColor, lightColor, darkColor) => {
     const note = { ...makeNote('colored-note', 'Color note'), color: storedColor };
     const onColorChange = vi.fn();
@@ -69,7 +69,7 @@ describe('HomePage note workspace', () => {
     document.documentElement.classList.add('dark');
     expect(lightCard.className).toContain('dark:bg-[var(--notebook-card-dark-bg)]');
     expect(lightCard.style.getPropertyValue('--notebook-card-dark-bg')).toBe(darkColor);
-    expect(screen.getByRole('heading', { name: 'Color note' })).toHaveClass('dark:text-stone-100');
+    expect(screen.getByRole('heading', { name: 'Color note' })).toHaveClass('text-[var(--ink)]');
     expect(getContrastRatio('#edf1ff', darkColor)).toBeGreaterThanOrEqual(4.5);
     lightRender.unmount();
 
@@ -108,36 +108,25 @@ describe('HomePage note workspace', () => {
     const card = container.firstElementChild as HTMLElement;
     const darkBackground = card.style.getPropertyValue('--notebook-card-dark-bg');
 
-    expect(darkBackground).toBe('#1c1c1e');
+    expect(darkBackground).toBe('#1c1d21');
     expect(getContrastRatio('#edf1ff', darkBackground)).toBeGreaterThanOrEqual(4.5);
     expect(note.color).toBe('#fff475');
   });
 
-  it('creates a note in the active space and selects it', async () => {
-    const newNote = makeNote('new-note', 'Draft');
-    const createNote = vi.spyOn(ApiClient, 'createNote').mockResolvedValue(newNote);
-    const onNoteCreated = vi.fn();
-    const onSelectNote = vi.fn();
-
+  it('opens the collapsible Calendar drawer from the Anchor top bar without permanently squeezing the grid', () => {
     render(
       <HomePage
-        notes={[]}
-        activeSpaceId="space-1"
-        onNoteCreated={onNoteCreated}
-        onSelectNote={onSelectNote}
+        notes={[makeNote('n1', 'Full width note')]}
+        onNoteCreated={vi.fn()}
+        onSelectNote={vi.fn()}
       />
     );
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Take a note' }), {
-      target: { value: 'Draft' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Create note' }));
+    expect(screen.queryByTestId('calendar-drawer')).not.toBeInTheDocument();
+    expect(screen.getByText('Full width note')).toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(createNote).toHaveBeenCalledWith('Draft', undefined, 'space-1');
-      expect(onNoteCreated).toHaveBeenCalledWith(newNote);
-      expect(onSelectNote).toHaveBeenCalledWith(newNote);
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
+    expect(screen.getByTestId('calendar-drawer')).toBeInTheDocument();
   });
 
   it('shows search results and restores the normal list when search is cleared', async () => {
@@ -164,6 +153,19 @@ describe('HomePage note workspace', () => {
 
     expect(screen.getByText('Everyday note')).toBeInTheDocument();
     expect(screen.queryByText('Meeting notes')).not.toBeInTheDocument();
+  });
+
+  it('displays the visible note count in the flat workspace header', () => {
+    const notes = [
+      makeNote('n1', 'First'),
+      makeNote('n2', 'Second'),
+      { ...makeNote('n3', 'Archived'), isArchived: true },
+    ];
+
+    render(<HomePage notes={notes} onSelectNote={vi.fn()} />);
+
+    expect(screen.getByRole('heading', { name: 'Notes' })).toBeInTheDocument();
+    expect(screen.getByTestId('header-note-count')).toHaveTextContent('2');
   });
 
   it('preserves the archive action and reports the updated note', async () => {

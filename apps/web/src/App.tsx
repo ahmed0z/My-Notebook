@@ -20,7 +20,7 @@ import { NoteDto, SpaceDto } from '@notebook/shared';
 import { Loader2 } from 'lucide-react';
 
 export const AppContent: React.FC = () => {
-  const { token, isConfigured, isLoading, serverWaking } = useAuth();
+  const { token, isConfigured, isLoading, serverWaking, logout } = useAuth();
   const { toggleTheme } = useTheme();
   const searchParams =
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
@@ -34,25 +34,50 @@ export const AppContent: React.FC = () => {
   const [selectedNote, setSelectedNote] = useState<NoteDto | null>(null);
   const [activePage, setActivePage] = useState<'home' | 'shared' | 'archive' | 'settings'>('home');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const [sideMenuOpen, setSideMenuOpen] = useState(() => {
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false,
+  );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('notebook_master_sidebar_open');
-      if (saved !== null) return saved === 'true';
-      return typeof window !== 'undefined' && window.innerWidth >= 768;
+      if (saved !== null) return saved === 'false';
+      return false;
     } catch {
-      return true;
+      return false;
     }
   });
 
-  const toggleSideMenu = useCallback(() => {
-    setSideMenuOpen(prev => {
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleResize = () => {
+      const nextIsMobile = window.innerWidth < 768;
+      setIsMobile(nextIsMobile);
+      if (!nextIsMobile) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed(prev => {
       const next = !prev;
       try {
-        localStorage.setItem('notebook_master_sidebar_open', String(next));
+        localStorage.setItem('notebook_master_sidebar_open', String(!next));
       } catch {}
       return next;
     });
   }, []);
+
+  const toggleSideMenu = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setMobileMenuOpen(prev => !prev);
+    } else {
+      toggleSidebarCollapsed();
+    }
+  }, [toggleSidebarCollapsed]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -64,11 +89,31 @@ export const AppContent: React.FC = () => {
         if (!token) return;
         e.preventDefault();
         setCommandPaletteOpen(prev => !prev);
+      } else if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'n' &&
+        token &&
+        !isDesktopSubWindow
+      ) {
+        const target = e.target as HTMLElement | null;
+        const typing = target?.closest?.('input, textarea, select, [contenteditable="true"]');
+        const inDialog = Boolean(document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]'));
+        if (!typing && !inDialog) {
+          e.preventDefault();
+          void ApiClient.createNote('Untitled', undefined, activeSpaceId || undefined)
+            .then((newNote) => {
+              setNotes((prev) => [newNote, ...prev]);
+              setSelectedNote(newNote);
+            })
+            .catch((err) => console.error('Failed to create note via shortcut', err));
+        }
       }
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [toggleSideMenu, token]);
+  }, [toggleSideMenu, token, isDesktopSubWindow, activeSpaceId]);
 
   const loadNotes = useCallback(async () => {
     try {
@@ -208,17 +253,17 @@ export const AppContent: React.FC = () => {
 
   if (serverWaking) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] [background-image:var(--glow)] bg-fixed text-[var(--ink)] gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-stone-900 dark:text-stone-100" />
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] text-[var(--ink)] gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-[var(--ink)]" />
         <p className="text-sm font-medium">Connecting to server...</p>
-        <p className="text-xs text-stone-400 dark:text-stone-500">MonsterASP is starting up from idle state. Retrying automatically.</p>
+        <p className="text-xs text-[var(--muted)]">MonsterASP is starting up from idle state. Retrying automatically.</p>
       </div>
     );
   }
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg)] [background-image:var(--glow)] bg-fixed text-[var(--ink)]">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg)] text-[var(--ink)]">
         <Loader2 className="w-8 h-8 animate-spin" />
       </div>
     );
@@ -258,15 +303,24 @@ export const AppContent: React.FC = () => {
     }
   };
 
+  const sharedCount = notes.filter(
+    (n) => !n.isArchived && n.accessLevel && n.accessLevel !== 'owner',
+  ).length;
+  const archivedCount = notes.filter(
+    (n) => n.isArchived && (!n.accessLevel || n.accessLevel === 'owner'),
+  ).length;
+
   return (
-    <div
-      className="h-screen w-screen overflow-hidden bg-[var(--bg)] text-[var(--ink)] transition-colors flex"
-      style={{ backgroundImage: 'var(--glow)', backgroundAttachment: 'fixed' }}
-    >
-      {/* Notion-style Persistent Master Sidebar */}
+    <div className="h-screen w-screen overflow-hidden bg-[var(--bg)] text-[var(--ink)] transition-colors flex">
+      {/* Anchor Permanent Collapsible Left Sidebar */}
       <SideMenu
-        isOpen={sideMenuOpen}
-        onClose={() => setSideMenuOpen(false)}
+        isOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        isCollapsed={isMobile ? false : sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapsed}
+        onLogout={logout}
+        sharedCount={sharedCount}
+        archivedCount={archivedCount}
         onNavigate={(page) => {
           setActivePage(page);
           setSelectedNote(null);
@@ -345,7 +399,7 @@ export const AppContent: React.FC = () => {
             note={selectedNote}
             notes={notes}
             spaces={spaces}
-            isMasterSidebarOpen={sideMenuOpen}
+            isMasterSidebarOpen={isMobile ? mobileMenuOpen : !sidebarCollapsed}
             onToggleMasterSidebar={toggleSideMenu}
             onClose={() => setSelectedNote(null)}
             onNoteUpdated={handleNoteUpdated}

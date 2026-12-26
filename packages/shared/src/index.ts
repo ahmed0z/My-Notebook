@@ -10,3 +10,4 @@ export * from './formatting/styleRuns.js';
 export * from './history/noteHistory.js';
 export * from './history/classifyBlockEditHistory.js';
 export * from './utils/dailyDate.js';
+export * from './theme/index.js';

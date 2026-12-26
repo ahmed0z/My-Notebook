@@ -125,16 +125,16 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
   const activeBgHex = resolveBgColorHex(activeBg, isDark);
 
   const toggleClass = (pressed: boolean, isMixed?: boolean) =>
-    `inline-flex items-center justify-center h-7 min-w-[28px] px-1.5 rounded-lg text-xs font-medium transition ${
+    `inline-flex items-center justify-center h-7 min-w-[28px] px-1.5 rounded-[8px] text-xs font-medium transition ${
       pressed
-        ? 'bg-notebook-accent text-white shadow-sm'
+        ? 'bg-[var(--accent)] text-[var(--check-mark)]'
         : isMixed
-          ? 'bg-notebook-soft text-notebook-ink'
-          : 'text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink'
+          ? 'bg-[var(--subtle)] text-[var(--ink)]'
+          : 'text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]'
     }`;
 
   const historyBtnClass =
-    'inline-flex items-center justify-center h-7 min-w-[28px] px-1.5 rounded-lg text-xs font-medium transition text-notebook-muted hover:bg-notebook-soft hover:text-notebook-ink disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent';
+    'inline-flex items-center justify-center h-7 min-w-[28px] px-1.5 rounded-[8px] text-xs font-medium transition text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent';
 
   return (
     <div
@@ -143,7 +143,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
       role="toolbar"
       aria-label="Text formatting"
       onMouseDown={preventFocusSteal}
-      className={`glass relative z-30 flex flex-wrap items-center gap-1 px-2.5 py-1.5 rounded-2xl shadow-[var(--shadow)] text-xs select-none ${className}`}
+      className={`relative z-30 flex flex-wrap items-center gap-1 px-2.5 py-1.5 border-b border-[var(--divider)] bg-[var(--surface)] text-xs select-none ${className}`}
     >
       {/* Note-level Undo / Redo */}
       <div className="flex items-center gap-0.5">
@@ -279,7 +279,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
             role="group"
             aria-label="Text color options"
             onMouseDown={preventFocusSteal}
-            className="glass absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1.5 px-2.5 py-2 rounded-xl shadow-[var(--shadow)]"
+            className="absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1.5 px-2.5 py-2 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-menu)]"
           >
             {TEXT_COLOR_OPTIONS.map((option) => {
               const swatchHex = resolveTextColorHex(option.token, isDark);
@@ -298,14 +298,14 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
                   }}
                   className={`w-6 h-6 rounded-full flex items-center justify-center border transition ${
                     isSelected
-                      ? 'ring-2 ring-stone-900 dark:ring-stone-100 ring-offset-1 ring-offset-white dark:ring-offset-stone-900 border-transparent'
-                      : 'border-stone-300 dark:border-stone-600 hover:border-stone-500 dark:hover:border-stone-400'
+                      ? 'ring-2 ring-[var(--ink)] ring-offset-1 ring-offset-[var(--surface)] border-transparent'
+                      : 'border-[var(--border)] hover:border-[var(--field-line)]'
                   }`}
                 >
                   <span
                     className="text-xs font-bold leading-none"
                     style={{
-                      color: swatchHex ?? (isDark ? '#E7E5E4' : '#1C1917'),
+                      color: swatchHex ?? (isDark ? '#EAEAEA' : '#2D3142'),
                     }}
                   >
                     A
@@ -332,7 +332,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
           <span className="flex flex-col items-center justify-center">
             <Highlighter className="w-3.5 h-3.5" aria-hidden="true" />
             <span
-              className="w-3.5 h-0.5 rounded-full mt-px border border-stone-300/60 dark:border-stone-600/60"
+              className="w-3.5 h-0.5 rounded-full mt-px border border-[var(--border)]"
               style={{
                 backgroundColor: activeBgHex ?? 'transparent',
               }}
@@ -346,7 +346,7 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
             role="group"
             aria-label="Background color options"
             onMouseDown={preventFocusSteal}
-            className="glass absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1.5 px-2.5 py-2 rounded-xl shadow-[var(--shadow)]"
+            className="absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1.5 px-2.5 py-2 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-menu)]"
           >
             {BG_COLOR_OPTIONS.map((option) => {
               const swatchHex = resolveBgColorHex(option.token, isDark);
@@ -365,23 +365,21 @@ export const FormattingBar: React.FC<FormattingBarProps> = ({
                   }}
                   className={`w-6 h-6 rounded-full flex items-center justify-center border transition ${
                     isSelected
-                      ? 'ring-2 ring-stone-900 dark:ring-stone-100 ring-offset-1 ring-offset-white dark:ring-offset-stone-900 border-transparent'
-                      : 'border-stone-300 dark:border-stone-600 hover:border-stone-500 dark:hover:border-stone-400'
+                      ? 'ring-2 ring-[var(--ink)] ring-offset-1 ring-offset-[var(--surface)] border-transparent'
+                      : 'border-[var(--border)] hover:border-[var(--field-line)]'
                   }`}
                   style={{
-                    backgroundColor: swatchHex ?? (isDark ? '#1C1917' : '#FFFFFF'),
+                    backgroundColor: swatchHex ?? (isDark ? '#1C1D21' : '#FFFFFF'),
                   }}
                 >
                   {isSelected ? (
                     <Check
-                      className={`w-3 h-3 stroke-[2.5] ${
-                        isDark ? 'text-stone-100' : 'text-stone-800'
-                      }`}
+                      className="w-3 h-3 stroke-[2.5] text-[var(--ink)]"
                       aria-hidden="true"
                     />
                   ) : option.token === 'none' ? (
                     <span
-                      className="w-4 h-px bg-stone-400 dark:bg-stone-500 rotate-45"
+                      className="w-4 h-px bg-[var(--field-line)] rotate-45"
                       aria-hidden="true"
                     />
                   ) : null}

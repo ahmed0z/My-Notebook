@@ -29,18 +29,18 @@ export const DueTasksPanel: React.FC<DueTasksPanelProps> = ({
   return (
     <section
       aria-label={`Due on ${formattedDate}`}
-      className="rounded-xl border border-notebook-accent/35 bg-notebook-accent/5 p-3.5 mb-4"
+      className="rounded-[12px] border border-[var(--accent)]/35 bg-[color-mix(in_srgb,var(--accent)_6%,var(--surface))] p-3.5 mb-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <CalendarClock className="w-4 h-4 text-[var(--accent)] shrink-0" />
-          <h3 className="text-sm font-semibold text-notebook-ink truncate">
+          <h3 className="text-sm font-semibold text-[var(--ink)] truncate">
             {`Due on ${formattedDate}`}
           </h3>
-          <span className="inline-flex items-center justify-center rounded-full bg-notebook-soft px-2 py-0.5 text-[11px] font-medium text-notebook-muted">
+          <span className="inline-flex items-center justify-center rounded-full bg-[var(--subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">
             {items.length}
           </span>
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--accent)] text-white shrink-0">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--accent)] text-[var(--check-mark)] shrink-0">
             Due today
           </span>
         </div>
@@ -61,7 +61,7 @@ export const DueTasksPanel: React.FC<DueTasksPanelProps> = ({
             return (
               <div
                 key={rowKey}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-notebook-line bg-notebook-panel/80 px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2"
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <input
@@ -69,7 +69,7 @@ export const DueTasksPanel: React.FC<DueTasksPanelProps> = ({
                     checked={item.checked}
                     aria-label={`Mark ${primaryText} complete`}
                     onChange={() => onToggleTask(item)}
-                    className="h-4 w-4 rounded border-stone-400 dark:border-stone-600 accent-[var(--accent)] cursor-pointer shrink-0"
+                    className="h-4 w-4 rounded border-[var(--field-line)] accent-[var(--accent)] cursor-pointer shrink-0"
                   />
                   <span
                     className={`text-sm text-notebook-ink truncate ${

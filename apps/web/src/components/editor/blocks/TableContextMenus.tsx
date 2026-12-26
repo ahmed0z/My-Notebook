@@ -97,7 +97,7 @@ const PopoverContainer: React.FC<PopoverContainerProps> = ({
       role="menu"
       aria-label={ariaLabel}
       onMouseDown={(e) => e.stopPropagation()}
-      className="z-50 min-w-[200px] rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-1 text-xs text-stone-700 dark:text-stone-200 shadow-lg select-none"
+      className="z-50 min-w-[200px] rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-1 text-xs text-[var(--ink)] shadow-[var(--shadow-menu)] select-none"
       {...dataAttrs}
     >
       {children}
@@ -106,7 +106,7 @@ const PopoverContainer: React.FC<PopoverContainerProps> = ({
 };
 
 const MenuDivider: React.FC = () => (
-  <div role="separator" className="my-1 h-px bg-stone-200/80 dark:bg-stone-800" />
+  <div role="separator" className="my-1 h-px bg-[var(--divider)]" />
 );
 
 interface MenuItemProps {
@@ -126,8 +126,8 @@ const MenuItem: React.FC<MenuItemProps> = ({
 }) => {
   const variantClasses =
     variant === 'danger'
-      ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:text-stone-400 dark:disabled:text-stone-600'
-      : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800/80';
+      ? 'text-[var(--danger)] hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] disabled:text-[var(--muted)]'
+      : 'text-[var(--ink)] hover:bg-[var(--subtle)]';
 
   return (
     <button
@@ -135,7 +135,7 @@ const MenuItem: React.FC<MenuItemProps> = ({
       role="menuitem"
       disabled={disabled}
       onClick={onClick}
-      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-left transition-colors disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-transparent dark:disabled:hover:bg-transparent ${variantClasses}`}
+      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[8px] text-left transition-colors disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-transparent ${variantClasses}`}
     >
       <span className="shrink-0 opacity-75">{icon}</span>
       <span className="truncate">{label}</span>
@@ -161,7 +161,7 @@ const MenuSwitchItem: React.FC<MenuSwitchItemProps> = ({
     role="switch"
     aria-checked={checked}
     onClick={onToggle}
-    className="w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-md text-left text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800/80 transition-colors"
+    className="w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[8px] text-left text-[var(--ink)] hover:bg-[var(--subtle)] transition-colors"
   >
     <span className="flex items-center gap-2 min-w-0">
       <span className="shrink-0 opacity-75">{icon}</span>
@@ -169,12 +169,12 @@ const MenuSwitchItem: React.FC<MenuSwitchItemProps> = ({
     </span>
     <span
       aria-hidden="true"
-      className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-150 ${
-        checked ? 'bg-[#2383E2]' : 'bg-stone-300 dark:bg-stone-700'
+      className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition-colors duration-150 ${
+        checked ? 'bg-[var(--accent)] border-transparent' : 'bg-[var(--subtle)] border-[var(--border)]'
       }`}
     >
       <span
-        className={`inline-block h-3 w-3 transform rounded-full bg-white shadow-sm transition-transform duration-150 ${
+        className={`inline-block h-3 w-3 transform rounded-full bg-[var(--surface)] shadow-sm transition-transform duration-150 ${
           checked ? 'translate-x-3.5' : 'translate-x-0.5'
         }`}
       />

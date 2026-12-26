@@ -1,6 +1,27 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import * as ReactNative from 'react-native';
-import { saveTheme as persistTheme, getTheme as fetchSavedTheme } from '../storage/authStorage';
+import {
+  ANCHOR_ACCENTS,
+  ANCHOR_DARK_COLORS,
+  ANCHOR_LIGHT_COLORS,
+  AccentColorId,
+  DEFAULT_ACCENT,
+  KEEP_HEX_LIST,
+  NoteColorPalette,
+  ThemeMode,
+  resolveAccentColor,
+  resolveNotePalette,
+} from '@notebook/shared';
+import {
+  saveTheme as persistTheme,
+  getTheme as fetchSavedTheme,
+  saveAccent as persistAccent,
+  getAccent as fetchSavedAccent,
+} from '../storage/authStorage';
+import { fontFamilies } from '../theme/fonts';
+
+export { fontFamilies };
+export type { AccentColorId, NoteColorPalette, ThemeMode };
 
 const getSystemDark = (): boolean => {
   try {
@@ -10,85 +31,104 @@ const getSystemDark = (): boolean => {
   }
 };
 
-export type Theme = 'light' | 'dark' | 'system';
+export type Theme = ThemeMode;
 
 export const THEME_STORAGE_KEY = 'notebook_theme';
+export const ACCENT_STORAGE_KEY = 'notebook_accent';
 
 export interface ThemeColors {
   background: string;
+  sidebar: string;
   surface: string;
   card: string;
+  subtle: string;
+  border: string;
+  divider: string;
+  fieldLine: string;
   text: string;
   textSecondary: string;
   textMuted: string;
-  border: string;
   inputBg: string;
+  inverse: string;
+  onInverse: string;
+  overlay: string;
   accent: string;
+  accentInk: string;
   accentText: string;
   buttonBg: string;
   buttonText: string;
+  danger: string;
+  onDanger: string;
+  warnFill: string;
+  warnText: string;
+  checkMark: string;
+  added: string;
+  removed: string;
 }
 
-export const lightThemeColors: ThemeColors = {
-  background: '#e5f1f5',
-  surface: '#ffffff',
-  card: '#ffffff',
-  text: '#17252d',
-  textSecondary: '#596d76',
-  textMuted: '#596d76',
-  border: '#d3e2e8',
-  inputBg: '#e5f1f5',
-  accent: '#176f8a',
-  accentText: '#ffffff',
-  buttonBg: '#176f8a',
-  buttonText: '#ffffff',
-};
+/**
+ * Builds the Anchor `ThemeColors` token set for the active mode and accent.
+ */
+export function buildThemeColors(
+  isDark: boolean,
+  accent: AccentColorId | string = DEFAULT_ACCENT,
+): ThemeColors {
+  const base = isDark ? ANCHOR_DARK_COLORS : ANCHOR_LIGHT_COLORS;
+  const accentId = resolveAccentColor(accent);
+  const accentPair = isDark ? ANCHOR_ACCENTS[accentId].dark : ANCHOR_ACCENTS[accentId].light;
 
-export const darkThemeColors: ThemeColors = {
-  background: '#151f24',
-  surface: '#202c32',
-  card: '#202c32',
-  text: '#edf4f6',
-  textSecondary: '#a7b9c0',
-  textMuted: '#a7b9c0',
-  border: '#35474f',
-  inputBg: '#151f24',
-  accent: '#70c4df',
-  accentText: '#151f24',
-  buttonBg: '#70c4df',
-  buttonText: '#151f24',
-};
+  return {
+    background: base.page,
+    sidebar: base.sidebar,
+    surface: base.surface,
+    card: base.surface,
+    subtle: base.subtle,
+    border: base.border,
+    divider: base.divider,
+    fieldLine: base.fieldLine,
+    text: base.text,
+    textSecondary: base.muted,
+    textMuted: base.muted,
+    inputBg: base.surface,
+    inverse: base.inverse,
+    onInverse: base.onInverse,
+    overlay: base.overlay,
+    accent: accentPair.strong,
+    accentInk: accentPair.ink,
+    accentText: base.checkMark,
+    buttonBg: base.inverse,
+    buttonText: base.onInverse,
+    danger: base.danger,
+    onDanger: base.onDanger,
+    warnFill: base.warnFill,
+    warnText: base.warnText,
+    checkMark: base.checkMark,
+    added: base.added,
+    removed: base.removed,
+  };
+}
 
-export const DARK_NOTE_COLORS: Record<string, string> = {
-  '#ffffff': darkThemeColors.card,
-  '#faafa8': '#492321',
-  '#f39f76': '#4e2c11',
-  '#fff8b8': '#423d0e',
-  '#e2f6d3': '#233f16',
-  '#b4ddd3': '#163b36',
-  '#d4e4ed': '#1c3644',
-  '#aeccdc': '#1e293b',
-  '#d3bfdb': '#341f48',
-  '#f6e2dd': '#451f2b',
-  '#e9e3d4': '#3a3223',
-  '#efeff1': '#262626',
-};
+export const lightThemeColors: ThemeColors = buildThemeColors(false, DEFAULT_ACCENT);
 
+export const darkThemeColors: ThemeColors = buildThemeColors(true, DEFAULT_ACCENT);
+
+export const DARK_NOTE_COLORS: Record<string, string> = Object.fromEntries(
+  KEEP_HEX_LIST.map((hex) => [hex.toLowerCase(), resolveNotePalette(hex, true).bg]),
+);
+
+/**
+ * Resolves the full Anchor `{ key, bg, border, muted, surface }` note palette
+ * for a stored Keep hex or Anchor note color key.
+ */
+export function getNotePalette(color?: string | null, isDark?: boolean): NoteColorPalette {
+  return resolveNotePalette(color, Boolean(isDark));
+}
+
+/**
+ * Resolves the Anchor note card background color for light or dark mode.
+ */
 export function getNoteCardColor(color?: string | null, isDark?: boolean): string {
-  if (!isDark) {
-    return color || lightThemeColors.card;
-  }
-
-  if (!color) {
-    return darkThemeColors.card;
-  }
-
-  const normalized = color.toLowerCase().trim();
-  if (normalized === '#ffffff' || normalized === '#fff' || normalized === 'white') {
-    return darkThemeColors.card;
-  }
-
-  return DARK_NOTE_COLORS[normalized] || color;
+  return getNotePalette(color, isDark).bg;
 }
 
 export async function getSavedTheme(): Promise<Theme> {
@@ -113,8 +153,31 @@ export async function saveThemePreference(theme: Theme): Promise<void> {
   }
 }
 
-export async function getInitialThemeState(): Promise<{ theme: Theme; isDark: boolean }> {
-  const theme = await getSavedTheme();
+export async function getSavedAccent(): Promise<AccentColorId> {
+  try {
+    const val = typeof fetchSavedAccent === 'function' ? await fetchSavedAccent() : null;
+    return resolveAccentColor(val);
+  } catch {
+    return DEFAULT_ACCENT;
+  }
+}
+
+export async function saveAccentPreference(accent: AccentColorId | string): Promise<void> {
+  try {
+    if (typeof persistAccent === 'function') {
+      await persistAccent(resolveAccentColor(accent));
+    }
+  } catch {
+    // fallback
+  }
+}
+
+export async function getInitialThemeState(): Promise<{
+  theme: Theme;
+  isDark: boolean;
+  accent: AccentColorId;
+}> {
+  const [theme, accent] = await Promise.all([getSavedTheme(), getSavedAccent()]);
   let isDark = false;
   if (theme === 'dark') {
     isDark = true;
@@ -123,34 +186,47 @@ export async function getInitialThemeState(): Promise<{ theme: Theme; isDark: bo
   } else {
     isDark = getSystemDark();
   }
-  return { theme, isDark };
+  return { theme, isDark, accent };
 }
 
 export interface ThemeContextValue {
   theme: Theme;
   isDark: boolean;
   colors: ThemeColors;
+  accent: AccentColorId;
+  setAccent: (accent: AccentColorId | string) => void;
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
   getNoteCardColor: (color?: string | null, isDarkOverride?: boolean) => string;
+  getNotePalette: (color?: string | null, isDarkOverride?: boolean) => NoteColorPalette;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>('system');
+  const [accent, setAccentState] = useState<AccentColorId>(DEFAULT_ACCENT);
   const [systemDark, setSystemDark] = useState<boolean>(getSystemDark);
+  const hasUserThemeOverrideRef = useRef(false);
+  const hasUserAccentOverrideRef = useRef(false);
 
-  // Load saved preference on mount
   useEffect(() => {
     let isMounted = true;
-    getSavedTheme().then((saved) => {
-      if (isMounted) setThemeState(saved);
+    Promise.all([getSavedTheme(), getSavedAccent()]).then(([savedTheme, savedAccent]) => {
+      if (!isMounted) return;
+      if (!hasUserThemeOverrideRef.current) {
+        setThemeState(savedTheme);
+      }
+      if (!hasUserAccentOverrideRef.current) {
+        setAccentState(savedAccent);
+      }
     });
 
-    const subscription = (ReactNative as any).Appearance?.addChangeListener ? (ReactNative as any).Appearance.addChangeListener(({ colorScheme }: any) => {
-      if (isMounted) setSystemDark(colorScheme === 'dark');
-    }) : null;
+    const subscription = (ReactNative as any).Appearance?.addChangeListener
+      ? (ReactNative as any).Appearance.addChangeListener(({ colorScheme }: any) => {
+          if (isMounted) setSystemDark(colorScheme === 'dark');
+        })
+      : null;
 
     return () => {
       isMounted = false;
@@ -165,12 +241,20 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [theme, systemDark]);
 
   const colors = useMemo(() => {
-    return isDark ? darkThemeColors : lightThemeColors;
-  }, [isDark]);
+    return buildThemeColors(isDark, accent);
+  }, [isDark, accent]);
 
   const setTheme = (nextTheme: Theme) => {
+    hasUserThemeOverrideRef.current = true;
     setThemeState(nextTheme);
     saveThemePreference(nextTheme);
+  };
+
+  const setAccent = (nextAccent: AccentColorId | string) => {
+    hasUserAccentOverrideRef.current = true;
+    const resolved = resolveAccentColor(nextAccent);
+    setAccentState(resolved);
+    saveAccentPreference(resolved);
   };
 
   const toggleTheme = () => {
@@ -178,48 +262,52 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setTheme(nextTheme);
   };
 
-  const value: ThemeContextValue = useMemo(() => ({
-    theme,
-    isDark,
-    colors,
-    toggleTheme,
-    setTheme,
-    getNoteCardColor: (c?: string | null, dark?: boolean) => getNoteCardColor(c, dark !== undefined ? dark : isDark),
-  }), [theme, isDark, colors]);
-
-  return (
-    <ThemeContext.Provider value={value}>
-      {children}
-    </ThemeContext.Provider>
+  const value: ThemeContextValue = useMemo(
+    () => ({
+      theme,
+      isDark,
+      colors,
+      accent,
+      setAccent,
+      toggleTheme,
+      setTheme,
+      getNoteCardColor: (c?: string | null, dark?: boolean) =>
+        getNoteCardColor(c, dark !== undefined ? dark : isDark),
+      getNotePalette: (c?: string | null, dark?: boolean) =>
+        getNotePalette(c, dark !== undefined ? dark : isDark),
+    }),
+    [theme, isDark, colors, accent],
   );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
 
 export const useTheme = (): ThemeContextValue => {
-  try {
-    const ctx = useContext(ThemeContext);
-    if (!ctx) {
-      const isDark = getSystemDark();
-      const colors = isDark ? darkThemeColors : lightThemeColors;
-      return {
-        theme: 'system',
-        isDark,
-        colors,
-        toggleTheme: () => {},
-        setTheme: () => {},
-        getNoteCardColor: (c?: string | null, dark?: boolean) => getNoteCardColor(c, dark !== undefined ? dark : isDark),
-      };
-    }
-    return ctx;
-  } catch {
+  const buildFallback = (): ThemeContextValue => {
     const isDark = getSystemDark();
-    const colors = isDark ? darkThemeColors : lightThemeColors;
+    const colors = buildThemeColors(isDark, DEFAULT_ACCENT);
     return {
       theme: 'system',
       isDark,
       colors,
+      accent: DEFAULT_ACCENT,
+      setAccent: () => {},
       toggleTheme: () => {},
       setTheme: () => {},
-      getNoteCardColor: (c?: string | null, dark?: boolean) => getNoteCardColor(c, dark !== undefined ? dark : isDark),
+      getNoteCardColor: (c?: string | null, dark?: boolean) =>
+        getNoteCardColor(c, dark !== undefined ? dark : isDark),
+      getNotePalette: (c?: string | null, dark?: boolean) =>
+        getNotePalette(c, dark !== undefined ? dark : isDark),
     };
+  };
+
+  try {
+    const ctx = useContext(ThemeContext);
+    if (!ctx) {
+      return buildFallback();
+    }
+    return ctx;
+  } catch {
+    return buildFallback();
   }
 };

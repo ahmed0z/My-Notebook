@@ -6,6 +6,7 @@ import {
 } from '../MobileFocusable';
 import { ToggleBlockContent, NestedBlock } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
+import { fontFamilies } from '../../theme/fonts';
 import { MobileNestedBlockList } from './MobileNestedBlockList';
 
 export interface MobileToggleBlockProps {
@@ -108,9 +109,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   titleInput: {
+    fontFamily: fontFamilies.sansSemiBold,
     flex: 1,
     fontSize: 15,
-    fontWeight: '600',
     paddingVertical: 4,
   },
   childrenContainer: {

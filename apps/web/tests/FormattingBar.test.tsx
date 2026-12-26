@@ -345,13 +345,13 @@ describe('FormattingBar', () => {
     const { unmount } = renderBar({}, { theme: 'light' });
     fireEvent.click(screen.getByLabelText('Text color'));
     const lightRed = screen.getByLabelText('Text color: Red');
-    expect(lightRed.innerHTML).toContain('rgb(220, 38, 38)');
+    expect(lightRed.innerHTML).toContain('rgb(192, 57, 43)');
     unmount();
 
     renderBar({}, { theme: 'dark' });
     fireEvent.click(screen.getByLabelText('Text color'));
     const darkRed = screen.getByLabelText('Text color: Red');
-    expect(darkRed.innerHTML).toContain('rgb(248, 113, 113)');
+    expect(darkRed.innerHTML).toContain('rgb(255, 138, 128)');
   });
 
   it('closes open color popovers on Escape without propagating', () => {
@@ -684,22 +684,22 @@ describe('Editable DOM helpers', () => {
     expect(first.style.fontStyle).toBe('italic');
     expect(first.style.textDecoration).toContain('underline');
     expect(first.style.fontSize).toBe('18px');
-    expect(first.style.color).toBe('rgb(220, 38, 38)');
-    expect(first.style.backgroundColor).toBe('rgb(254, 243, 199)');
+    expect(first.style.color).toBe('rgb(192, 57, 43)');
+    expect(first.style.backgroundColor).toBe('rgb(248, 231, 181)');
 
     expect(middle.textContent).toBe(' ');
     expect(middle.style.fontWeight).toBe('');
 
     expect(last.textContent).toBe('world');
     expect(last.style.fontSize).toBe('12px');
-    expect(last.style.color).toBe('rgb(37, 99, 235)');
+    expect(last.style.color).toBe('rgb(32, 81, 125)');
 
     // Dark mode without baseFontPx uses relative em sizes and dark palette hexes
     renderEditableRuns(el, 'Hello world', runs, true);
     const darkFirst = el.children[0] as HTMLElement;
     expect(darkFirst.style.fontSize).toBe('1.25em');
-    expect(darkFirst.style.color).toBe('rgb(248, 113, 113)');
-    expect(darkFirst.style.backgroundColor).toBe('rgb(113, 63, 18)');
+    expect(darkFirst.style.color).toBe('rgb(255, 138, 128)');
+    expect(darkFirst.style.backgroundColor).toBe('rgb(69, 54, 13)');
     expect((el.children[2] as HTMLElement).style.fontSize).toBe('0.85em');
 
     // Empty string clears DOM cleanly
@@ -780,10 +780,10 @@ describe('Editable DOM helpers', () => {
   });
 
   it('resolves light/dark hexes consistently with shared helpers', () => {
-    expect(resolveTextColorHex('red', false)).toBe('#DC2626');
-    expect(resolveTextColorHex('red', true)).toBe('#F87171');
-    expect(resolveBgColorHex('yellow', false)).toBe('#FEF3C7');
-    expect(resolveBgColorHex('yellow', true)).toBe('#713F12');
+    expect(resolveTextColorHex('red', false)).toBe('#C0392B');
+    expect(resolveTextColorHex('red', true)).toBe('#FF8A80');
+    expect(resolveBgColorHex('yellow', false)).toBe('#F8E7B5');
+    expect(resolveBgColorHex('yellow', true)).toBe('#45360D');
   });
 
   it('elevates the toolbar stacking context with z-30 so color and highlight popovers render above sibling editor content', () => {

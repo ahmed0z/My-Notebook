@@ -84,13 +84,13 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
         type="button"
         onClick={() => onSelectNote(n.id)}
         style={{ paddingLeft: `${(depth + 1) * 16}px` }}
-        className={`w-full flex items-center gap-2 py-1.5 pr-2.5 rounded-lg text-xs transition text-left ${
+        className={`w-full flex items-center gap-2 py-1.5 pr-2.5 rounded-[8px] text-xs transition text-left ${
           isActive
-            ? 'bg-amber-100/90 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-semibold shadow-xs'
-            : 'text-stone-600 dark:text-stone-400 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 hover:text-stone-900 dark:hover:text-stone-100'
+            ? 'bg-[var(--surface)] text-[var(--ink)] font-semibold border border-[var(--border)]'
+            : 'text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]'
         }`}
       >
-        <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-amber-600 dark:text-amber-400' : 'text-stone-400'}`} />
+        <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`} />
         <span className="truncate flex-1">{n.title || 'Untitled Note'}</span>
       </button>
     );
@@ -104,7 +104,7 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
       <div key={node.space.id} className="space-y-0.5">
         <div
           style={{ paddingLeft: `${depth * 12 + 6}px` }}
-          className="group flex items-center justify-between py-1.5 pr-1.5 rounded-lg text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-200/40 dark:hover:bg-stone-800/40 transition cursor-pointer"
+          className="group flex items-center justify-between py-1.5 pr-1.5 rounded-[8px] text-xs font-medium text-[var(--ink)] hover:bg-[var(--subtle)] transition cursor-pointer"
         >
           <div
             className="flex items-center gap-1.5 min-w-0 flex-1"
@@ -114,7 +114,7 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
               type="button"
               aria-label={`Toggle ${node.space.name} folder`}
               onClick={(e) => toggleFolder(node.space.id, e)}
-              className="p-0.5 rounded text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+              className="p-0.5 rounded text-[var(--muted)] hover:text-[var(--ink)]"
             >
               {isCollapsed ? (
                 <ChevronRight className="w-3.5 h-3.5 shrink-0" />
@@ -123,17 +123,17 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
               )}
             </button>
             {isCollapsed ? (
-              <Folder className="w-3.5 h-3.5 text-amber-500/80 shrink-0" />
+              <Folder className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             ) : (
-              <FolderOpen className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <FolderOpen className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             )}
-            <span className="truncate text-stone-800 dark:text-stone-200 font-medium">
+            <span className="truncate text-[var(--ink)] font-medium">
               {node.space.name}
             </span>
           </div>
 
           <div className="flex items-center gap-1">
-            <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono px-1">
+            <span className="text-[10px] text-[var(--muted)] font-mono px-1">
               {folderNotes.length}
             </span>
             {onCreateNote && (
@@ -145,7 +145,7 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
                   e.stopPropagation();
                   onCreateNote(node.space.id);
                 }}
-                className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-stone-300/50 dark:hover:bg-stone-700 text-stone-500 hover:text-stone-900 transition"
+                className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)] transition"
               >
                 <Plus className="w-3 h-3" />
               </button>
@@ -169,7 +169,7 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
       {/* Mobile backdrop */}
       <div
         data-testid="in-note-sidebar-backdrop"
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs z-30 sm:hidden animate-in fade-in duration-200"
+        className="fixed inset-0 bg-[var(--overlay)] z-30 sm:hidden animate-in fade-in duration-200"
         onClick={onToggle}
         aria-hidden="true"
       />
@@ -177,13 +177,13 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
         data-testid="in-note-sidebar"
         aria-label="Note folders and pages"
         role="navigation"
-        className="glass fixed sm:static top-0 bottom-0 left-0 z-40 sm:z-auto w-60 md:w-64 h-full bg-notebook-panel border-y-0 border-l-0 border-r border-notebook-line rounded-none sm:rounded-[18px] sm:border flex flex-col shrink-0 select-none overflow-hidden shadow-2xl sm:shadow-none transition-transform animate-in slide-in-from-left duration-200"
+        className="fixed sm:static top-0 bottom-0 left-0 z-40 sm:z-auto w-60 md:w-64 h-full bg-[var(--sidebar)] border-y-0 border-l-0 border-r border-[var(--divider)] rounded-none sm:rounded-[18px] sm:border sm:border-[var(--border)] flex flex-col shrink-0 select-none overflow-hidden shadow-[var(--shadow-dialog)] sm:shadow-none transition-transform animate-in slide-in-from-left duration-200"
       >
       {/* Header */}
-      <div className="flex items-center justify-between px-3.5 py-3 border-b border-notebook-line">
+      <div className="flex items-center justify-between px-3.5 py-3 border-b border-[var(--divider)]">
         <div className="flex items-center gap-1.5">
-          <Layers className="w-3.5 h-3.5 text-notebook-muted" />
-          <span className="text-xs font-semibold text-notebook-ink uppercase tracking-wider">
+          <Layers className="w-3.5 h-3.5 text-[var(--muted)]" />
+          <span className="text-[11px] font-semibold text-[var(--muted)] uppercase tracking-[0.08em]">
             Workspace
           </span>
         </div>
@@ -193,7 +193,7 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
             title="Create note"
             aria-label="Create note"
             onClick={() => onCreateNote(null)}
-            className="p-1 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition"
+            className="p-1 rounded-[8px] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] transition"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -211,8 +211,8 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
 
         {/* General / Unfiled notes */}
         {unassignedNotes.length > 0 && (
-          <div className="pt-2 border-t border-stone-200/40 dark:border-stone-800/40">
-            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+          <div className="pt-2 border-t border-[var(--divider)]">
+            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
               General Notes
             </div>
             <div className="space-y-0.5">
@@ -223,8 +223,8 @@ export const InNoteSidebar: React.FC<InNoteSidebarProps> = ({
 
         {/* If viewing an archived note, display an archived section */}
         {isCurrentArchived && currentNote && (
-          <div className="pt-2 border-t border-stone-200/40 dark:border-stone-800/40">
-            <div className="px-2 py-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+          <div className="pt-2 border-t border-[var(--divider)]">
+            <div className="px-2 py-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--warn-ink)]">
               <Archive className="w-3 h-3" />
               <span>Archived Note</span>
             </div>

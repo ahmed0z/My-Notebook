@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
+import { ANCHOR_ACCENTS, ANCHOR_LIGHT_COLORS } from '@notebook/shared';
 import { MobileSideMenu } from '../src/components/MobileSideMenu';
+import { fontFamilies } from '../src/theme/fonts';
 
 let stateStore: any[] = [];
 let stateIndex = 0;
+
+const mockToggleTheme = vi.fn();
 
 vi.mock('react', async () => {
   const actual: any = await vi.importActual('react');
@@ -36,16 +40,31 @@ vi.mock('expo-secure-store', () => ({
 vi.mock('../src/context/ThemeContext', () => ({
   useTheme: () => ({
     isDark: false,
+    toggleTheme: mockToggleTheme,
     colors: {
-      background: '#fafaf9',
-      surface: '#ffffff',
-      card: '#ffffff',
-      text: '#1c1917',
-      textSecondary: '#44403c',
-      textMuted: '#78716c',
-      border: '#e7e5e4',
-      accent: '#176f8a',
-      accentText: '#ffffff',
+      background: ANCHOR_LIGHT_COLORS.page,
+      sidebar: ANCHOR_LIGHT_COLORS.sidebar,
+      surface: ANCHOR_LIGHT_COLORS.surface,
+      card: ANCHOR_LIGHT_COLORS.surface,
+      subtle: ANCHOR_LIGHT_COLORS.subtle,
+      text: ANCHOR_LIGHT_COLORS.text,
+      textSecondary: ANCHOR_LIGHT_COLORS.muted,
+      textMuted: ANCHOR_LIGHT_COLORS.muted,
+      border: ANCHOR_LIGHT_COLORS.border,
+      divider: ANCHOR_LIGHT_COLORS.divider,
+      fieldLine: ANCHOR_LIGHT_COLORS.fieldLine,
+      inputBg: ANCHOR_LIGHT_COLORS.surface,
+      inverse: ANCHOR_LIGHT_COLORS.inverse,
+      onInverse: ANCHOR_LIGHT_COLORS.onInverse,
+      overlay: ANCHOR_LIGHT_COLORS.overlay,
+      buttonBg: ANCHOR_LIGHT_COLORS.inverse,
+      buttonText: ANCHOR_LIGHT_COLORS.onInverse,
+      accent: ANCHOR_ACCENTS.coral.light.strong,
+      accentInk: ANCHOR_ACCENTS.coral.light.ink,
+      accentText: ANCHOR_LIGHT_COLORS.checkMark,
+      checkMark: ANCHOR_LIGHT_COLORS.checkMark,
+      danger: ANCHOR_LIGHT_COLORS.danger,
+      onDanger: ANCHOR_LIGHT_COLORS.onDanger,
     },
   }),
 }));
@@ -109,6 +128,7 @@ describe('MobileSideMenu', () => {
   beforeEach(() => {
     stateStore = [];
     stateIndex = 0;
+    mockToggleTheme.mockClear();
   });
 
   it('returns null when isOpen is false', () => {
@@ -119,6 +139,25 @@ describe('MobileSideMenu', () => {
       currentScreen: 'notes',
     });
     expect(result).toBeNull();
+  });
+
+  it('uses Anchor colors.sidebar background on the drawer', () => {
+    const element = renderSideMenu({
+      isOpen: true,
+      onClose: vi.fn(),
+      onNavigate: vi.fn(),
+      currentScreen: 'notes',
+    });
+
+    const drawer = findElements(
+      element,
+      (el) => getElementStyle(el).borderRightWidth === 1
+    )[0];
+    expect(drawer).toBeDefined();
+    expect(getElementStyle(drawer)).toMatchObject({
+      backgroundColor: ANCHOR_LIGHT_COLORS.sidebar,
+      borderRightColor: ANCHOR_LIGHT_COLORS.divider,
+    });
   });
 
   it('renders Modal with NoteBook brand and nav items when isOpen is true', () => {
@@ -137,6 +176,150 @@ describe('MobileSideMenu', () => {
     expect(texts).toContain('Notes');
     expect(texts).toContain('Archive');
     expect(texts).toContain('Settings');
+  });
+
+  it('renders active nav item with high-contrast Anchor surface, border, and accentInk (no fontWeight with fontFamilies)', () => {
+    const element = renderSideMenu({
+      isOpen: true,
+      onClose: vi.fn(),
+      onNavigate: vi.fn(),
+      currentScreen: 'notes',
+    });
+
+    const notesBtn = findElements(
+      element,
+      (el) => el.props?.accessibilityLabel === 'Notes'
+    )[0];
+    expect(notesBtn).toBeDefined();
+    expect(getElementStyle(notesBtn)).toMatchObject({
+      backgroundColor: ANCHOR_LIGHT_COLORS.surface,
+      borderWidth: 1,
+      borderColor: ANCHOR_LIGHT_COLORS.border,
+    });
+
+    const notesLabel = findElements(
+      notesBtn,
+      (el) => el.props?.children === 'Notes'
+    )[0];
+    expect(getElementStyle(notesLabel)).toMatchObject({
+      color: ANCHOR_ACCENTS.coral.light.ink,
+      fontFamily: fontFamilies.sansBold,
+    });
+    expect(getElementStyle(notesLabel).fontWeight).toBeUndefined();
+
+    const archiveBtn = findElements(
+      element,
+      (el) => el.props?.accessibilityLabel === 'Archive'
+    )[0];
+    const archiveLabel = findElements(
+      archiveBtn,
+      (el) => el.props?.children === 'Archive'
+    )[0];
+    expect(getElementStyle(archiveLabel)).toMatchObject({
+      color: ANCHOR_LIGHT_COLORS.muted,
+      fontFamily: fontFamilies.sansMedium,
+    });
+    expect(getElementStyle(archiveLabel).fontWeight).toBeUndefined();
+  });
+
+  it('renders footer with username, quick Theme toggle button, and Sign out button', () => {
+    const onClose = vi.fn();
+    const onToggleTheme = vi.fn();
+    const onLogout = vi.fn();
+
+    const element = renderSideMenu({
+      isOpen: true,
+      onClose,
+      onNavigate: vi.fn(),
+      currentScreen: 'notes',
+      username: 'alice',
+      isDark: false,
+      onToggleTheme,
+      onLogout,
+    });
+
+    const texts = findElements(element, (el) => typeof el.props?.children === 'string').map(
+      (el) => el.props.children
+    );
+    expect(texts).toContain('alice');
+
+    const themeBtn = findElements(
+      element,
+      (el) => el.props?.accessibilityLabel === 'Theme toggle'
+    )[0];
+    expect(themeBtn).toBeDefined();
+    themeBtn.props.onPress();
+    expect(onToggleTheme).toHaveBeenCalledTimes(1);
+
+    const signOutBtn = findElements(
+      element,
+      (el) => el.props?.accessibilityLabel === 'Sign out'
+    )[0];
+    expect(signOutBtn).toBeDefined();
+    const signOutLabel = findElements(
+      signOutBtn,
+      (el) => el.props?.children === 'Sign out'
+    )[0];
+    expect(signOutLabel).toBeDefined();
+    expect(getElementStyle(signOutLabel).color).toBe(ANCHOR_LIGHT_COLORS.danger);
+
+    signOutBtn.props.onPress();
+    expect(onLogout).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to useTheme toggleTheme when onToggleTheme prop is omitted', () => {
+    const element = renderSideMenu({
+      isOpen: true,
+      onClose: vi.fn(),
+      onNavigate: vi.fn(),
+      currentScreen: 'notes',
+    });
+
+    const themeBtn = findElements(
+      element,
+      (el) => el.props?.accessibilityLabel === 'Theme toggle'
+    )[0];
+    expect(themeBtn).toBeDefined();
+    themeBtn.props.onPress();
+    expect(mockToggleTheme).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders Light toggle label when isDark is true and wires spaces tree + count', () => {
+    const onSelectSpace = vi.fn();
+    const onNavigate = vi.fn();
+    const onClose = vi.fn();
+    const spaces = [
+      { id: 's1', name: 'Work', parentSpaceId: null, position: 0, createdAt: '' },
+      { id: 's2', name: 'Personal', parentSpaceId: null, position: 1, createdAt: '' },
+    ];
+
+    const element = renderSideMenu({
+      isOpen: true,
+      onClose,
+      onNavigate,
+      currentScreen: 'archive',
+      isDark: true,
+      spaces,
+      activeSpaceId: 's1',
+      onSelectSpace,
+    });
+
+    const texts = findElements(element, (el) => typeof el.props?.children === 'string').map(
+      (el) => el.props.children
+    );
+    expect(texts).toContain('☀️ Light');
+
+    const spaceSelector = findElements(
+      element,
+      (el) => el.props?.spaces === spaces && typeof el.props?.onSelectSpace === 'function'
+    )[0];
+    expect(spaceSelector).toBeDefined();
+
+    spaceSelector.props.onSelectSpace('s2');
+    expect(onSelectSpace).toHaveBeenCalledWith('s2');
+    expect(onNavigate).toHaveBeenCalledWith('notes');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('triggers onClose when close button is pressed', () => {
@@ -217,12 +400,14 @@ describe('MobileSideMenu', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('shows visible focus on the close and navigation controls', () => {
+  it('shows visible focus on the close, navigation, backdrop, and footer controls', () => {
     const props = {
       isOpen: true,
       onClose: vi.fn(),
       onNavigate: vi.fn(),
       currentScreen: 'notes' as const,
+      onToggleTheme: vi.fn(),
+      onLogout: vi.fn(),
     };
     const initial = renderSideMenu(props);
     const closeButton = findElements(
@@ -239,7 +424,7 @@ describe('MobileSideMenu', () => {
     )[0];
     expect(getElementStyle(focusedClose)).toMatchObject({
       borderWidth: 3,
-      borderColor: '#176f8a',
+      borderColor: ANCHOR_ACCENTS.coral.light.strong,
     });
     focusedClose.props.onBlur();
     const blurredClose = findElements(
@@ -262,7 +447,7 @@ describe('MobileSideMenu', () => {
     expect(focusedNotes.props.accessibilityState.selected).toBe(true);
     expect(getElementStyle(focusedNotes)).toMatchObject({
       borderWidth: 3,
-      borderColor: '#ffffff',
+      borderColor: ANCHOR_ACCENTS.coral.light.ink,
     });
     focusedNotes.props.onBlur();
     const blurredNotes = findElements(
@@ -270,7 +455,7 @@ describe('MobileSideMenu', () => {
       (el) => el.props?.accessibilityLabel === 'Notes'
     )[0];
     expect(blurredNotes.props.accessibilityState.selected).toBe(true);
-    expect(getElementStyle(blurredNotes).borderWidth).toBeUndefined();
+    expect(getElementStyle(blurredNotes).borderWidth).toBe(1);
 
     const backdrop = findElements(
       renderSideMenu(props),
@@ -283,7 +468,21 @@ describe('MobileSideMenu', () => {
     )[0];
     expect(getElementStyle(focusedBackdrop)).toMatchObject({
       borderWidth: 3,
-      borderColor: '#176f8a',
+      borderColor: ANCHOR_ACCENTS.coral.light.strong,
+    });
+
+    const themeToggle = findElements(
+      renderSideMenu(props),
+      (el) => el.props?.accessibilityLabel === 'Theme toggle'
+    )[0];
+    themeToggle.props.onFocus();
+    const focusedThemeToggle = findElements(
+      renderSideMenu(props),
+      (el) => el.props?.accessibilityLabel === 'Theme toggle'
+    )[0];
+    expect(getElementStyle(focusedThemeToggle)).toMatchObject({
+      borderWidth: 3,
+      borderColor: ANCHOR_ACCENTS.coral.light.strong,
     });
   });
 });

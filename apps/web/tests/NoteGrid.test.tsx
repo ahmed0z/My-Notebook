@@ -17,7 +17,7 @@ describe('NoteGrid', () => {
     expect(screen.getByText('Regular Note')).toBeInTheDocument();
   });
 
-  it('renders HomePage notes and compact QuickCaptureBar without a greeting heading', () => {
+  it('renders HomePage notes and compact QuickCaptureBar with the Anchor workspace heading', () => {
     const notes: NoteDto[] = [
       {
         id: '1',
@@ -33,11 +33,11 @@ describe('NoteGrid', () => {
 
     render(<HomePage notes={notes} onSelectNote={() => {}} />);
 
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Notes', level: 1 })).toBeInTheDocument();
     expect(screen.getByText('Pinned Note')).toBeInTheDocument();
   });
 
-  it('renders .mini 2-column table preview and rounded-full checklist indicators on NoteCard', () => {
+  it('renders .mini 2-column table preview and rounded-[6px] checklist indicators on NoteCard', () => {
     const note: NoteDto = {
       id: '3',
       title: 'Table & Checklist Note',
@@ -94,8 +94,9 @@ describe('NoteGrid', () => {
     expect(miniTable).toHaveTextContent('Design');
     expect(miniTable).toHaveTextContent('Done');
 
-    const checklistDots = container.querySelectorAll('.rounded-full');
-    expect(checklistDots.length).toBeGreaterThanOrEqual(2);
+    const checklistDots = container.querySelectorAll('.chk span.ck');
+    expect(checklistDots.length).toBe(1);
+    expect(screen.getByText('1 done')).toBeInTheDocument();
   });
 
   it('reorders notes within the same section via drag and drop and ignores cross-section drops', () => {
@@ -117,9 +118,9 @@ describe('NoteGrid', () => {
       />,
     );
 
-    const cardA = screen.getByText('Note A').closest('.card')!;
-    const cardB = screen.getByText('Note B').closest('.card')!;
-    const pinnedCard = screen.getByText('Pinned 1').closest('.card')!;
+    const cardA = screen.getByText('Note A').closest('.nc')!;
+    const cardB = screen.getByText('Note B').closest('.nc')!;
+    const pinnedCard = screen.getByText('Pinned 1').closest('.nc')!;
     const dataTransfer = { effectAllowed: '', dropEffect: '', setData: vi.fn(), getData: () => 'n1' };
 
     fireEvent.dragStart(cardA, { dataTransfer });

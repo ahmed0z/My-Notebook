@@ -12,6 +12,7 @@ import {
   ImageBlockContent,
 } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
+import { fontFamilies } from '../../theme/fonts';
 import { MobileTextBlock } from './MobileTextBlock';
 import { MobileChecklistBlock } from './MobileChecklistBlock';
 import { MobileTableBlock } from './MobileTableBlock';
@@ -61,7 +62,8 @@ export const MobileNestedBlockList: React.FC<MobileNestedBlockListProps> = ({
   onOpenNote,
   emptyPlaceholder,
 }) => {
-  const { isDark, colors } = useTheme();
+  const { colors } = useTheme();
+  const dividerColor = colors.divider ?? colors.border;
   const safeBlocks = Array.isArray(blocks) ? blocks : [];
 
   const handleUpdateBlock = (id: string, updatedContent: NestedBlockContent) => {
@@ -94,7 +96,7 @@ export const MobileNestedBlockList: React.FC<MobileNestedBlockListProps> = ({
           key={block.id}
           style={[
             styles.blockRow,
-            { borderBottomColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' },
+            { borderBottomColor: dividerColor },
           ]}
         >
           <View style={styles.reorderControls}>
@@ -193,6 +195,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   emptyText: {
+    fontFamily: fontFamilies.sans,
     fontSize: 12,
     fontStyle: 'italic',
     paddingVertical: 4,

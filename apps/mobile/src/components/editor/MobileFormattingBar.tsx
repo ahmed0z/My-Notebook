@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { MobileFocusableTouchable as TouchableOpacity } from '../MobileFocusable';
 import {
+  ANCHOR_RADII,
   BG_COLOR_OPTIONS,
   BgColorToken,
   InlineStyle,
@@ -11,6 +12,7 @@ import {
   resolveTextColorHex,
 } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
+import { fontFamilies } from '../../theme/fonts';
 import { MobileFormattingActiveState } from './formattingUtils';
 
 export interface MobileFormattingBarProps {
@@ -72,14 +74,14 @@ export const MobileFormattingBar: React.FC<MobileFormattingBarProps> = ({
   const getButtonContainerStyle = (selected: boolean, isMixed?: boolean) => [
     styles.toggleBtn,
     selected
-      ? { backgroundColor: colors.buttonBg }
+      ? { backgroundColor: colors.inverse ?? colors.buttonBg }
       : isMixed
-        ? { backgroundColor: colors.inputBg }
+        ? { backgroundColor: colors.subtle ?? colors.inputBg }
         : null,
   ];
 
   const getButtonTextColor = (selected: boolean) =>
-    selected ? colors.buttonText : colors.text;
+    selected ? (colors.onInverse ?? colors.buttonText) : colors.text;
 
   return (
     <View
@@ -247,7 +249,7 @@ export const MobileFormattingBar: React.FC<MobileFormattingBarProps> = ({
               style={[
                 styles.swatchBtn,
                 {
-                  backgroundColor: swatchHex ?? (isDark ? '#1c1917' : '#ffffff'),
+                  backgroundColor: swatchHex ?? colors.surface,
                   borderColor: isSelected ? colors.accent : colors.border,
                   borderWidth: isSelected ? 2 : 1,
                 },
@@ -293,41 +295,42 @@ const styles = StyleSheet.create({
     minWidth: 30,
     height: 30,
     paddingHorizontal: 7,
-    borderRadius: 7,
+    borderRadius: ANCHOR_RADII.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },
   toggleBtnText: {
+    fontFamily: fontFamilies.sans,
     fontSize: 14,
   },
   historyBtnText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 16,
-    fontWeight: '600',
   },
   disabledBtn: {
     opacity: 0.35,
   },
   boldText: {
-    fontWeight: 'bold',
+    fontFamily: fontFamilies.sansBold,
   },
   italicText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontStyle: 'italic',
-    fontWeight: '600',
   },
   underlineText: {
+    fontFamily: fontFamilies.sansSemiBold,
     textDecorationLine: 'underline',
-    fontWeight: '600',
   },
   sizeBtnText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 13,
-    fontWeight: '600',
   },
   sizeSmText: {
     fontSize: 11,
   },
   sizeLgText: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 15,
-    fontWeight: '700',
   },
   divider: {
     width: 1,
@@ -342,20 +345,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   colorSwatchLetter: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 13,
-    fontWeight: '700',
   },
   swatchCheck: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 12,
-    fontWeight: 'bold',
   },
   swatchNoneSlash: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 13,
-    fontWeight: '600',
   },
   clearText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 13,
-    fontWeight: '600',
     textDecorationLine: 'line-through',
   },
 });

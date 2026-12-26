@@ -136,7 +136,7 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] [background-image:var(--glow)] bg-fixed pb-20 text-[var(--ink)] transition-colors">
+    <div className="min-h-screen bg-[var(--bg)] pb-20 text-[var(--ink)] transition-colors">
       <Header
         onSearch={setSearchQuery}
         username={username}

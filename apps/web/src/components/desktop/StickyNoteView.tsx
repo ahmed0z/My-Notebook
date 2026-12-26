@@ -3,7 +3,6 @@ import { Loader2, Maximize2, Minimize2, Minus, X } from 'lucide-react';
 import { NoteDto, SpaceDto } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { DesktopApi, DESKTOP_CLIENT_ID } from '../../api/desktop';
-import { ForcedThemeProvider } from '../../context/ThemeContext';
 import { StickyNoteCanvas } from './StickyNoteCanvas';
 
 export interface StickyNoteViewProps {
@@ -382,10 +381,13 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
     return (
       <div
         ref={containerRef}
-        className="dark h-screen w-screen flex items-center justify-center bg-transparent text-[#f4f5f8]"
+        className="h-screen w-screen flex items-center justify-center bg-transparent text-[var(--ink)]"
       >
-        <div className="sticky-obsidian-shell rounded-[20px] border border-white/15 p-5">
-          <Loader2 className="w-6 h-6 animate-spin text-sky-400" />
+        <div
+          className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-5"
+          style={{ boxShadow: 'var(--shadow-dialog)' }}
+        >
+          <Loader2 className="w-6 h-6 animate-spin text-[var(--accent)]" />
         </div>
       </div>
     );
@@ -395,14 +397,17 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
     return (
       <div
         ref={containerRef}
-        className="dark h-screen w-screen flex items-center justify-center bg-transparent text-[#f4f5f8] p-4 text-center"
+        className="h-screen w-screen flex items-center justify-center bg-transparent text-[var(--ink)] p-4 text-center"
       >
-        <div className="sticky-obsidian-shell rounded-[20px] border border-white/15 flex flex-col items-center justify-center gap-3 p-5">
+        <div
+          className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] flex flex-col items-center justify-center gap-3 p-5"
+          style={{ boxShadow: 'var(--shadow-dialog)' }}
+        >
           <p className="text-sm font-medium">{error || 'Note not found'}</p>
           <button
             type="button"
             onClick={handleClose}
-            className="px-3 py-1.5 rounded-xl bg-[var(--accent)] text-[var(--on)] text-xs font-medium"
+            className="px-3 py-1.5 rounded-xl bg-[var(--inverse)] text-[var(--on-inverse)] text-xs font-medium"
           >
             Close
           </button>
@@ -418,7 +423,7 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
         onClick={handleMinimize}
         title="Minimize sticky note"
         aria-label="Minimize sticky note"
-        className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+        className="rounded-lg p-1.5 text-[var(--muted)] transition hover:bg-[var(--sticky-surface,var(--subtle))] hover:text-[var(--ink)]"
       >
         <Minus className="w-3.5 h-3.5" />
       </button>
@@ -427,7 +432,7 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
         onClick={() => void handleToggleMaximize()}
         title={isMaximized ? 'Restore sticky note' : 'Maximize sticky note'}
         aria-label={isMaximized ? 'Restore sticky note' : 'Maximize sticky note'}
-        className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+        className="rounded-lg p-1.5 text-[var(--muted)] transition hover:bg-[var(--sticky-surface,var(--subtle))] hover:text-[var(--ink)]"
       >
         {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
       </button>
@@ -436,7 +441,7 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
         onClick={handleClose}
         title="Close sticky note"
         aria-label="Close sticky note"
-        className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-red-500/80 hover:text-white"
+        className="rounded-lg p-1.5 text-[var(--muted)] transition hover:bg-[var(--danger)] hover:text-[var(--on-danger)]"
       >
         <X className="w-3.5 h-3.5" />
       </button>
@@ -444,51 +449,49 @@ export const StickyNoteView: React.FC<StickyNoteViewProps> = ({ noteId }) => {
   );
 
   return (
-    <ForcedThemeProvider mode="dark">
-      <div
-        ref={containerRef}
-        data-testid="sticky-note-root"
-        className="dark h-screen w-screen relative overflow-hidden bg-transparent text-[#f4f5f8]"
-      >
-        <StickyNoteCanvas
-          note={note}
-          notes={notes}
-          spaces={spaces}
-          stickyScale={scale}
-          isStickyMaximized={isMaximized}
-          onHeaderPointerDown={handleHeaderPointerDown}
-          stickyHeaderControls={stickyHeaderControls}
-          alwaysOnTop={alwaysOnTop}
-          onToggleAlwaysOnTop={() => void handleToggleAlwaysOnTop()}
-          onToggleMaximize={() => void handleToggleMaximize()}
-          onClose={handleClose}
-          onNoteUpdated={(updated) => setNote((prev) => (prev ? { ...prev, ...updated } : updated))}
-          onDeleteNote={async (deletedId) => {
-            if (note.accessLevel && note.accessLevel !== 'owner') {
-              return;
-            }
-            try {
-              await ApiClient.deleteNote(deletedId);
-            } finally {
-              void DesktopApi.closeStickyNote(noteId);
-            }
-          }}
-          onOpenNote={async (targetId) => {
-            await DesktopApi.openStickyNote(targetId);
-          }}
-        />
+    <div
+      ref={containerRef}
+      data-testid="sticky-note-root"
+      className="h-screen w-screen relative overflow-hidden bg-transparent text-[var(--ink)]"
+    >
+      <StickyNoteCanvas
+        note={note}
+        notes={notes}
+        spaces={spaces}
+        stickyScale={scale}
+        isStickyMaximized={isMaximized}
+        onHeaderPointerDown={handleHeaderPointerDown}
+        stickyHeaderControls={stickyHeaderControls}
+        alwaysOnTop={alwaysOnTop}
+        onToggleAlwaysOnTop={() => void handleToggleAlwaysOnTop()}
+        onToggleMaximize={() => void handleToggleMaximize()}
+        onClose={handleClose}
+        onNoteUpdated={(updated) => setNote((prev) => (prev ? { ...prev, ...updated } : updated))}
+        onDeleteNote={async (deletedId) => {
+          if (note.accessLevel && note.accessLevel !== 'owner') {
+            return;
+          }
+          try {
+            await ApiClient.deleteNote(deletedId);
+          } finally {
+            void DesktopApi.closeStickyNote(noteId);
+          }
+        }}
+        onOpenNote={async (targetId) => {
+          await DesktopApi.openStickyNote(targetId);
+        }}
+      />
 
-        {/* 8-way window resize handles (hidden while maximized) */}
-        {!isMaximized &&
-          RESIZE_HANDLES.map(({ dir, className }) => (
-            <div
-              key={dir}
-              data-testid={`sticky-resize-${dir}`}
-              onPointerDown={(e) => startResize(e, dir)}
-              className={`fixed z-[130] ${className}`}
-            />
-          ))}
-      </div>
-    </ForcedThemeProvider>
+      {/* 8-way window resize handles (hidden while maximized) */}
+      {!isMaximized &&
+        RESIZE_HANDLES.map(({ dir, className }) => (
+          <div
+            key={dir}
+            data-testid={`sticky-resize-${dir}`}
+            onPointerDown={(e) => startResize(e, dir)}
+            className={`fixed z-[130] ${className}`}
+          />
+        ))}
+    </div>
   );
 };

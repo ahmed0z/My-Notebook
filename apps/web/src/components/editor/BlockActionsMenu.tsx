@@ -116,7 +116,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
   }, [anchorEl]);
 
   const itemClass =
-    'w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 text-left transition';
+    'w-full flex items-center gap-2 px-2 py-1.5 rounded-[8px] text-[var(--ink)] hover:bg-[var(--subtle)] text-left transition';
 
   const menuContent = (
     <>
@@ -137,9 +137,9 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
           left: anchorEl ? coords.left : 8,
           visibility: anchorEl && !isPositioned ? 'hidden' : 'visible',
         }}
-        className="fixed z-50 w-48 max-h-[calc(100vh-16px)] overflow-y-auto bg-white dark:bg-stone-900 rounded-xl shadow-2xl border border-stone-200/90 dark:border-stone-800 p-1.5 text-xs space-y-1 animate-menu-enter"
+        className="fixed z-50 w-48 max-h-[calc(100vh-16px)] overflow-y-auto bg-[var(--surface)] rounded-[14px] shadow-[var(--shadow-menu)] border border-[var(--border)] p-1.5 text-xs space-y-1 animate-menu-enter"
       >
-        <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+        <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
           Turn Into
         </div>
         <div className="space-y-0.5">
@@ -151,7 +151,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             }}
             className={itemClass}
           >
-            <Type className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <Type className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             <span>Text</span>
           </button>
           <button
@@ -162,7 +162,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             }}
             className={itemClass}
           >
-            <Heading1 className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <Heading1 className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             <span>Heading 1</span>
           </button>
           <button
@@ -173,7 +173,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             }}
             className={itemClass}
           >
-            <Heading2 className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <Heading2 className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             <span>Heading 2</span>
           </button>
           <button
@@ -184,7 +184,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             }}
             className={itemClass}
           >
-            <Heading3 className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <Heading3 className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             <span>Heading 3</span>
           </button>
           <button
@@ -195,7 +195,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             }}
             className={itemClass}
           >
-            <CheckSquare className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <CheckSquare className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             <span>To-Do list</span>
           </button>
           <button
@@ -206,7 +206,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             }}
             className={itemClass}
           >
-            <Table className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <Table className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             <span>Table</span>
           </button>
           <button
@@ -217,7 +217,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             }}
             className={itemClass}
           >
-            <ListTodo className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <ListTodo className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             <span>Task Table</span>
           </button>
           <button
@@ -228,7 +228,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             }}
             className={itemClass}
           >
-            <ImageIcon className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <ImageIcon className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             <span>Image</span>
           </button>
           {allowToggle && (
@@ -240,15 +240,15 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
               }}
               className={itemClass}
             >
-              <ChevronRight className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
               <span>Toggle</span>
             </button>
           )}
         </div>
 
-        <div className="h-px bg-stone-100 dark:bg-stone-800 my-1" />
+        <div className="h-px bg-[var(--divider)] my-1" />
 
-        <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+        <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
           Actions
         </div>
         <div className="space-y-0.5">
@@ -260,7 +260,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             }}
             className={itemClass}
           >
-            <Copy className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <Copy className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             <span>Duplicate</span>
           </button>
           <button
@@ -271,7 +271,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             }}
             className={itemClass}
           >
-            <FileText className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <FileText className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             <span>Copy content</span>
           </button>
           {onMoveUp && (
@@ -284,7 +284,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
               }}
               className={`${itemClass} disabled:opacity-30`}
             >
-              <ChevronUp className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+              <ChevronUp className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
               <span>Move up</span>
             </button>
           )}
@@ -298,13 +298,13 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
               }}
               className={`${itemClass} disabled:opacity-30`}
             >
-              <ChevronDown className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
               <span>Move down</span>
             </button>
           )}
         </div>
 
-        <div className="h-px bg-stone-100 dark:bg-stone-800 my-1" />
+        <div className="h-px bg-[var(--divider)] my-1" />
 
         <button
           type="button"
@@ -312,7 +312,7 @@ export const BlockActionsMenu: React.FC<BlockActionsMenuProps> = ({
             onDelete();
             onClose();
           }}
-          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-left font-medium transition"
+          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[8px] text-[var(--danger)] hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-left font-medium transition"
         >
           <Trash2 className="w-3.5 h-3.5 shrink-0" />
           <span>Delete block</span>

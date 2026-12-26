@@ -1,11 +1,14 @@
-import { KEEP_COLORS } from '../components/ColorPicker';
-import { getNoteCardColor } from '../context/ThemeContext';
+import { NoteColorPalette, resolveNotePalette } from '@notebook/shared';
 
-const NOTE_COLOR_ALIASES: Record<string, string> = {
-  yellow: 'Sand',
-  coral: 'Coral',
-  blue: 'Sage',
+const LEGACY_COLOR_ALIASES: Record<string, string> = {
+  coral: 'red',
 };
+
+function normalizeNoteColorInput(color?: string | null): string | null | undefined {
+  if (!color) return color;
+  const trimmed = color.trim().toLowerCase();
+  return LEGACY_COLOR_ALIASES[trimmed] ?? color;
+}
 
 export function isDarkColorHex(hex?: string | null): boolean {
   if (!hex) return false;
@@ -19,16 +22,27 @@ export function isDarkColorHex(hex?: string | null): boolean {
   return luminance < 0.35;
 }
 
-export function getNoteCardBackgrounds(color?: string | null): { light: string; dark: string } {
-  const paletteName = color ? NOTE_COLOR_ALIASES[color.trim().toLowerCase()] : undefined;
-  const displayColor = paletteName
-    ? KEEP_COLORS.find((paletteColor) => paletteColor.name === paletteName)?.hex ?? color
-    : color;
-  const light = getNoteCardColor(displayColor, false);
-  const mappedDark = getNoteCardColor(displayColor, true);
-
+/**
+ * Returns light and dark Anchor note palettes for a stored note color.
+ */
+export function getNoteCardPalettes(color?: string | null): {
+  light: NoteColorPalette;
+  dark: NoteColorPalette;
+} {
+  const normalized = normalizeNoteColorInput(color);
   return {
-    light,
-    dark: mappedDark === light ? getNoteCardColor(undefined, true) : mappedDark,
+    light: resolveNotePalette(normalized, false),
+    dark: resolveNotePalette(normalized, true),
+  };
+}
+
+/**
+ * Returns light and dark Anchor note card background hexes for a stored note color.
+ */
+export function getNoteCardBackgrounds(color?: string | null): { light: string; dark: string } {
+  const { light, dark } = getNoteCardPalettes(color);
+  return {
+    light: light.bg,
+    dark: dark.bg,
   };
 }

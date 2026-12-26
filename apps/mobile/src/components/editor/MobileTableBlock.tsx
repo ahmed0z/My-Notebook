@@ -5,12 +5,14 @@ import {
   MobileFocusableTouchable as TouchableOpacity,
 } from '../MobileFocusable';
 import {
+  ANCHOR_RADII,
   StyleRun,
   TableBlockContent,
   resolveBgColorHex,
   splitTextByRuns,
 } from '@notebook/shared';
 import { useTheme } from '../../context/ThemeContext';
+import { fontFamilies } from '../../theme/fonts';
 import {
   mapInlineStyleToTextStyle,
   remapMobileTableOnAddCol,
@@ -55,6 +57,7 @@ function renderFormattedTableSpans(
 
 export const MobileTableBlock: React.FC<MobileTableBlockProps> = ({ content, onChange }) => {
   const { isDark, colors } = useTheme();
+  const headerBg = colors.subtle ?? colors.inputBg;
   const columns = content?.columns?.length ? content.columns : ['Col 1', 'Col 2'];
   const rows = content?.rows?.length
     ? content.rows
@@ -233,7 +236,7 @@ export const MobileTableBlock: React.FC<MobileTableBlockProps> = ({ content, onC
       <ScrollView horizontal showsHorizontalScrollIndicator>
         <View style={[styles.table, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           {/* Header */}
-          <View style={[styles.headerRow, { backgroundColor: colors.inputBg, borderBottomColor: colors.border }]}>
+          <View style={[styles.headerRow, { backgroundColor: headerBg, borderBottomColor: colors.border }]}>
             {columns.map((col, ci) => {
               const isEditing = validEditingCell?.row === -1 && validEditingCell?.col === ci;
               const headerBgHex = resolveBgColorHex(
@@ -402,7 +405,7 @@ const styles = StyleSheet.create({
   },
   table: {
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: ANCHOR_RADII.sm,
     overflow: 'hidden',
   },
   headerRow: {
@@ -429,7 +432,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerText: {
-    fontWeight: '600',
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 12,
   },
   cell: {
@@ -445,15 +448,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cellText: {
+    fontFamily: fontFamilies.sans,
     fontSize: 12,
   },
   headerInput: {
+    fontFamily: fontFamilies.sansSemiBold,
     flex: 1,
-    fontWeight: '600',
     fontSize: 12,
     padding: 2,
   },
   cellInput: {
+    fontFamily: fontFamilies.sans,
     fontSize: 12,
     padding: 2,
   },
@@ -471,8 +476,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   deleteBtnText: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 15,
-    fontWeight: 'bold',
     lineHeight: 16,
   },
   addColBtn: {
@@ -497,12 +502,12 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     borderWidth: 1,
-    borderRadius: 6,
+    borderRadius: ANCHOR_RADII.xs,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
   btnText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 12,
-    fontWeight: '600',
   },
 });

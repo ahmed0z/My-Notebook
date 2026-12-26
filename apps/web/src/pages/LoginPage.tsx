@@ -157,20 +157,20 @@ export const LoginPage: React.FC = () => {
   };
 
   const inputBaseClass =
-    'w-full py-2.5 rounded-xl border border-[var(--line)] bg-[var(--soft)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/25 focus:outline-none text-sm transition-all';
+    'w-full py-2.5 rounded-[10px] border border-[var(--border)] bg-[var(--subtle)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--field-line)] focus:ring-2 focus:ring-[var(--accent)]/25 focus:outline-none text-sm transition-all';
   const primaryBtnClass =
-    'w-full py-2.5 rounded-xl bg-[var(--accent)] text-[var(--on)] font-medium text-sm hover:opacity-90 transition-all shadow-md active:scale-[0.99] disabled:opacity-50';
+    'w-full py-2.5 rounded-[10px] bg-[var(--inverse)] text-[var(--on-inverse)] font-medium text-sm hover:opacity-90 transition-all active:scale-[0.99] disabled:opacity-50';
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg)] [background-image:var(--glow)] bg-fixed text-[var(--ink)] transition-colors">
-      <div className="max-w-md w-full glass p-8 rounded-[22px] shadow-[var(--shadow)] space-y-6 transition-all">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg)] text-[var(--ink)] transition-colors">
+      <div className="max-w-md w-full bg-[var(--surface)] border border-[var(--border)] p-8 rounded-[20px] shadow-[var(--shadow-raised)] space-y-6 transition-all">
         {mode !== 'forgot' ? (
           <>
             {/* Segmented Control */}
             <div
               role="tablist"
               aria-label="Authentication Options"
-              className="grid grid-cols-2 p-1.5 bg-[var(--soft)] rounded-2xl border border-[var(--line)]"
+              className="grid grid-cols-2 p-1 bg-[var(--subtle)] rounded-[12px] border border-[var(--border)]"
             >
               <button
                 type="button"
@@ -179,9 +179,9 @@ export const LoginPage: React.FC = () => {
                 aria-selected={mode === 'login'}
                 aria-controls="panel-login"
                 onClick={() => handleTabSwitch('login')}
-                className={`py-2 text-sm font-medium rounded-xl transition-all ${
+                className={`py-2 text-sm font-medium rounded-[9px] transition-all ${
                   mode === 'login'
-                    ? 'bg-[var(--solid)] text-[var(--ink)] font-semibold shadow-sm'
+                    ? 'bg-[var(--surface)] text-[var(--ink)] font-semibold shadow-sm'
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -194,9 +194,9 @@ export const LoginPage: React.FC = () => {
                 aria-selected={mode === 'signup'}
                 aria-controls="panel-signup"
                 onClick={() => handleTabSwitch('signup')}
-                className={`py-2 text-sm font-medium rounded-xl transition-all ${
+                className={`py-2 text-sm font-medium rounded-[9px] transition-all ${
                   mode === 'signup'
-                    ? 'bg-[var(--solid)] text-[var(--ink)] font-semibold shadow-sm'
+                    ? 'bg-[var(--surface)] text-[var(--ink)] font-semibold shadow-sm'
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -206,7 +206,7 @@ export const LoginPage: React.FC = () => {
 
             {/* Header / Hero */}
             <div className="text-center space-y-2">
-              <div className="mark mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--soft)] border border-[var(--line)] shadow-sm">
+              <div className="mark mx-auto flex h-16 w-16 items-center justify-center rounded-[16px] bg-[var(--subtle)] border border-[var(--border)]">
                 <img
                   src="/logo.png"
                   alt="NoteBook"
@@ -439,7 +439,7 @@ export const LoginPage: React.FC = () => {
                 </div>
 
                 {/* Workspace Privacy & Isolation Hint */}
-                <div className="p-3 rounded-2xl bg-[var(--soft)] border border-[var(--line)] text-xs text-[var(--muted)] flex items-start gap-2.5">
+                <div className="p-3 rounded-[12px] bg-[var(--subtle)] border border-[var(--border)] text-xs text-[var(--muted)] flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <span>Your workspace, spaces, and notes are private and isolated to your account.</span>
                 </div>
@@ -471,7 +471,7 @@ export const LoginPage: React.FC = () => {
             </button>
 
             <div className="text-center space-y-1">
-              <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] flex items-center justify-center mx-auto shadow-sm border border-[var(--line)]">
+              <div className="w-12 h-12 rounded-[14px] bg-[var(--subtle)] text-[var(--accent)] flex items-center justify-center mx-auto border border-[var(--border)]">
                 <KeyRound className="w-5 h-5" />
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
@@ -625,14 +625,14 @@ export const LoginPage: React.FC = () => {
                       setResetStep('request');
                       setError(null);
                     }}
-                    className="flex-1 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--soft)] text-[var(--ink)] text-sm font-medium hover:opacity-80 transition"
+                    className="flex-1 py-2.5 rounded-[10px] border border-[var(--border)] bg-[var(--subtle)] text-[var(--ink)] text-sm font-medium hover:opacity-80 transition"
                   >
                     Resend Code
                   </button>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--on)] font-medium text-sm hover:opacity-90 transition shadow-md disabled:opacity-50"
+                    className="flex-1 py-2.5 rounded-[10px] bg-[var(--inverse)] text-[var(--on-inverse)] font-medium text-sm hover:opacity-90 transition disabled:opacity-50"
                   >
                     {loading ? 'Resetting...' : 'Reset Password'}
                   </button>

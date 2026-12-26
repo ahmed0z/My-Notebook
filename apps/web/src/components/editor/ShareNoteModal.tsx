@@ -120,7 +120,7 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/45"
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[var(--overlay)]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -133,13 +133,13 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
         aria-labelledby="share-note-modal-title"
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-notebook-line bg-white dark:bg-[#1e2128] text-notebook-ink shadow-[0_24px_64px_rgba(0,0,0,0.32)] overflow-hidden"
+        className="w-full max-w-md rounded-[20px] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-dialog)] overflow-hidden"
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-notebook-line">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--divider)]">
           <div className="flex items-center gap-2.5 min-w-0">
             <Share2 className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <div className="min-w-0">
-              <h2 id="share-note-modal-title" className="text-sm font-semibold truncate text-notebook-ink">
+              <h2 id="share-note-modal-title" className="text-sm font-semibold truncate text-[var(--ink)]">
                 Share &ldquo;{noteTitle || 'Untitled'}&rdquo;
               </h2>
             </div>
@@ -148,13 +148,13 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close share dialog"
-            className="p-1.5 rounded-lg text-notebook-muted hover:text-notebook-ink hover:bg-notebook-soft transition-colors"
+            className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-3 border-b border-notebook-line">
+        <form onSubmit={handleSubmit} className="p-5 space-y-3 border-b border-[var(--divider)]">
           <div className="flex items-center gap-2">
             <input
               type="email"
@@ -166,14 +166,14 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
                 if (error) setError(null);
               }}
               disabled={submitting}
-              className="flex-1 min-w-0 px-3 py-2 text-sm rounded-xl border border-notebook-line bg-[#f2f2f7] dark:bg-[#15171c] text-notebook-ink placeholder:text-notebook-muted focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="flex-1 min-w-0 px-3 py-2 text-sm rounded-[10px] border border-[var(--border)] bg-[var(--subtle)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--field-line)] focus:ring-2 focus:ring-[var(--accent)]/25"
             />
             <select
               aria-label="Permission"
               value={permission}
               onChange={(e) => setPermission(e.target.value as SharePermission)}
               disabled={submitting}
-              className="px-2.5 py-2 text-sm rounded-xl border border-notebook-line bg-[#f2f2f7] dark:bg-[#15171c] text-notebook-ink focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="px-2.5 py-2 text-sm rounded-[10px] border border-[var(--border)] bg-[var(--subtle)] text-[var(--ink)] focus:outline-none focus:border-[var(--field-line)] focus:ring-2 focus:ring-[var(--accent)]/25"
             >
               <option value="view">View only</option>
               <option value="edit">Can edit</option>
@@ -181,7 +181,7 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-xl bg-[var(--accent)] text-white hover:opacity-90 disabled:opacity-50 transition-opacity shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-[10px] bg-[var(--inverse)] text-[var(--on-inverse)] hover:opacity-90 disabled:opacity-50 transition-opacity shrink-0"
             >
               <UserPlus className="w-4 h-4" />
               Share
@@ -189,35 +189,35 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
           </div>
 
           {error && (
-            <p role="alert" className="text-xs text-red-500 font-medium">
+            <p role="alert" className="text-xs text-[var(--danger)] font-medium">
               {error}
             </p>
           )}
         </form>
 
-        <div className="p-5 max-h-64 overflow-y-auto space-y-2.5 bg-white dark:bg-[#1e2128]">
+        <div className="p-5 max-h-64 overflow-y-auto space-y-2.5 bg-[var(--surface)]">
           {loading ? (
-            <p className="text-xs text-notebook-muted">Loading collaborators...</p>
+            <p className="text-xs text-[var(--muted)]">Loading collaborators...</p>
           ) : shares.length === 0 ? (
-            <p className="text-xs text-notebook-muted">
+            <p className="text-xs text-[var(--muted)]">
               Not shared with anyone yet. Enter an existing user&apos;s email above to share.
             </p>
           ) : (
             shares.map((share) => (
               <div
                 key={share.id}
-                className="flex items-center justify-between gap-2 py-2 px-3 rounded-xl border border-notebook-line bg-[#f2f2f7] dark:bg-[#15171c]"
+                className="flex items-center justify-between gap-2 py-2 px-3 rounded-[12px] border border-[var(--border)] bg-[var(--subtle)]"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium truncate text-notebook-ink">{share.name || share.email}</div>
-                  <div className="text-xs text-notebook-muted truncate">{share.email}</div>
+                  <div className="text-sm font-medium truncate text-[var(--ink)]">{share.name || share.email}</div>
+                  <div className="text-xs text-[var(--muted)] truncate">{share.email}</div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <select
                     aria-label={`Permission for ${share.email}`}
                     value={share.permission}
                     onChange={(e) => handlePermissionChange(share, e.target.value as SharePermission)}
-                    className="px-2 py-1 text-xs rounded-lg border border-notebook-line bg-white dark:bg-[#1e2128] text-notebook-ink focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                    className="px-2 py-1 text-xs rounded-[8px] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] focus:outline-none focus:border-[var(--field-line)] focus:ring-2 focus:ring-[var(--accent)]/25"
                   >
                     <option value="view">View only</option>
                     <option value="edit">Can edit</option>
@@ -226,7 +226,7 @@ export const ShareNoteModal: React.FC<ShareNoteModalProps> = ({
                     type="button"
                     aria-label={`Remove ${share.email}`}
                     onClick={() => handleRevoke(share)}
-                    className="p-1.5 rounded-lg text-notebook-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                    className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

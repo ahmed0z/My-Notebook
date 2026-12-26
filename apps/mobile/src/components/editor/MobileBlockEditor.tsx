@@ -2,6 +2,7 @@ import React, { useReducer, useEffect, useState, useRef } from 'react';
 import { View, StyleSheet, Text } from 'react-native';
 import { MobileFocusableTouchable as TouchableOpacity } from '../MobileFocusable';
 import {
+  ANCHOR_RADII,
   BlockContent,
   BlockDto,
   BlockType,
@@ -25,6 +26,7 @@ import { useMobileFormatting } from './formattingUtils';
 import { MobileNoteHistoryController } from './history/useMobileNoteHistory';
 import { MobileApiClient } from '../../api/mobileClient';
 import { useTheme } from '../../context/ThemeContext';
+import { fontFamilies } from '../../theme/fonts';
 
 export interface MobileBlockEditorBridge {
   cancelPendingSaves: () => void;
@@ -593,7 +595,9 @@ export const MobileBlockEditor: React.FC<MobileBlockEditorProps> = ({
     void controller.retrySync();
   };
 
-  const { isDark, colors } = useTheme();
+  const { colors } = useTheme();
+  const dividerColor = colors.divider ?? colors.border;
+  const chipBg = colors.subtle ?? colors.inputBg;
 
   return (
     <View style={styles.container}>
@@ -604,7 +608,7 @@ export const MobileBlockEditor: React.FC<MobileBlockEditorProps> = ({
         );
 
         return (
-          <View key={block.id} style={[styles.blockRow, { borderBottomColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)' }]}>
+          <View key={block.id} style={[styles.blockRow, { borderBottomColor: dividerColor }]}>
             {/* Reorder arrows */}
             <View style={styles.reorderControls}>
               <TouchableOpacity
@@ -687,7 +691,7 @@ export const MobileBlockEditor: React.FC<MobileBlockEditorProps> = ({
       <TouchableOpacity
         onPress={() => setShowBacklinks(true)}
         accessibilityLabel="Open backlinks"
-        style={[styles.backlinksBtn, { backgroundColor: colors.inputBg, borderColor: colors.border }]}
+        style={[styles.backlinksBtn, { backgroundColor: chipBg, borderColor: colors.border }]}
       >
         <Text style={[styles.backlinksBtnText, { color: colors.textSecondary }]}>🔗 Backlinks</Text>
       </TouchableOpacity>
@@ -718,7 +722,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingVertical: 4,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.03)',
   },
   reorderControls: {
     paddingRight: 6,
@@ -729,10 +732,6 @@ const styles = StyleSheet.create({
   },
   arrowText: {
     fontSize: 10,
-    color: '#78716c',
-  },
-  disabledText: {
-    color: '#d6d3d1',
   },
   blockContent: {
     flex: 1,
@@ -744,21 +743,17 @@ const styles = StyleSheet.create({
   },
   deleteBlockText: {
     fontSize: 13,
-    color: '#a8a29e',
   },
   backlinksBtn: {
     marginTop: 8,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    backgroundColor: '#f5f5f4',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: ANCHOR_RADII.sm,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: '#e7e5e4',
   },
   backlinksBtnText: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: '#44403c',
+    fontFamily: fontFamilies.sansMedium,
+    fontSize: 12,
   },
 });

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, TextInput, TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { ANCHOR_RADII } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
+import { fontFamilies } from '../theme/fonts';
 
 export interface MobileSearchBarProps {
   value?: string;
@@ -12,8 +14,8 @@ export interface MobileSearchBarProps {
 export const MobileSearchBar: React.FC<MobileSearchBarProps> = ({
   value = '',
   onSearch,
-  placeholder = 'Search notes...',
-  debounceMs = 300
+  placeholder = 'Search notes',
+  debounceMs = 300,
 }) => {
   const [query, setQuery] = useState(value);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -61,19 +63,34 @@ export const MobileSearchBar: React.FC<MobileSearchBarProps> = ({
     onSearchRef.current('');
   };
 
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const surfaceBg = colors.surface ?? colors.inputBg;
+  const subtleBg = colors.subtle ?? colors.surface;
 
   return (
-    <View style={styles.container}>
+    <View
+      testID="mobile-search-bar-pill"
+      style={[
+        styles.container,
+        {
+          backgroundColor: surfaceBg,
+          borderColor: colors.border,
+          shadowOpacity: isDark ? 0.28 : 0.08,
+        },
+        isSearchFocused && [styles.pillFocusedControl, { borderColor: colors.accent }],
+      ]}
+    >
+      <View
+        style={styles.searchIconWrap}
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text style={[styles.searchIcon, { color: colors.textMuted }]}>⌕</Text>
+      </View>
       <TextInput
         style={[
           styles.input,
-          {
-            backgroundColor: colors.inputBg,
-            borderColor: colors.border,
-            color: colors.text,
-          },
-          isSearchFocused && [styles.inputFocusedControl, { borderColor: colors.accent }],
+          { color: colors.text },
         ]}
         placeholder={placeholder}
         value={query}
@@ -92,7 +109,7 @@ export const MobileSearchBar: React.FC<MobileSearchBarProps> = ({
           onPress={handleClear}
           style={[
             styles.clearBtn,
-            { backgroundColor: colors.surface, borderColor: colors.border },
+            { backgroundColor: subtleBg, borderColor: colors.border },
             isClearFocused && [styles.focusedControl, { borderColor: colors.accent }],
           ]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -109,7 +126,7 @@ export const MobileSearchBar: React.FC<MobileSearchBarProps> = ({
 };
 
 const styles = StyleSheet.create({
-  inputFocusedControl: {
+  pillFocusedControl: {
     borderWidth: 3,
   },
   focusedControl: {
@@ -117,38 +134,57 @@ const styles = StyleSheet.create({
     elevation: 3,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.16,
     shadowRadius: 3,
   },
   container: {
-    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 50,
+    borderRadius: ANCHOR_RADII.pill,
+    borderWidth: 1,
+    paddingLeft: 16,
+    paddingRight: 4,
+    shadowColor: '#2d3142',
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  searchIconWrap: {
+    marginRight: 8,
     justifyContent: 'center',
-    marginBottom: 14,
+    alignItems: 'center',
+  },
+  searchIcon: {
+    fontSize: 18,
+    fontWeight: '500',
+    lineHeight: 20,
   },
   input: {
-    minHeight: 50,
-    backgroundColor: '#f5f5f4',
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingRight: 54,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    elevation: 0,
+    paddingHorizontal: 0,
+    paddingRight: 8,
     paddingVertical: 12,
-    fontSize: 16,
+    fontFamily: fontFamilies.sans,
+    fontSize: 15.5,
   },
   clearBtn: {
-    position: 'absolute',
-    right: 4,
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 22,
     borderWidth: 1,
-    backgroundColor: '#e7e5e4',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   clearText: {
     fontSize: 13,
-    fontWeight: 'bold',
+    fontWeight: '700',
     lineHeight: 16,
   },
 });

@@ -96,14 +96,14 @@ export const NoteAutocomplete: React.FC<NoteAutocompleteProps> = ({
       ref={containerRef}
       style={position}
       data-testid="note-autocomplete-popup"
-      className={`absolute z-50 w-64 max-h-56 overflow-y-auto rounded-xl shadow-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 p-1 animate-in fade-in zoom-in-95 duration-100 ${className}`}
+      className={`absolute z-50 w-64 max-h-56 overflow-y-auto rounded-[14px] shadow-[var(--shadow-menu)] border border-[var(--border)] bg-[var(--surface)] p-1 animate-in fade-in zoom-in-95 duration-100 ${className}`}
     >
-      <div className="px-2 py-1 text-[10px] font-semibold tracking-wider uppercase text-stone-400 dark:text-stone-500 border-b border-stone-100 dark:border-stone-700/50 mb-1">
+      <div className="px-2 py-1 text-[10px] font-semibold tracking-[0.08em] uppercase text-[var(--muted)] border-b border-[var(--divider)] mb-1">
         Link Note
       </div>
 
       {matchingNotes.length === 0 ? (
-        <div className="px-3 py-2 text-xs text-stone-400 dark:text-stone-500 italic">
+        <div className="px-3 py-2 text-xs text-[var(--muted)] italic">
           No matching notes found
         </div>
       ) : (
@@ -116,13 +116,13 @@ export const NoteAutocomplete: React.FC<NoteAutocompleteProps> = ({
                   type="button"
                   onClick={() => onSelect(n.title)}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition cursor-pointer ${
+                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[8px] text-left text-xs transition cursor-pointer ${
                     isSelected
-                      ? 'bg-stone-100 dark:bg-stone-700 text-stone-900 dark:text-white font-medium'
-                      : 'text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-700/50'
+                      ? 'bg-[var(--subtle)] text-[var(--ink)] font-medium'
+                      : 'text-[var(--ink)] hover:bg-[var(--subtle)]'
                   }`}
                 >
-                  <FileText className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                  <FileText className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
                   <span className="truncate">{n.title || 'Untitled Note'}</span>
                 </button>
               </li>

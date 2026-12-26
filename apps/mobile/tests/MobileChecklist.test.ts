@@ -32,15 +32,25 @@ vi.mock('../src/context/ThemeContext', () => ({
   useTheme: () => ({
     isDark: false,
     colors: {
-      text: '#1c1917',
-      textMuted: '#78716c',
-      border: '#e7e5e4',
+      text: '#2d3142',
+      textMuted: '#4f5d75',
+      border: '#d8dee6',
       cardBg: '#ffffff',
-      buttonBg: '#1c1917',
-      buttonText: '#ffffff',
-      accent: '#176f8a',
+      buttonBg: '#2d3142',
+      buttonText: '#f5f6f8',
+      accent: '#cc5f2d',
+      accentInk: '#a44004',
+      checkMark: '#ffffff',
+      accentText: '#ffffff',
     },
     getNoteCardColor: () => '#ffffff',
+    getNotePalette: () => ({
+      key: 'none',
+      bg: '#ffffff',
+      border: '#d8dfe6',
+      muted: '#4f5d75',
+      surface: '#f0f4f7',
+    }),
   }),
 }));
 
@@ -99,7 +109,7 @@ beforeEach(() => {
 });
 
 describe('MobileChecklistBlock', () => {
-  it('renders checkboxes with curved corners (borderRadius: 6), borderWidth: 1.5, and transparent background', () => {
+  it('renders Anchor checkboxes with borderRadius: 6, borderWidth: 1.5, and accent fill when checked', () => {
     const content: ChecklistBlockContent = {
       items: [
         { id: '1', text: 'Task 1', checked: false },
@@ -122,22 +132,23 @@ describe('MobileChecklistBlock', () => {
     expect(cb1Style.borderWidth).toBe(1.5);
     expect(cb1Style.backgroundColor).toBe('transparent');
 
-    // Style checks for checkbox 2 (checked) - must NOT have solid/button background
+    // Style checks for checkbox 2 (checked) - Anchor accent fill
     const cb2Style = Array.isArray(checkboxes[1].props.style)
       ? Object.assign({}, ...checkboxes[1].props.style.filter(Boolean))
       : checkboxes[1].props.style;
 
     expect(cb2Style.borderRadius).toBe(6);
     expect(cb2Style.borderWidth).toBe(1.5);
-    expect(cb2Style.backgroundColor).toBe('transparent');
+    expect(cb2Style.backgroundColor).toBe('#cc5f2d');
+    expect(cb2Style.borderColor).toBe('#cc5f2d');
 
-    // Checkmark text should be colored with colors.text
+    // Checkmark text should be colored with colors.checkMark
     const checkmarks = findElements(checkboxes[1], (el) => el.props?.children === '✓');
     expect(checkmarks.length).toBe(1);
     const checkmarkStyle = Array.isArray(checkmarks[0].props.style)
       ? Object.assign({}, ...checkmarks[0].props.style.filter(Boolean))
       : checkmarks[0].props.style;
-    expect(checkmarkStyle.color).toBe('#1c1917');
+    expect(checkmarkStyle.color).toBe('#ffffff');
   });
 
   it('toggles checked state when checkbox is pressed', () => {
@@ -157,7 +168,7 @@ describe('MobileChecklistBlock', () => {
 });
 
 describe('MobileNoteCard Checklist Preview', () => {
-  it('previews checklist items with curved-corner transparent checkboxes', () => {
+  it('previews checklist items with 14px rounded-6px Anchor checkboxes', () => {
     const note: NoteDto = {
       id: 'n1',
       title: 'Checklist Note',
@@ -196,16 +207,21 @@ describe('MobileNoteCard Checklist Preview', () => {
       const style = Array.isArray(el.props?.style)
         ? Object.assign({}, ...el.props.style.filter(Boolean))
         : el.props?.style;
-      return style?.width === 18 && style?.height === 18;
+      return style?.width === 14 && style?.height === 14;
     });
 
     expect(previewCheckboxes.length).toBe(2);
-    const cbStyle = Array.isArray(previewCheckboxes[0].props.style)
+    const uncheckedStyle = Array.isArray(previewCheckboxes[0].props.style)
       ? Object.assign({}, ...previewCheckboxes[0].props.style.filter(Boolean))
       : previewCheckboxes[0].props.style;
+    const checkedStyle = Array.isArray(previewCheckboxes[1].props.style)
+      ? Object.assign({}, ...previewCheckboxes[1].props.style.filter(Boolean))
+      : previewCheckboxes[1].props.style;
 
-    expect(cbStyle.borderRadius).toBe(4);
-    expect(cbStyle.backgroundColor).toBe('transparent');
+    expect(uncheckedStyle.borderRadius).toBe(6);
+    expect(uncheckedStyle.backgroundColor).toBe('transparent');
+    expect(checkedStyle.borderRadius).toBe(6);
+    expect(checkedStyle.backgroundColor).toBe('#cc5f2d');
   });
 
   it('shows and clears visible focus on the card and its actions', () => {
@@ -240,7 +256,7 @@ describe('MobileNoteCard Checklist Preview', () => {
     )[0];
     expect(getElementStyle(focusedCard)).toMatchObject({
       borderWidth: 3,
-      borderColor: '#176f8a',
+      borderColor: '#cc5f2d',
     });
 
     focusedCard.props.onBlur();
@@ -258,7 +274,7 @@ describe('MobileNoteCard Checklist Preview', () => {
       )[0];
       expect(getElementStyle(focusedAction)).toMatchObject({
         borderWidth: 3,
-        borderColor: '#176f8a',
+        borderColor: '#cc5f2d',
       });
 
       focusedAction.props.onBlur();

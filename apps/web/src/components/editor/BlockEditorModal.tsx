@@ -39,7 +39,7 @@ import { ColorPicker } from '../ColorPicker';
 import { getSpaceDotColor } from '../SpaceSelector';
 import { SlashCommandOption } from './SlashCommandMenu';
 import { useTheme } from '../../context/ThemeContext';
-import { getNoteCardBackgrounds, isDarkColorHex } from '../../utils/noteColor';
+import { getNoteCardPalettes } from '../../utils/noteColor';
 import { useSettings } from '../../context/SettingsContext';
 import { NoteActionsMenu } from './NoteActionsMenu';
 import { ShareNoteModal } from './ShareNoteModal';
@@ -3054,10 +3054,9 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   };
 
   const { isDark } = useTheme();
-  const effectiveIsDark = isStickyMode ? true : isDark;
-  const noteCardBackgrounds = getNoteCardBackgrounds(note.color);
-  const modalBg = effectiveIsDark ? noteCardBackgrounds.dark : noteCardBackgrounds.light;
-  const isLightDarkBg = !effectiveIsDark && isDarkColorHex(modalBg);
+  const notePalettes = getNoteCardPalettes(note.color);
+  const notePalette = isDark ? notePalettes.dark : notePalettes.light;
+  const modalBg = notePalette.bg;
   const noteSpace = spacesList.find(s => s.id === note.spaceId);
   const noteMetrics = computeNoteMetrics(blocks);
   const outgoingMentions = noteMetrics.outgoingMentions;
@@ -3066,11 +3065,6 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     note.color.toLowerCase() !== '#ffffff' &&
     note.color.toLowerCase() !== '#fff'
   );
-  const paperBg = effectiveIsDark
-    ? isColoredNote
-      ? `color-mix(in srgb, ${modalBg} 18%, var(--solid))`
-      : 'var(--solid)'
-    : modalBg;
 
   const dialogContent = (
     <>
@@ -3083,7 +3077,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
           if ((e.target as HTMLElement).closest('button, input, a, select, textarea, [data-no-drag]')) return;
           onToggleMaximizeSticky();
         }}
-        className={`relative z-20 flex shrink-0 items-center justify-between border-b border-notebook-line transition-colors ${
+        style={{ borderColor: notePalette.border }}
+        className={`relative z-20 flex shrink-0 items-center justify-between border-b transition-colors ${
           isStickyMode ? 'h-[42px] px-3 select-none cursor-grab active:cursor-grabbing' : 'px-4 py-3 sm:px-8'
         }`}
       >
@@ -3119,10 +3114,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             <div className="flex items-center flex-1 min-w-0 gap-2">
               <span
                 data-testid="sticky-header-color-dot"
-                className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
+                className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border"
                 style={{
-                  backgroundColor: isColoredNote ? note.color : '#8cc8ff',
-                  boxShadow: `0 0 8px ${isColoredNote ? note.color : '#8cc8ff'}80`,
+                  backgroundColor: isColoredNote ? notePalette.surface : 'var(--accent)',
+                  borderColor: notePalette.border,
                 }}
                 aria-hidden="true"
               />
@@ -3137,7 +3132,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                 onChange={(e) => {
                   if (!isViewOnly) handleTitleChange(e.target.value);
                 }}
-                className="w-auto max-w-[52%] min-w-[56px] bg-transparent border-none text-[13px] font-semibold text-white placeholder:text-white/40 focus:outline-none truncate cursor-text"
+                className="w-auto max-w-[52%] min-w-[56px] bg-transparent border-none text-[13px] font-semibold text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none truncate cursor-text"
               />
             </div>
           )}
@@ -3190,7 +3185,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
             >
               <Share2 className="w-4 h-4" />
               {(note.shareCount ?? 0) > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-[var(--accent)] text-white text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-[var(--accent)] text-[var(--check-mark)] text-[9px] font-bold flex items-center justify-center">
                   {note.shareCount}
                 </span>
               )}
@@ -3345,11 +3340,14 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                 <article className="paper relative flex-1 flex flex-col transition-colors duration-300">
                   {isStickyMode && !isOwner && (
                     <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-medium text-white/90">
+                      <span
+                        className="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium text-[var(--ink)]"
+                        style={{ backgroundColor: notePalette.surface }}
+                      >
                         {isViewOnly ? 'View only' : 'Can edit'}
                       </span>
                       {(note.ownerName || note.ownerEmail) && (
-                        <span className="text-white/60">
+                        <span style={{ color: notePalette.muted }}>
                           Shared by {note.ownerName || note.ownerEmail}
                         </span>
                       )}
@@ -3382,14 +3380,17 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                         )}
                       </div>
                     )}
-                    <div className="meta mb-3 flex flex-wrap items-center gap-2 text-[13px] text-notebook-muted">
-                      <span className="chip inline-flex items-center gap-1.5 rounded-full bg-notebook-soft px-2.5 py-0.5 text-[12.5px] text-notebook-ink">
+                    <div className="meta mb-3 flex flex-wrap items-center gap-2 text-[13px]" style={{ color: notePalette.muted }}>
+                      <span
+                        className="chip inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12.5px] text-[var(--ink)]"
+                        style={{ backgroundColor: notePalette.surface, borderColor: notePalette.border }}
+                      >
                         <i
                           className="inline-block h-2 w-2 rounded-[3px]"
                           style={{
                             backgroundColor: noteSpace
                               ? getSpaceDotColor(noteSpace.id)
-                              : 'var(--muted)',
+                              : notePalette.muted,
                           }}
                           aria-hidden="true"
                         />
@@ -3404,7 +3405,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                               setColorPickerAnchor((prev) => (prev === 'hero' ? null : 'hero'))
                             }
                             aria-label="Note color"
-                            className="chip inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-notebook-soft px-2.5 py-0.5 text-[12.5px] text-notebook-ink transition hover:opacity-85"
+                            style={{ backgroundColor: notePalette.surface, borderColor: notePalette.border }}
+                            className="chip inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12.5px] text-[var(--ink)] transition hover:opacity-85"
                           >
                             <i
                               className="inline-block h-2 w-2 rounded-full"
@@ -3438,13 +3440,16 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
 
                       <span
                         data-testid="hero-stat-tasks"
-                        className="stat inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium text-[var(--n-ink)]"
-                        style={{ backgroundColor: 'var(--n-lemon, #fff8b8)' }}
+                        className="stat inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium text-[var(--ink)]"
+                        style={{ backgroundColor: notePalette.surface, borderColor: notePalette.border }}
                       >
                         Tasks <b>{noteMetrics.doneTasks}/{noteMetrics.totalTasks}</b>
-                        <span className="pb inline-block h-1 w-[34px] overflow-hidden rounded-full bg-black/15">
+                        <span
+                          className="pb inline-block h-1 w-[34px] overflow-hidden rounded-full"
+                          style={{ backgroundColor: notePalette.border }}
+                        >
                           <i
-                            className="block h-full rounded-full bg-[var(--n-ink)] transition-all duration-300"
+                            className="block h-full rounded-full bg-[var(--accent)] transition-all duration-300"
                             style={{
                               width: `${
                                 noteMetrics.totalTasks
@@ -3464,8 +3469,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                           aria-expanded={showBacklinksMenu}
                           aria-haspopup="menu"
                           onClick={handleToggleHeroBacklinks}
-                          className="stat inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium text-[var(--n-ink)] transition hover:opacity-85"
-                          style={{ backgroundColor: 'var(--n-lilac, #e9d5ff)' }}
+                          className="stat inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium text-[var(--ink)] transition hover:opacity-85"
+                          style={{ backgroundColor: notePalette.surface, borderColor: notePalette.border }}
                         >
                           <Link2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <b>{noteMetrics.linkCount}</b> linked
@@ -3480,16 +3485,16 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                             <div
                               role="menu"
                               aria-label="Backlinked notes"
-                              className="absolute left-0 top-8 z-50 w-72 rounded-2xl border border-notebook-line bg-notebook-solid/95 backdrop-blur-xl p-2 shadow-xl"
+                              className="absolute left-0 top-8 z-50 w-72 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--shadow-menu)]"
                             >
-                              <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-notebook-muted flex items-center gap-1.5">
+                              <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5">
                                 <Link2 className="w-3 h-3 text-[var(--accent)]" />
                                 <span>Linked from</span>
                               </div>
                               {heroBacklinksLoading ? (
-                                <p className="px-2.5 py-2 text-xs text-notebook-muted">Loading...</p>
+                                <p className="px-2.5 py-2 text-xs text-[var(--muted)]">Loading...</p>
                               ) : heroBacklinks.length === 0 ? (
-                                <p className="px-2.5 py-2 text-xs text-notebook-muted">
+                                <p className="px-2.5 py-2 text-xs text-[var(--muted)]">
                                   No notes link to this note yet.
                                 </p>
                               ) : (
@@ -3503,10 +3508,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                                         setShowBacklinksMenu(false);
                                         handleOpenNote(b.id);
                                       }}
-                                      className="w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-notebook-ink hover:bg-notebook-soft transition-colors"
+                                      className="w-full flex items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] hover:bg-[var(--subtle)] transition-colors"
                                     >
                                       <span className="truncate">{b.title || 'Untitled Note'}</span>
-                                      <ArrowRight className="w-3.5 h-3.5 text-notebook-muted shrink-0" />
+                                      <ArrowRight className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
                                     </button>
                                   ))}
                                 </div>
@@ -3518,8 +3523,8 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
 
                       <span
                         data-testid="hero-stat-words"
-                        className="stat inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium text-[var(--n-ink)]"
-                        style={{ backgroundColor: 'var(--n-sky, #bae6fd)' }}
+                        className="stat inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium text-[var(--ink)]"
+                        style={{ backgroundColor: notePalette.surface, borderColor: notePalette.border }}
                       >
                         <b>{noteMetrics.wordCount}</b> words
                       </span>
@@ -3666,7 +3671,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                       className={`group relative flex items-start ${
                         isStickyMode ? 'py-0.5 pl-1 pr-0.5 rounded-lg' : 'gap-1 py-0.5 px-1 rounded-xl'
                       } transition-all ${
-                        draggedIndex === idx ? 'opacity-40 ring-1 ring-inset ring-stone-300 dark:ring-stone-700' : ''
+                        draggedIndex === idx ? 'opacity-40 ring-1 ring-inset ring-[var(--border)]' : ''
                       }`}
                     >
                       {dragOverIndex === idx && (
@@ -3924,12 +3929,12 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                           }}
                           className={`w-6 self-stretch shrink-0 rounded-r-lg transition-colors flex items-center justify-center ${
                             dragOverRightBlockId === block.id
-                              ? 'bg-blue-500/15'
+                              ? 'bg-[color-mix(in_srgb,var(--accent)_15%,transparent)]'
                               : 'bg-transparent'
                           }`}
                         >
                           {dragOverRightBlockId === block.id && (
-                            <div className="pointer-events-none h-full w-1 rounded-full bg-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.45)]" />
+                            <div className="pointer-events-none h-full w-1 rounded-full bg-[var(--accent)]" />
                           )}
                         </div>
                       )}
@@ -3991,7 +3996,10 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
                 {/* Mentions pinned at bottom of note when present */}
                 {outgoingMentions.length > 0 && (
                   <div className="mt-auto pt-6 space-y-3" aria-label="Note links and mentions">
-                    <div className="bl glass rounded-[18px] border border-notebook-line bg-notebook-panel p-3.5">
+                    <div
+                      className="bl rounded-[18px] border p-3.5"
+                      style={{ backgroundColor: notePalette.surface, borderColor: notePalette.border }}
+                    >
                       <h4 className="mb-2 text-xs font-semibold text-notebook-muted">
                         Mentions
                       </h4>
@@ -4069,39 +4077,21 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
   );
 
   if (isStickyMode) {
-    const accentHex = isColoredNote ? note.color : '#8cc8ff';
     return (
       <div
         data-testid="block-editor-modal-dialog"
         style={
           {
-            '--note-modal-bg': '#0b0d14',
-            '--sticky-accent': accentHex,
+            '--note-modal-bg': modalBg,
+            backgroundColor: modalBg,
+            borderColor: notePalette.border,
+            boxShadow: 'var(--shadow-dialog)',
           } as React.CSSProperties
         }
-        className={`dark sticky-obsidian-shell relative w-full h-full flex flex-col overflow-hidden ${
-          isStickyMaximized ? 'rounded-none' : 'rounded-[20px]'
+        className={`relative w-full h-full flex flex-col overflow-hidden border ${
+          isStickyMaximized ? 'rounded-none' : 'rounded-[18px]'
         }`}
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] z-30"
-          style={{
-            background: `linear-gradient(90deg, transparent, ${accentHex}d0, transparent)`,
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: `radial-gradient(380px 200px at 14% 0%, color-mix(in srgb, ${accentHex} 20%, transparent), transparent 70%), radial-gradient(340px 200px at 88% 100%, color-mix(in srgb, ${accentHex} 12%, transparent), transparent 72%)`,
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[inherit] z-30"
-          style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.13)' }}
-        />
         {dialogContent}
       </div>
     );
@@ -4113,7 +4103,7 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
     <div className="absolute inset-0 z-30 pointer-events-none">
       <div
         data-testid={isMaxOrEmbedded ? undefined : 'modal-editor-backdrop'}
-        className={`absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+        className={`absolute inset-0 bg-[var(--overlay)] backdrop-blur-sm transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
           isMaxOrEmbedded ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
         }`}
         onClick={isMaxOrEmbedded ? undefined : onClose}
@@ -4121,12 +4111,19 @@ const BlockEditorModalInner: React.FC<BlockEditorModalProps> = ({
       <div
         data-testid="block-editor-modal-dialog"
         onClick={(e) => e.stopPropagation()}
-        style={{ '--note-modal-bg': modalBg, backgroundColor: modalBg } as React.CSSProperties}
+        style={
+          {
+            '--note-modal-bg': modalBg,
+            backgroundColor: modalBg,
+            borderColor: notePalette.border,
+            boxShadow: 'var(--shadow-dialog)',
+          } as React.CSSProperties
+        }
         className={`animate-note-enter absolute inset-0 z-30 m-auto pointer-events-auto flex flex-col overflow-hidden transition-[width,height,max-width,border-radius,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
           isMaxOrEmbedded
-            ? 'note-glass-body w-full h-full max-w-none rounded-none md:w-[calc(100%-0.75rem)] md:h-[calc(100%-0.75rem)] md:rounded-[22px] md:border md:border-notebook-line md:shadow-[var(--shadow)]'
-            : 'note-glass-body h-[90vh] w-[calc(100%-1.5rem)] max-w-4xl rounded-2xl border border-notebook-line shadow-2xl'
-        } ${isLightDarkBg ? 'dark' : ''}`}
+            ? 'w-full h-full max-w-none rounded-none md:w-[calc(100%-0.75rem)] md:h-[calc(100%-0.75rem)] md:rounded-[20px] md:border'
+            : 'h-[90vh] w-[calc(100%-1.5rem)] max-w-4xl rounded-2xl border'
+        }`}
       >
         {dialogContent}
       </div>

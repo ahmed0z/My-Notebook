@@ -14,7 +14,7 @@ export interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
-/** In-app glass confirmation modal rendered via portal (replaces browser window.confirm). */
+/** In-app matte confirmation modal rendered via portal (replaces browser window.confirm). */
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen,
   title,
@@ -45,7 +45,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-[fadeIn_140ms_ease-out] ${
+      className={`fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[var(--overlay)] animate-[fadeIn_140ms_ease-out] ${
         isDark ? 'dark' : ''
       }`}
       onMouseDown={(e) => {
@@ -62,14 +62,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         data-testid="in-app-confirm-dialog"
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-2xl border border-white/60 dark:border-white/10 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.22)] p-5 text-notebook-ink"
+        className="w-full max-w-sm rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-dialog)] p-5 text-[var(--ink)]"
       >
         <div className="flex items-start gap-3">
           <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+            className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${
               tone === 'danger'
-                ? 'bg-red-500/12 text-red-600 dark:text-red-400'
-                : 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-notebook-accent'
+                ? 'bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] text-[var(--danger)]'
+                : 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-[var(--accent)]'
             }`}
           >
             <AlertTriangle className="w-4 h-4" aria-hidden="true" />
@@ -79,7 +79,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             <div className="flex items-start justify-between gap-2">
               <h2
                 id="confirm-dialog-title"
-                className="text-sm font-semibold tracking-tight text-notebook-ink"
+                className="text-sm font-semibold tracking-tight text-[var(--ink)]"
               >
                 {title}
               </h2>
@@ -87,14 +87,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 type="button"
                 onClick={onCancel}
                 aria-label="Close dialog"
-                className="p-1 -mr-1 -mt-1 rounded-full text-notebook-muted hover:text-notebook-ink hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                className="p-1 -mr-1 -mt-1 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <p
               id="confirm-dialog-message"
-              className="mt-1.5 text-xs leading-relaxed text-notebook-muted break-words"
+              className="mt-1.5 text-xs leading-relaxed text-[var(--muted)] break-words"
             >
               {message}
             </p>
@@ -106,7 +106,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             type="button"
             onClick={onCancel}
             data-testid="confirm-dialog-cancel"
-            className="px-3.5 py-1.5 rounded-xl text-xs font-medium text-notebook-ink bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 transition-colors"
+            className="px-3.5 py-1.5 rounded-[10px] border border-[var(--border)] text-xs font-medium text-[var(--ink)] bg-[var(--subtle)] hover:opacity-90 transition-opacity"
           >
             {cancelLabel}
           </button>
@@ -115,8 +115,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             autoFocus
             onClick={onConfirm}
             data-testid="confirm-dialog-confirm"
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90 ${
-              tone === 'danger' ? 'bg-red-600 dark:bg-red-500' : 'bg-[var(--accent)]'
+            className={`px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-opacity hover:opacity-90 ${
+              tone === 'danger'
+                ? 'bg-[var(--danger)] text-[var(--on-danger)]'
+                : 'bg-[var(--accent)] text-[var(--check-mark)]'
             }`}
           >
             {confirmLabel}

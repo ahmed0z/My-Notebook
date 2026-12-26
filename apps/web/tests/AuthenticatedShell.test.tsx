@@ -10,10 +10,20 @@ afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
   document.documentElement.classList.remove('dark');
+  Object.defineProperty(window, 'innerWidth', {
+    writable: true,
+    configurable: true,
+    value: 1024,
+  });
 });
 
 describe('Authenticated shell', () => {
-  it('keeps sidebar navigation callbacks available', () => {
+  it('keeps sidebar navigation callbacks available and closes drawer only on mobile', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 390,
+    });
     const onNavigate = vi.fn();
     const onClose = vi.fn();
 
@@ -26,10 +36,34 @@ describe('Authenticated shell', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    fireEvent.click(screen.getByRole('button', { name: /^archive/i }));
 
     expect(onNavigate).toHaveBeenCalledWith('archive');
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('keeps Settings and Sign out in the sidebar footer and omits duplicate Sign out in Header', () => {
+    const onLogout = vi.fn();
+    const onNavigate = vi.fn();
+
+    render(
+      <ThemeProvider>
+        <SideMenu
+          isOpen
+          onClose={vi.fn()}
+          onNavigate={onNavigate}
+          onLogout={onLogout}
+          currentPage="home"
+        />
+        <Header onSearch={vi.fn()} onLogout={onLogout} noteCount={4} />
+      </ThemeProvider>
+    );
+
+    const footer = screen.getByTestId('side-menu-footer');
+    expect(footer.querySelector('button[aria-label="Settings"]')).not.toBeNull();
+    expect(footer.querySelector('button[aria-label="Sign out"]')).not.toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Sign out' })).toHaveLength(1);
+    expect(screen.getByTestId('header-note-count')).toHaveTextContent('4');
   });
 
   it('reveals a space note action when it receives keyboard focus', () => {

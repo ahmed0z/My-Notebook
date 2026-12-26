@@ -25,16 +25,16 @@ export const StickyChecklistCard: React.FC<StickyChecklistCardProps> = ({
     <div data-testid="sticky-checklist-card" className="w-full space-y-1.5 my-0.5">
       {totalCount >= 2 && (
         <div className="flex items-center gap-2 px-1">
-          <div className="flex-1 h-1 rounded-full bg-white/[0.08] overflow-hidden">
+          <div className="flex-1 h-1 rounded-full bg-[var(--border)] overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
                 width: `${pct}%`,
-                backgroundColor: 'var(--sticky-accent, #38bdf8)',
+                backgroundColor: 'var(--accent)',
               }}
             />
           </div>
-          <span className="text-[10.5px] font-medium tabular-nums text-zinc-400">
+          <span className="text-[10.5px] font-medium tabular-nums text-[var(--muted)]">
             {doneCount}/{totalCount}
           </span>
         </div>

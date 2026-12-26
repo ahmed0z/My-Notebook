@@ -9,9 +9,10 @@ import {
   MobileFocusableTextInput as TextInput,
   MobileFocusableTouchable as TouchableOpacity,
 } from '../MobileFocusable';
-import { ImageBlockContent } from '@notebook/shared';
+import { ANCHOR_RADII, ImageBlockContent, resolveNotePalette } from '@notebook/shared';
 import { getServerUrl } from '../../storage/authStorage';
 import { useTheme } from '../../context/ThemeContext';
+import { fontFamilies } from '../../theme/fonts';
 
 export interface MobileImageBlockProps {
   content: ImageBlockContent;
@@ -36,7 +37,11 @@ export const MobileImageBlock: React.FC<MobileImageBlockProps> = ({
   const { url = '', caption = '' } = content || {};
   const [urlInput, setUrlInput] = useState('');
   const [resolvedUrl, setResolvedUrl] = useState<string>(() => resolveImageUrl(url));
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const subtleBg = colors.subtle ?? colors.inputBg;
+  const dangerColor = colors.danger ?? '#c0392b';
+  const primaryButtonBg = colors.inverse ?? colors.buttonBg;
+  const primaryButtonText = colors.onInverse ?? colors.buttonText;
 
   useEffect(() => {
     let isMounted = true;
@@ -91,12 +96,12 @@ export const MobileImageBlock: React.FC<MobileImageBlockProps> = ({
               autoCorrect={false}
             />
             <TouchableOpacity
-              style={[styles.addBtn, { backgroundColor: colors.buttonBg }, !urlInput.trim() && styles.disabledBtn]}
+              style={[styles.addBtn, { backgroundColor: primaryButtonBg }, !urlInput.trim() && styles.disabledBtn]}
               disabled={!urlInput.trim()}
               onPress={handleSetUrl}
               accessibilityLabel="Add image"
             >
-              <Text style={[styles.addBtnText, { color: colors.buttonText }]}>Add</Text>
+              <Text style={[styles.addBtnText, { color: primaryButtonText }]}>Add</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -107,19 +112,19 @@ export const MobileImageBlock: React.FC<MobileImageBlockProps> = ({
   // Loaded state: display image, caption, and actions
   return (
     <View style={styles.container}>
-      <View style={styles.imageCard}>
+      <View style={[styles.imageCard, { backgroundColor: subtleBg, borderColor: colors.border }]}>
         <Image
           source={{ uri: resolvedUrl || url }}
-          style={styles.image}
+          style={[styles.image, { backgroundColor: colors.surface }]}
           resizeMode="contain"
           accessibilityLabel={caption || 'Note image'}
         />
 
         <TextInput
-          style={styles.captionInput}
+          style={[styles.captionInput, { color: colors.textSecondary, borderBottomColor: colors.divider ?? colors.border }]}
           placeholder="Add caption..."
           accessibilityLabel="Image caption"
-          placeholderTextColor="#a8a29e"
+          placeholderTextColor={colors.textMuted}
           value={caption}
           onChangeText={(newCaption) => onChange({ ...(content || {}), caption: newCaption })}
         />
@@ -127,18 +132,24 @@ export const MobileImageBlock: React.FC<MobileImageBlockProps> = ({
         <View style={styles.actionRow}>
           <TouchableOpacity
             onPress={handleClear}
-            style={styles.actionBtn}
+            style={[styles.actionBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
             accessibilityLabel="Replace image"
           >
-            <Text style={styles.actionBtnText}>Replace</Text>
+            <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>Replace</Text>
           </TouchableOpacity>
           {onDelete && (
             <TouchableOpacity
               onPress={onDelete}
-              style={[styles.actionBtn, styles.deleteBtn]}
+              style={[
+                styles.actionBtn,
+                {
+                  backgroundColor: resolveNotePalette('red', isDark).bg,
+                  borderColor: dangerColor,
+                },
+              ]}
               accessibilityLabel="Remove image"
             >
-              <Text style={[styles.actionBtnText, styles.deleteBtnText]}>Remove</Text>
+              <Text style={[styles.actionBtnText, { color: dangerColor }]}>Remove</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -155,21 +166,18 @@ const styles = StyleSheet.create({
   emptyCard: {
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#d6d3d1',
-    borderRadius: 12,
+    borderRadius: ANCHOR_RADII.lg,
     padding: 14,
-    backgroundColor: '#fafaf9',
     alignItems: 'center',
   },
   emptyTitle: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 14,
-    fontWeight: '600',
-    color: '#292524',
     marginBottom: 4,
   },
   emptySubtitle: {
+    fontFamily: fontFamilies.sans,
     fontSize: 12,
-    color: '#78716c',
     marginBottom: 10,
   },
   inputRow: {
@@ -178,21 +186,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   input: {
+    fontFamily: fontFamilies.sans,
     flex: 1,
-    backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e7e5e4',
-    borderRadius: 8,
+    borderRadius: ANCHOR_RADII.sm,
     paddingHorizontal: 10,
     paddingVertical: 6,
     fontSize: 13,
-    color: '#1c1917',
   },
   addBtn: {
-    backgroundColor: '#1c1917',
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: ANCHOR_RADII.sm,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -200,31 +205,26 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   addBtnText: {
-    color: '#ffffff',
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 12,
-    fontWeight: '600',
   },
   imageCard: {
-    borderRadius: 12,
+    borderRadius: ANCHOR_RADII.lg,
     overflow: 'hidden',
-    backgroundColor: '#f5f5f4',
     borderWidth: 1,
-    borderColor: '#e7e5e4',
     paddingBottom: 8,
   },
   image: {
     width: '100%',
     height: 220,
-    backgroundColor: '#e7e5e4',
   },
   captionInput: {
+    fontFamily: fontFamilies.sans,
     fontSize: 13,
-    color: '#44403c',
     textAlign: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0eeee',
   },
   actionRow: {
     flexDirection: 'row',
@@ -236,18 +236,11 @@ const styles = StyleSheet.create({
   actionBtn: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: '#e7e5e4',
+    borderRadius: ANCHOR_RADII.xs,
+    borderWidth: 1,
   },
   actionBtnText: {
+    fontFamily: fontFamilies.sansMedium,
     fontSize: 11,
-    fontWeight: '500',
-    color: '#44403c',
-  },
-  deleteBtn: {
-    backgroundColor: '#fee2e2',
-  },
-  deleteBtnText: {
-    color: '#b91c1c',
   },
 });

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, TextInput, StyleSheet, Alert } from 'react-native';
-import { SpaceDto } from '@notebook/shared';
+import { ANCHOR_RADII, SpaceDto } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
+import { fontFamilies } from '../theme/fonts';
 
 export interface MobileSpaceSelectorProps {
   spaces: SpaceDto[];
@@ -42,7 +43,11 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
   onUpdateSpace,
   onDeleteSpace,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
+  const addedColor = colors.added ?? '#1f9d55';
+  const dangerColor = colors.danger ?? '#c0392b';
+  const fieldLineColor = colors.fieldLine ?? colors.border;
+  const accentInkColor = colors.accentInk ?? colors.text;
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const [creatingUnderParentId, setCreatingUnderParentId] = useState<string | null | undefined>(undefined);
   const [newSpaceName, setNewSpaceName] = useState('');
@@ -150,7 +155,8 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
             styles.spaceItem,
             { paddingLeft: Math.max(depth * 16 + 10, 10) },
             isActive && {
-              backgroundColor: isDark ? '#292524' : '#e7e5e4',
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
             },
           ]}
         >
@@ -180,7 +186,7 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
                     {
                       color: colors.text,
                       backgroundColor: colors.surface,
-                      borderColor: colors.border,
+                      borderColor: fieldLineColor,
                     },
                   ]}
                   autoFocus
@@ -191,7 +197,7 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityLabel="Save space name"
                 >
-                  <Text style={styles.confirmText}>✓</Text>
+                  <Text style={[styles.confirmText, { color: addedColor }]}>✓</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setEditingSpaceId(null)}
@@ -199,7 +205,7 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityLabel="Cancel editing"
                 >
-                  <Text style={styles.cancelText}>✕</Text>
+                  <Text style={[styles.cancelText, { color: colors.textMuted }]}>✕</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -207,8 +213,8 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
                 style={[
                   styles.spaceName,
                   {
-                    color: isActive ? colors.text : colors.textSecondary,
-                    fontWeight: isActive ? '700' : '500',
+                    color: isActive ? accentInkColor : colors.textSecondary,
+                    fontFamily: isActive ? fontFamilies.sansBold : fontFamilies.sansMedium,
                   },
                 ]}
                 numberOfLines={1}
@@ -245,7 +251,7 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityLabel={`Delete ${space.name}`}
                 >
-                  <Text style={[styles.iconBtnText, { color: '#ef4444' }]}>🗑️</Text>
+                  <Text style={[styles.iconBtnText, { color: dangerColor }]}>🗑️</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -270,16 +276,16 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
                 {
                   color: colors.text,
                   backgroundColor: colors.surface,
-                  borderColor: colors.border,
+                  borderColor: fieldLineColor,
                 },
               ]}
               autoFocus
             />
             <TouchableOpacity onPress={handleConfirmCreate} style={styles.actionBtn}>
-              <Text style={styles.confirmText}>✓</Text>
+              <Text style={[styles.confirmText, { color: addedColor }]}>✓</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setCreatingUnderParentId(undefined)} style={styles.actionBtn}>
-              <Text style={styles.cancelText}>✕</Text>
+              <Text style={[styles.cancelText, { color: colors.textMuted }]}>✕</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -313,7 +319,8 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
         style={[
           styles.allNotesItem,
           activeSpaceId === null && {
-            backgroundColor: isDark ? '#292524' : '#e7e5e4',
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
           },
         ]}
       >
@@ -322,8 +329,9 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
           style={[
             styles.spaceName,
             {
-              color: activeSpaceId === null ? colors.text : colors.textSecondary,
-              fontWeight: activeSpaceId === null ? '700' : '500',
+              color: activeSpaceId === null ? accentInkColor : colors.textSecondary,
+              fontFamily:
+                activeSpaceId === null ? fontFamilies.sansBold : fontFamilies.sansMedium,
             },
           ]}
         >
@@ -350,16 +358,16 @@ export const MobileSpaceSelector: React.FC<MobileSpaceSelectorProps> = ({
               {
                 color: colors.text,
                 backgroundColor: colors.surface,
-                borderColor: colors.border,
+                borderColor: fieldLineColor,
               },
             ]}
             autoFocus
           />
           <TouchableOpacity onPress={handleConfirmCreate} style={styles.actionBtn}>
-            <Text style={styles.confirmText}>✓</Text>
+            <Text style={[styles.confirmText, { color: addedColor }]}>✓</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setCreatingUnderParentId(undefined)} style={styles.actionBtn}>
-            <Text style={styles.cancelText}>✕</Text>
+            <Text style={[styles.cancelText, { color: colors.textMuted }]}>✕</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -379,14 +387,14 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   headerTitle: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 11,
-    fontWeight: '700',
     letterSpacing: 1,
   },
   addBtn: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: ANCHOR_RADII.sm,
   },
   addBtnText: {
     fontSize: 18,
@@ -397,7 +405,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: ANCHOR_RADII.lg,
+    borderWidth: 1,
+    borderColor: 'transparent',
     gap: 8,
     marginBottom: 4,
   },
@@ -411,9 +421,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6,
+    paddingVertical: 7,
     paddingRight: 8,
-    borderRadius: 8,
+    borderRadius: ANCHOR_RADII.md,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   leftRow: {
     flexDirection: 'row',
@@ -434,6 +446,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   spaceName: {
+    fontFamily: fontFamilies.sansMedium,
     fontSize: 14,
     flexShrink: 1,
   },
@@ -456,11 +469,12 @@ const styles = StyleSheet.create({
   },
   inlineInput: {
     flex: 1,
+    fontFamily: fontFamilies.sans,
     fontSize: 13,
     paddingVertical: 2,
     paddingHorizontal: 6,
     borderWidth: 1,
-    borderRadius: 6,
+    borderRadius: ANCHOR_RADII.sm,
   },
   inlineCreateRow: {
     flexDirection: 'row',
@@ -471,22 +485,21 @@ const styles = StyleSheet.create({
   },
   createInput: {
     flex: 1,
+    fontFamily: fontFamilies.sans,
     fontSize: 13,
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderWidth: 1,
-    borderRadius: 6,
+    borderRadius: ANCHOR_RADII.sm,
   },
   actionBtn: {
     padding: 4,
   },
   confirmText: {
-    color: '#10b981',
     fontWeight: 'bold',
     fontSize: 14,
   },
   cancelText: {
-    color: '#6b7280',
     fontWeight: 'bold',
     fontSize: 14,
   },

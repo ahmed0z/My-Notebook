@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { SettingsScreen } from '../src/screens/SettingsScreen';
 import { MobileApiClient } from '../src/api/mobileClient';
-import { saveToken } from '../src/storage/authStorage';
+import { saveToken, clearToken, clearUsername, saveAvatarUrl, saveEmail } from '../src/storage/authStorage';
 
 // Simulated React Hooks state for Node Vitest environment
 let stateStore: any[] = [];
@@ -50,6 +50,8 @@ vi.mock('react', async () => {
 
 const mockSetTheme = vi.fn();
 let mockCurrentTheme = 'system';
+const mockSetAccent = vi.fn();
+let mockCurrentAccent = 'coral';
 const mockSetDefaultView = vi.fn();
 let mockCurrentDefaultView = 'compact';
 
@@ -59,15 +61,64 @@ vi.mock('../src/context/ThemeContext', () => ({
     theme: mockCurrentTheme,
     isDark: mockCurrentTheme === 'dark',
     setTheme: mockSetTheme,
-    colors: {
-      background: '#fafaf9',
-      surface: '#ffffff',
-      card: '#ffffff',
-      text: '#1c1917',
-      textSecondary: '#44403c',
-      textMuted: '#78716c',
-      border: '#e7e5e4',
-    },
+    accent: mockCurrentAccent,
+    setAccent: mockSetAccent,
+    colors:
+      mockCurrentTheme === 'dark'
+        ? {
+            background: '#111214',
+            sidebar: '#0a0b0c',
+            surface: '#1c1d21',
+            card: '#1c1d21',
+            subtle: '#26272c',
+            border: '#34353a',
+            divider: '#26272c',
+            fieldLine: '#6b7482',
+            text: '#eaeaea',
+            textSecondary: '#9ca8b8',
+            textMuted: '#9ca8b8',
+            inputBg: '#1c1d21',
+            inverse: '#e4e6eb',
+            onInverse: '#111214',
+            overlay: 'rgba(6,7,10,0.60)',
+            accent: '#ef8354',
+            accentInk: '#fe976c',
+            accentText: '#1c1d21',
+            buttonBg: '#e4e6eb',
+            buttonText: '#111214',
+            danger: '#ff8a80',
+            onDanger: '#111214',
+            warnFill: '#4a3413',
+            warnText: '#fcd49a',
+            checkMark: '#1c1d21',
+          }
+        : {
+            background: '#f0f4f8',
+            sidebar: '#e9eef3',
+            surface: '#ffffff',
+            card: '#ffffff',
+            subtle: '#e8ecf1',
+            border: '#d8dee6',
+            divider: '#e6ebf1',
+            fieldLine: '#788497',
+            text: '#2d3142',
+            textSecondary: '#4f5d75',
+            textMuted: '#4f5d75',
+            inputBg: '#ffffff',
+            inverse: '#2d3142',
+            onInverse: '#f5f6f8',
+            overlay: 'rgba(28,31,42,0.36)',
+            accent: '#cc5f2d',
+            accentInk: '#a44004',
+            accentText: '#ffffff',
+            buttonBg: '#2d3142',
+            buttonText: '#f5f6f8',
+            danger: '#c0392b',
+            onDanger: '#ffffff',
+            warnFill: '#fdecc8',
+            warnText: '#8a4b08',
+            checkMark: '#ffffff',
+          },
   }),
 }));
 
@@ -89,6 +140,7 @@ vi.mock('../src/storage/authStorage', () => ({
   getEmail: vi.fn().mockResolvedValue('stored@example.com'),
   saveEmail: vi.fn().mockResolvedValue(undefined),
   saveToken: vi.fn().mockResolvedValue(undefined),
+  clearToken: vi.fn().mockResolvedValue(undefined),
   getServerUrl: vi.fn().mockResolvedValue('https://mynotebook.runasp.net'),
 }));
 
@@ -380,6 +432,7 @@ describe('SettingsScreen (Mobile)', () => {
   });
 
   it('renders Profile & Avatar picker with 12 shape presets and calls updateProfile on save', async () => {
+    mockCurrentTheme = 'light';
     vi.mocked(MobileApiClient.updateProfile).mockClear();
     const element = renderSettingsScreen({
       onBack: vi.fn(),
@@ -420,5 +473,74 @@ describe('SettingsScreen (Mobile)', () => {
       avatarUrl: 'shape:prism',
     });
     expect(saveToken).toHaveBeenCalledWith('updated-token');
+    const afterSave = renderSettingsScreen({
+      onBack: vi.fn(),
+      currentUsername: 'stored_user',
+    });
+    const profileMsg = findElements(afterSave, (el) => el.props?.testID === 'profile-message')[0];
+    expect(profileMsg).toBeDefined();
+    const flatten = (style: any): Record<string, any> =>
+      Array.isArray(style) ? Object.assign({}, ...style.filter(Boolean).map(flatten)) : style || {};
+    expect(flatten(profileMsg.props.style)).toMatchObject({
+      backgroundColor: '#e0f7e4',
+      color: '#1d5c36',
+    });
+  });
+
+  it('renders all 6 Anchor accent options and invokes setAccent on tap', () => {
+    mockCurrentTheme = 'light';
+    mockCurrentAccent = 'coral';
+    mockSetAccent.mockClear();
+
+    const element = renderSettingsScreen({
+      onBack: vi.fn(),
+    });
+
+    const expectedAccents = [
+      { id: 'coral', label: 'Coral' },
+      { id: 'blue', label: 'Slate Blue' },
+      { id: 'indigo', label: 'Indigo' },
+      { id: 'teal', label: 'Teal' },
+      { id: 'green', label: 'Sage Green' },
+      { id: 'rose', label: 'Rose' },
+    ];
+
+    const texts = findElements(element, (el) => typeof el.props?.children === 'string').map(
+      (el) => el.props.children
+    );
+
+    for (const acc of expectedAccents) {
+      expect(texts).toContain(acc.label);
+      const btn = findElements(element, (el) => el.props?.testID === `accent-option-${acc.id}`)[0];
+      expect(btn).toBeDefined();
+      expect(btn.props.accessibilityState).toEqual({ selected: acc.id === 'coral' });
+      btn.props.onPress();
+      expect(mockSetAccent).toHaveBeenCalledWith(acc.id);
+    }
+    expect(mockSetAccent).toHaveBeenCalledTimes(6);
+  });
+
+  it('renders a Sign out button that clears auth storage and invokes onLogout', async () => {
+    const onLogout = vi.fn();
+    const element = renderSettingsScreen({
+      onBack: vi.fn(),
+      onLogout,
+    });
+
+    const signOutBtn = findElements(element, (el) => el.props?.testID === 'sign-out-btn')[0];
+    expect(signOutBtn).toBeDefined();
+
+    const texts = findElements(signOutBtn, (el) => typeof el.props?.children === 'string').map(
+      (el) => el.props.children
+    );
+    expect(texts).toContain('Sign out');
+
+    await signOutBtn.props.onPress();
+
+    expect(clearToken).toHaveBeenCalledTimes(1);
+    expect(clearUsername).toHaveBeenCalledTimes(1);
+    expect(saveAvatarUrl).toHaveBeenCalledWith(null);
+    expect(saveEmail).toHaveBeenCalledWith(null);
+    expect(onLogout).toHaveBeenCalledTimes(1);
   });
 });

@@ -36,6 +36,9 @@ export interface SpaceSelectorProps {
   selectedNoteId?: string | null;
   onSelectNote?: (note: NoteDto) => void;
   onCreateNote?: (spaceId?: string | null) => void;
+  collapsible?: boolean;
+  isSectionCollapsed?: boolean;
+  onToggleSectionCollapse?: () => void;
 }
 
 interface SpaceNode {
@@ -70,8 +73,20 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
   notes = [],
   selectedNoteId = null,
   onSelectNote,
-  onCreateNote
+  onCreateNote,
+  collapsible = false,
+  isSectionCollapsed,
+  onToggleSectionCollapse,
 }) => {
+  const [internalSectionCollapsed, setInternalSectionCollapsed] = useState(false);
+  const sectionCollapsed = isSectionCollapsed !== undefined ? isSectionCollapsed : internalSectionCollapsed;
+  const toggleSection = () => {
+    if (onToggleSectionCollapse) {
+      onToggleSectionCollapse();
+    } else {
+      setInternalSectionCollapsed(prev => !prev);
+    }
+  };
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const [creatingUnderParentId, setCreatingUnderParentId] = useState<string | null | undefined>(undefined);
   const [newSpaceName, setNewSpaceName] = useState('');
@@ -193,10 +208,10 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
           data-testid={`space-item-${space.id}`}
           onClick={() => onSelectSpace(space.id)}
           style={{ paddingLeft: `${Math.max(depth * 14 + 10, 10)}px` }}
-          className={`group relative flex items-center justify-between py-1.5 pr-2 rounded-[9px] text-sm font-medium transition cursor-pointer select-none ${
+          className={`group relative flex items-center justify-between py-1.5 pr-2 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer select-none ${
             isActive
-              ? 'bg-[var(--soft)] text-[var(--ink)] font-semibold'
-              : 'text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)]'
+              ? 'bg-[var(--surface)] shadow-[var(--shadow-raised)] text-[var(--ink)] font-semibold'
+              : 'text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]'
           }`}
         >
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -204,7 +219,7 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
               <button
                 type="button"
                 onClick={(e) => toggleCollapse(space.id, e)}
-                className="p-0.5 rounded hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)]"
+                className="p-0.5 rounded hover:bg-[var(--subtle)] text-[var(--muted)] hover:text-[var(--ink)]"
                 title={isCollapsed ? 'Expand' : 'Collapse'}
                 aria-label={isCollapsed ? 'Expand sub-spaces' : 'Collapse sub-spaces'}
               >
@@ -219,7 +234,7 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
             )}
 
             <span
-              className="dot w-[10px] h-[10px] rounded-[3px] shrink-0 mx-[3.5px]"
+              className="dot w-[9px] h-[9px] rounded-[3px] shrink-0 mx-[3px]"
               style={{ backgroundColor: getSpaceDotColor(space.id) }}
               aria-hidden="true"
             />
@@ -238,12 +253,12 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
                     if (e.key === 'Enter') handleConfirmEdit();
                     if (e.key === 'Escape') setEditingSpaceId(null);
                   }}
-                  className="w-full text-xs px-2 py-0.5 rounded border border-amber-500 bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 focus:outline-none"
+                  className="w-full text-xs px-2 py-0.5 rounded-[6px] border border-[var(--field-line)] bg-[var(--surface)] text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                 />
                 <button
                   type="button"
                   onClick={handleConfirmEdit}
-                  className="p-1 text-emerald-600 hover:text-emerald-700"
+                  className="p-1 text-[var(--accent-ink)] hover:opacity-80"
                   title="Save"
                   aria-label="Save space name"
                 >
@@ -252,7 +267,7 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingSpaceId(null)}
-                  className="p-1 text-stone-400 hover:text-stone-600"
+                  className="p-1 text-[var(--muted)] hover:text-[var(--ink)]"
                   title="Cancel"
                   aria-label="Cancel editing"
                 >
@@ -260,60 +275,65 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
                 </button>
               </div>
             ) : (
-              <span className="truncate flex-1 text-xs sm:text-sm">{space.name}</span>
+              <span className="truncate flex-1 text-[13px]">{space.name}</span>
             )}
           </div>
 
           {!isEditing && (
-            <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
-              {onCreateNote && (
+            <div className="flex items-center gap-0.5 shrink-0">
+              <span className="text-[11px] font-mono tabular-nums text-[var(--muted)] px-1 group-hover:hidden group-focus-within:hidden">
+                {spaceNotes.length}
+              </span>
+              <div className="w-0 overflow-hidden opacity-0 group-hover:w-auto group-hover:overflow-visible group-hover:opacity-100 group-focus-within:w-auto group-focus-within:overflow-visible group-focus-within:opacity-100 flex items-center gap-0.5 transition-opacity">
+                {onCreateNote && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isCollapsed) {
+                        setCollapsedIds(prev => {
+                          const next = new Set(prev);
+                          next.delete(space.id);
+                          return next;
+                        });
+                      }
+                      onCreateNote(space.id);
+                    }}
+                    title={`New note in ${space.name}`}
+                    aria-label={`New note in ${space.name}`}
+                    className="p-1 rounded-[6px] text-[var(--muted)] hover:text-[var(--accent)] hover:bg-[var(--subtle)] focus-visible:opacity-100"
+                  >
+                    <FilePlus2 className="w-3 h-3" />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (isCollapsed) {
-                      setCollapsedIds(prev => {
-                        const next = new Set(prev);
-                        next.delete(space.id);
-                        return next;
-                      });
-                    }
-                    onCreateNote(space.id);
-                  }}
-                  title={`New note in ${space.name}`}
-                  aria-label={`New note in ${space.name}`}
-                  className="p-1 rounded text-stone-400 hover:text-[var(--accent)] hover:bg-stone-300/40 dark:hover:bg-stone-700/50"
+                  onClick={(e) => handleStartCreate(space.id, e)}
+                  title="Add sub-space"
+                  aria-label="Add sub-space"
+                  className="p-1 rounded-[6px] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] focus-visible:opacity-100"
                 >
-                  <FilePlus2 className="w-3 h-3" />
+                  <Plus className="w-3 h-3" />
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={(e) => handleStartCreate(space.id, e)}
-                title="Add sub-space"
-                aria-label="Add sub-space"
-                className="p-1 rounded text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-300/40 dark:hover:bg-stone-700/50"
-              >
-                <Plus className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={(e) => handleStartEdit(space, e)}
-                title="Rename space"
-                aria-label="Rename space"
-                className="p-1 rounded text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-300/40 dark:hover:bg-stone-700/50"
-              >
-                <Pencil className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={(e) => handleDelete(space, e)}
-                title="Delete space"
-                aria-label="Delete space"
-                className="p-1 rounded text-stone-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-100/50 dark:hover:bg-red-950/40"
-              >
-                <Trash2 className="w-3 h-3" />
-              </button>
+                <button
+                  type="button"
+                  onClick={(e) => handleStartEdit(space, e)}
+                  title="Rename space"
+                  aria-label="Rename space"
+                  className="p-1 rounded-[6px] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] focus-visible:opacity-100"
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => handleDelete(space, e)}
+                  title="Delete space"
+                  aria-label="Delete space"
+                  className="p-1 rounded-[6px] text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--subtle)] focus-visible:opacity-100"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -325,7 +345,7 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
             className="flex items-center gap-1.5 py-1 pr-2"
           >
             <span
-              className="dot w-[10px] h-[10px] rounded-[3px] shrink-0 mx-[3.5px] bg-[var(--muted)]/40"
+              className="dot w-[9px] h-[9px] rounded-[3px] shrink-0 mx-[3px] bg-[var(--muted)]/40"
               aria-hidden="true"
             />
             <input
@@ -338,12 +358,12 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
                 if (e.key === 'Enter') handleConfirmCreate();
                 if (e.key === 'Escape') setCreatingUnderParentId(undefined);
               }}
-              className="flex-1 text-xs px-2 py-1 rounded-md border border-[var(--line)] bg-[var(--solid)] text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+              className="flex-1 text-xs px-2 py-1 rounded-[6px] border border-[var(--field-line)] bg-[var(--surface)] text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
             />
             <button
               type="button"
               onClick={handleConfirmCreate}
-              className="p-1 text-emerald-600 hover:text-emerald-700"
+              className="p-1 text-[var(--accent-ink)] hover:opacity-80"
               title="Add"
               aria-label="Add sub-space"
             >
@@ -352,7 +372,7 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
             <button
               type="button"
               onClick={() => setCreatingUnderParentId(undefined)}
-              className="p-1 text-stone-400 hover:text-stone-600"
+              className="p-1 text-[var(--muted)] hover:text-[var(--ink)]"
               title="Cancel"
               aria-label="Cancel adding sub-space"
             >
@@ -372,10 +392,10 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
                   type="button"
                   onClick={() => onSelectNote?.(n)}
                   style={{ paddingLeft: `${(depth + 1) * 14 + 14}px` }}
-                  className={`w-full flex items-center gap-2 py-1 pr-2.5 rounded-[9px] text-xs transition text-left group ${
+                  className={`w-full flex items-center gap-2 py-1 pr-2.5 rounded-[9px] text-xs transition-colors text-left group ${
                     isNoteActive
-                      ? 'bg-[var(--soft)] text-[var(--ink)] font-semibold'
-                      : 'text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)]'
+                      ? 'bg-[var(--surface)] shadow-[var(--shadow-raised)] text-[var(--ink)] font-semibold'
+                      : 'text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <FileText className={`w-3.5 h-3.5 shrink-0 ${isNoteActive ? 'text-[var(--accent)]' : 'text-[var(--muted)] group-hover:text-[var(--ink)]'}`} />
@@ -392,77 +412,113 @@ export const SpaceSelector: React.FC<SpaceSelectorProps> = ({
 
   return (
     <div className="space-y-1 select-none">
-      <div className="flex items-center justify-between px-2.5 pb-1 text-xs font-semibold text-[var(--muted)]">
-        <span>Spaces</span>
+      <div className="flex items-center justify-between px-2 pb-1">
+        {collapsible ? (
+          <button
+            type="button"
+            onClick={toggleSection}
+            aria-label={sectionCollapsed ? 'Expand spaces section' : 'Collapse spaces section'}
+            aria-expanded={!sectionCollapsed}
+            className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
+          >
+            {sectionCollapsed ? (
+              <ChevronRight className="w-3 h-3" />
+            ) : (
+              <ChevronDown className="w-3 h-3" />
+            )}
+            <span>Spaces</span>
+            <span className="ml-1 font-mono tabular-nums text-[10.5px] font-normal">
+              {spaces.length}
+            </span>
+          </button>
+        ) : (
+          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
+            Spaces
+          </span>
+        )}
         <button
           type="button"
-          onClick={(e) => handleStartCreate(null, e)}
+          onClick={(e) => {
+            if (sectionCollapsed) {
+              toggleSection();
+            }
+            handleStartCreate(null, e);
+          }}
           title="New Space"
           aria-label="New Space"
-          className="p-1 rounded text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--soft)] transition"
+          className="p-1 rounded-[6px] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] transition-colors"
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* All Notes option */}
-      <button
-        type="button"
-        onClick={() => onSelectSpace(null)}
-        data-testid="space-all-notes"
-        className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[9px] text-sm font-medium transition ${
-          activeSpaceId === null
-            ? 'bg-[var(--soft)] text-[var(--ink)] font-semibold'
-            : 'text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)]'
-        }`}
-      >
-        <Layers className={`w-4 h-4 ${activeSpaceId === null ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`} />
-        <span className="truncate">All Notes</span>
-      </button>
-
-      {/* Tree of spaces */}
-      <div className="space-y-0.5 pt-0.5">
-        {tree.map(node => renderNode(node, 0))}
-      </div>
-
-      {/* Inline create input for root space */}
-      {creatingUnderParentId === null && (
-        <div className="flex items-center gap-1.5 px-2.5 py-1">
-          <span
-            className="dot w-[10px] h-[10px] rounded-[3px] shrink-0 mx-[3.5px] bg-[var(--muted)]/40"
-            aria-hidden="true"
-          />
-          <input
-            ref={inputRef}
-            type="text"
-            placeholder="Space name..."
-            value={newSpaceName}
-            onChange={(e) => setNewSpaceName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleConfirmCreate();
-              if (e.key === 'Escape') setCreatingUnderParentId(undefined);
-            }}
-            className="flex-1 text-xs px-2 py-1 rounded-md border border-[var(--line)] bg-[var(--solid)] text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
-          />
+      {!sectionCollapsed && (
+        <>
+          {/* All Notes option */}
           <button
             type="button"
-            onClick={handleConfirmCreate}
-            className="p-1 text-emerald-600 hover:text-emerald-700"
-            title="Add"
-            aria-label="Add space"
+            onClick={() => onSelectSpace(null)}
+            data-testid="space-all-notes"
+            className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[10px] text-[13px] font-medium transition-colors ${
+              activeSpaceId === null
+                ? 'bg-[var(--subtle)] text-[var(--ink)] font-semibold'
+                : 'text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]'
+            }`}
           >
-            <Check className="w-3.5 h-3.5" />
+            <Layers className={`w-4 h-4 ${activeSpaceId === null ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`} />
+            <span className="truncate flex-1 text-left">All Notes</span>
+            {notes.length > 0 && (
+              <span className="text-[11px] font-mono tabular-nums text-[var(--muted)]">
+                {notes.filter(n => !n.isArchived).length}
+              </span>
+            )}
           </button>
-          <button
-            type="button"
-            onClick={() => setCreatingUnderParentId(undefined)}
-            className="p-1 text-stone-400 hover:text-stone-600"
-            title="Cancel"
-            aria-label="Cancel creating space"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+
+          {/* Tree of spaces */}
+          <div className="space-y-0.5 pt-0.5">
+            {tree.map(node => renderNode(node, 0))}
+          </div>
+
+          {/* Inline create input for root space */}
+          {creatingUnderParentId === null && (
+            <div className="flex items-center gap-1.5 px-2.5 py-1">
+              <span
+                className="dot w-[9px] h-[9px] rounded-[3px] shrink-0 mx-[3px] bg-[var(--muted)]/40"
+                aria-hidden="true"
+              />
+              <input
+                ref={inputRef}
+                type="text"
+                placeholder="Space name..."
+                value={newSpaceName}
+                onChange={(e) => setNewSpaceName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleConfirmCreate();
+                  if (e.key === 'Escape') setCreatingUnderParentId(undefined);
+                }}
+                className="flex-1 text-xs px-2 py-1 rounded-[6px] border border-[var(--field-line)] bg-[var(--surface)] text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+              />
+              <button
+                type="button"
+                onClick={handleConfirmCreate}
+                className="p-1 text-[var(--accent-ink)] hover:opacity-80"
+                title="Add"
+                aria-label="Add space"
+              >
+                <Check className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreatingUnderParentId(undefined)}
+                className="p-1 text-[var(--muted)] hover:text-[var(--ink)]"
+                title="Cancel"
+                aria-label="Cancel creating space"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </>
       )}
       {confirmDialogElement}
     </div>

@@ -106,10 +106,10 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-[14px] transition-all ${
             isDragging
-              ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)]'
-              : 'border-notebook-line bg-notebook-soft hover:border-notebook-muted'
+              ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]'
+              : 'border-[var(--border)] bg-[var(--subtle)] hover:border-[var(--field-line)]'
           }`}
         >
           <input
@@ -156,20 +156,20 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  className="flex-1 px-3 py-1.5 text-xs bg-notebook-solid border border-notebook-line rounded-lg text-notebook-ink placeholder:text-notebook-muted focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  className="flex-1 px-3 py-1.5 text-xs bg-[var(--surface)] border border-[var(--border)] rounded-[8px] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 focus:border-[var(--field-line)]"
                 />
                 <button
                   type="button"
                   onClick={() => handleUrlSubmit()}
                   disabled={!urlInput.trim()}
-                  className="px-3 py-1.5 text-xs font-medium bg-[var(--accent)] text-white rounded-lg hover:opacity-90 disabled:opacity-40 transition"
+                  className="px-3 py-1.5 text-xs font-medium bg-[var(--inverse)] text-[var(--on-inverse)] rounded-[8px] hover:opacity-90 disabled:opacity-40 transition"
                 >
                   Add Image
                 </button>
               </div>
 
               {errorMessage && (
-                <div className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400 pt-1">
+                <div className="flex items-center gap-1.5 text-xs text-[var(--danger)] pt-1">
                   <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>{errorMessage}</span>
                 </div>
@@ -185,15 +185,15 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
   return (
     <div className="group/image w-full my-0.5 flex flex-col items-start">
       {/* Image Preview + Floating Toolbar anchored to image bounds */}
-      <div className="relative inline-flex max-w-fit overflow-hidden rounded-xl bg-notebook-soft border border-notebook-line">
+      <div className="relative inline-flex max-w-fit overflow-hidden rounded-[12px] bg-[var(--subtle)] border border-[var(--border)]">
         {/* Floating Toolbar Controls */}
-        <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover/image:opacity-100 transition-opacity bg-stone-900/70 backdrop-blur-md px-1.5 py-1 rounded-lg text-white z-10">
+        <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover/image:opacity-100 transition-opacity bg-[var(--inverse)] px-1.5 py-1 rounded-[8px] text-[var(--on-inverse)] z-10">
           <button
             type="button"
             onClick={handleClearImage}
             title="Replace image"
             aria-label="Replace image"
-            className="p-1 hover:bg-white/20 rounded text-xs transition"
+            className="p-1 hover:opacity-75 rounded text-xs transition"
           >
             <RefreshCw className="w-3.5 h-3.5" />
           </button>
@@ -203,7 +203,7 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({ content, onChange, onDel
               onClick={onDelete}
               title="Delete image block"
               aria-label="Delete image block"
-              className="p-1 hover:bg-red-500/80 rounded text-xs text-red-200 hover:text-white transition"
+              className="p-1 hover:bg-[var(--danger)] hover:text-[var(--on-danger)] rounded text-xs transition"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>

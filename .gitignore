@@ -8,3 +8,19 @@ publish-*/
 *.zip
 *.log
 repomix-output.xml
+
+# Secrets and local credentials (never commit)
+.env
+.env.*
+!.env.example
+!.env.*.example
+docs/monsterasp-credentials.md
+backend/src/NoteBook.Api/appsettings.json
+backend/src/NoteBook.Api/appsettings.*.json
+!backend/src/NoteBook.Api/appsettings.example.json
+
+# Large build artifacts & local tool state
+*.apk
+.freebuff/
+__pycache__/
+*.pyc

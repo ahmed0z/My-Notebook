@@ -27,13 +27,13 @@ export const SetupPage: React.FC = () => {
   };
 
   const inputClass =
-    'w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--soft)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/25 focus:outline-none text-sm transition-all';
+    'w-full px-3.5 py-2.5 rounded-[10px] border border-[var(--border)] bg-[var(--subtle)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--field-line)] focus:ring-2 focus:ring-[var(--accent)]/25 focus:outline-none text-sm transition-all';
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg)] [background-image:var(--glow)] bg-fixed text-[var(--ink)] transition-colors">
-      <div className="max-w-md w-full glass p-8 rounded-[22px] shadow-[var(--shadow)] space-y-6">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg)] text-[var(--ink)] transition-colors">
+      <div className="max-w-md w-full bg-[var(--surface)] border border-[var(--border)] p-8 rounded-[20px] shadow-[var(--shadow-raised)] space-y-6">
         <div className="text-center space-y-2">
-          <div className="mark mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--soft)] border border-[var(--line)] shadow-sm">
+          <div className="mark mx-auto flex h-16 w-16 items-center justify-center rounded-[16px] bg-[var(--subtle)] border border-[var(--border)]">
             <img
               src="/logo.png"
               alt="NoteBook"
@@ -80,7 +80,7 @@ export const SetupPage: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-[var(--accent)] text-[var(--on)] font-medium text-sm hover:opacity-90 transition flex items-center justify-center gap-2 shadow-md disabled:opacity-50"
+            className="w-full py-2.5 rounded-[10px] bg-[var(--inverse)] text-[var(--on-inverse)] font-medium text-sm hover:opacity-90 transition flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <ShieldCheck className="w-4 h-4" />
             {loading ? 'Configuring...' : 'Initialize NoteBook'}

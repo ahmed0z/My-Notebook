@@ -1,11 +1,17 @@
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { NoteCard } from '../src/components/NoteCard';
-import { NoteDto } from '@notebook/shared';
+import { ThemeProvider, THEME_STORAGE_KEY } from '../src/context/ThemeContext';
+import { NoteDto, SpaceDto } from '@notebook/shared';
 
 describe('NoteCard (Web)', () => {
-  it('renders checklist preview with circular .ck indicators and --yellow checked fill', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.documentElement.classList.remove('dark');
+  });
+
+  it('renders checklist preview with 14px rounded-[6px] .ck indicators and --accent checked fill', () => {
     const note: NoteDto = {
       id: '1',
       title: 'Note with Checklist',
@@ -44,21 +50,103 @@ describe('NoteCard (Web)', () => {
     );
 
     expect(screen.getByText('Unchecked item')).toBeInTheDocument();
-    expect(screen.getByText('Checked item')).toBeInTheDocument();
+    expect(screen.getByText('1 done')).toBeInTheDocument();
 
-    // Circular .ck checkbox preview spans
+    // Anchor card checklist shows open items with 14px rounded-[6px] .ck indicators + done summary chip
     const previewCheckboxes = container.querySelectorAll('.chk span.ck');
-    expect(previewCheckboxes.length).toBe(2);
-
-    // Unchecked item should be circular with transparent background
-    expect(previewCheckboxes[0].className).toContain('rounded-full');
+    expect(previewCheckboxes.length).toBe(1);
+    expect(previewCheckboxes[0].className).toContain('rounded-[6px]');
+    expect(previewCheckboxes[0].className).toContain('h-[14px]');
+    expect(previewCheckboxes[0].className).toContain('w-[14px]');
     expect(previewCheckboxes[0].className).toContain('bg-transparent');
     expect(previewCheckboxes[0].textContent).toBe('');
+  });
 
-    // Checked item should be circular with --yellow fill and checkmark '✓'
-    expect(previewCheckboxes[1].className).toContain('rounded-full');
-    expect(previewCheckboxes[1].className).toContain('bg-[var(--yellow)]');
-    expect(previewCheckboxes[1].textContent).toBe('✓');
+  it('renders checked items with --accent fill when all checklist items are done', () => {
+    const note: NoteDto = {
+      id: '1b',
+      title: 'All Done Checklist',
+      color: '#ffffff',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [
+        {
+          id: 'b1',
+          noteId: '1b',
+          type: 'checklist',
+          content: {
+            items: [{ id: 'i2', text: 'Checked item', checked: true }],
+          },
+          position: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+
+    const { container } = render(
+      <NoteCard
+        note={note}
+        onSelect={() => {}}
+        onPinToggle={() => {}}
+        onArchiveToggle={() => {}}
+        onColorChange={() => {}}
+      />
+    );
+
+    expect(screen.getByText('Checked item')).toBeInTheDocument();
+    const previewCheckboxes = container.querySelectorAll('.chk span.ck');
+    expect(previewCheckboxes.length).toBe(1);
+    expect(previewCheckboxes[0].className).toContain('rounded-[6px]');
+    expect(previewCheckboxes[0].className).toContain('bg-[var(--accent)]');
+    expect(previewCheckboxes[0].className).toContain('text-[var(--check-mark)]');
+    expect(previewCheckboxes[0].textContent).toBe('✓');
+  });
+
+  it('renders Charcoal (#2c2c2e) note card with light Anchor paper palette and no forced .dark class', () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    const spaces: SpaceDto[] = [
+      { id: 'space-1', name: 'Work', parentSpaceId: null, position: 0, createdAt: '' },
+    ];
+    const note: NoteDto = {
+      id: 'charcoal-1',
+      title: 'Charcoal Note',
+      color: '#2c2c2e',
+      spaceId: 'space-1',
+      position: 0,
+      isPinned: false,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+      blocks: [],
+    };
+
+    const { container } = render(
+      <ThemeProvider>
+        <NoteCard
+          note={note}
+          spaces={spaces}
+          onSelect={() => {}}
+          onPinToggle={() => {}}
+          onArchiveToggle={() => {}}
+          onColorChange={() => {}}
+        />
+      </ThemeProvider>
+    );
+
+    const card = container.firstElementChild as HTMLElement;
+    expect(card).not.toHaveClass('dark');
+    expect(card).toHaveStyle({
+      backgroundColor: '#eef0f3',
+      borderColor: '#cad4df',
+    });
+
+    const spaceChip = screen.getByText('Work').closest('[data-testid="note-space-chip"]') as HTMLElement;
+    expect(spaceChip).toBeInTheDocument();
+    expect(spaceChip).toHaveStyle({ backgroundColor: '#dde6ef' });
   });
 
   it('renders clean previews for toggle and columns blocks', () => {

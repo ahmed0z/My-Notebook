@@ -3,6 +3,8 @@ import { render, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   DesktopApi,
+  DESKTOP_CLIENT_ID,
+  DesktopEvent,
   DesktopPillConfig,
   resetDesktopCacheForTests,
   useDesktopPillPin,
@@ -258,6 +260,73 @@ describe('DesktopApi', () => {
 
       expect(latestApi1.current?.isPinnedToPill).toBe(true);
       expect(consoleErrorSpy).toHaveBeenCalled();
+    });
+  });
+
+  describe('themeConfig endpoints', () => {
+    it('fetches desktop theme config via GET /__desktop/theme', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ theme: 'dark', accent: 'teal' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(DesktopApi.getThemeConfig()).resolves.toEqual({
+        theme: 'dark',
+        accent: 'teal',
+      });
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/__desktop/theme',
+        expect.objectContaining({ method: 'GET' }),
+      );
+    });
+
+    it('rejects when GET /__desktop/theme fails so callers can preserve localStorage', async () => {
+      const fetchMock = vi.fn().mockRejectedValue(new TypeError('offline'));
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(DesktopApi.getThemeConfig()).rejects.toThrow('offline');
+    });
+
+    it('persists theme config patch via PUT /__desktop/theme with DESKTOP_CLIENT_ID sourceId', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ theme: 'dark', accent: 'indigo' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(DesktopApi.setThemeConfig({ accent: 'indigo' })).resolves.toEqual({
+        theme: 'dark',
+        accent: 'indigo',
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/__desktop/theme',
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ accent: 'indigo', sourceId: DESKTOP_CLIENT_ID }),
+        }),
+      );
+    });
+
+    it('delivers theme-updated events through subscribeDesktopEvents', () => {
+      const listener = vi.fn<[event: DesktopEvent], void>();
+      const unsub = DesktopApi.subscribeDesktopEvents(listener);
+
+      const event: DesktopEvent = {
+        type: 'theme-updated',
+        theme: 'dark',
+        accent: 'rose',
+        sourceId: 'remote-window',
+      };
+      MockEventSource.instances[0].emitMessage(event);
+
+      expect(listener).toHaveBeenCalledWith(event);
+      unsub();
     });
   });
 });

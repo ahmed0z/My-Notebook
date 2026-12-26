@@ -9,12 +9,10 @@ import {
   parseDailyNoteTitle,
 } from '@notebook/shared';
 import { ApiClient } from '../api/client';
-import { useAuth } from '../context/AuthContext';
 import { NoteGrid } from '../components/NoteGrid';
-import { QuickCaptureBar } from '../components/QuickCaptureBar';
 import { CalendarFilterBar, CalendarPreferences } from '../components/notes/CalendarFilterBar';
 import { Header } from '../components/Header';
-import { Loader2 } from 'lucide-react';
+import { CalendarDays, Loader2 } from 'lucide-react';
 import { collectOverdueTasksFromNotes, makeOverdueTaskKey } from '../utils/overdueTasks';
 
 const DISMISSED_OVERDUE_STORAGE_KEY = 'notebook-dismissed-overdue-tasks';
@@ -80,7 +78,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   isNoteOpen = false,
   showSharedOnly = false,
 }) => {
-  const { logout, username } = useAuth();
   const [internalNotes, setInternalNotes] = useState<NoteDto[]>([]);
   const [internalLoading, setInternalLoading] = useState(true);
   const [searchResults, setSearchResults] = useState<NoteDto[] | null>(null);
@@ -93,7 +90,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [sidebarTasksLoading, setSidebarTasksLoading] = useState(false);
   const [dueTaskNoteIds, setDueTaskNoteIds] = useState<Set<string>>(() => new Set());
   const [isCreatingDailyNote, setIsCreatingDailyNote] = useState(false);
-  const [isCalendarCollapsed, setIsCalendarCollapsed] = useState(false);
+  const [calendarDrawerOpen, setCalendarDrawerOpen] = useState(false);
   const [calendarPrefs, setCalendarPrefs] = useState<CalendarPreferences | null>(null);
   const [dismissedOverdueKeys, setDismissedOverdueKeys] = useState<Set<string>>(readDismissedOverdueKeys);
   const [optimisticCompletedOverdueKeys, setOptimisticCompletedOverdueKeys] = useState<Set<string>>(() => new Set());
@@ -505,43 +502,41 @@ export const HomePage: React.FC<HomePageProps> = ({
     });
   }, [spaceFilteredNotes, isFilteringByDate, selectedDateIso, dueTaskNoteIds]);
 
+  const headerNoteCount = useMemo(() => {
+    const list = searchResults !== null ? searchResults : filteredNotes;
+    return list.filter((n) => !n.isArchived).length;
+  }, [searchResults, filteredNotes]);
+
   return (
-    <div className="min-h-screen bg-notebook-canvas [background-image:var(--glow)] bg-fixed pb-20 text-notebook-ink transition-colors">
+    <div className="min-h-screen bg-[var(--bg)] pb-20 text-[var(--ink)] transition-colors">
       <Header
         onSearch={handleSearch}
-        username={username}
-        onLogout={logout}
         onToggleSideMenu={onToggleSideMenu}
         activeSpace={activeSpace}
         sectionLabel={showSharedOnly ? 'Shared with me' : undefined}
+        noteCount={headerNoteCount}
         onBackToAllNotes={showSharedOnly ? undefined : () => onSelectSpace?.(null)}
         onOpenCommandPalette={onOpenCommandPalette}
         onRefresh={loadNotes}
         isRefreshing={isRefreshing ?? loading}
       />
 
-      {/* Main Content */}
-      <main
-        className={`mx-auto w-full max-w-[1440px] pb-12 pt-2 pl-6 pr-4 sm:pl-10 sm:pr-6 sm:pt-3 lg:pl-12 transition-[padding] duration-200 ${
-          isCalendarCollapsed ? 'lg:pr-12' : 'lg:pr-[404px]'
-        }`}
-      >
+      {/* Full-width Anchor canvas — notes start immediately beneath the top bar */}
+      <main className="w-full pb-12 pt-1.5 px-4 sm:px-7">
         <div className="min-w-0">
-          {!showSharedOnly && <QuickCaptureBar onCreate={handleCreate} />}
-
           {loading || searchLoading ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-20 text-notebook-muted">
+            <div className="flex flex-col items-center justify-center gap-2 py-20 text-[var(--muted)]">
               <Loader2 className="w-6 h-6 animate-spin" />
               <span className="text-xs">{searchLoading ? 'Searching notes...' : 'Loading notes...'}</span>
             </div>
           ) : searchResults !== null ? (
             searchResults.length === 0 ? (
               <div className="py-24 text-center" role="status">
-                <p className="text-sm text-notebook-muted">No matching notes found</p>
+                <p className="text-sm text-[var(--muted)]">No matching notes found</p>
               </div>
             ) : (
-              <section aria-labelledby="notes-heading" className="space-y-5">
-                <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
+              <section aria-labelledby="notes-heading" className="space-y-4">
+                <h2 id="notes-heading" className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
                   Search results
                 </h2>
                 <NoteGrid
@@ -557,10 +552,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </section>
             )
           ) : (
-            <section aria-labelledby="notes-heading" className="space-y-5">
-              <h2 id="notes-heading" className="text-xl font-semibold tracking-tight text-notebook-ink sm:text-2xl">
-                {showSharedOnly ? 'Shared with me' : 'My notes'}
-              </h2>
+            <section aria-label={showSharedOnly ? 'Shared with me' : activeSpace ? activeSpace.name : 'Notes'} className="space-y-4">
               <NoteGrid
                 notes={filteredNotes}
                 onSelectNote={onSelectNote}
@@ -585,36 +577,74 @@ export const HomePage: React.FC<HomePageProps> = ({
           )}
         </div>
 
-        <aside
-          className={`mt-6 lg:mt-0 lg:fixed lg:top-20 lg:right-6 z-20 transition-[width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isCalendarCollapsed ? 'lg:w-[216px]' : 'lg:w-[360px] lg:h-[calc(100vh-6rem)]'
+        {/* Floating Calendar icon — stays accessible above open note modals so you can check Calendar & tasks inside a note */}
+        <button
+          type="button"
+          data-testid="floating-calendar-btn"
+          onClick={() => setCalendarDrawerOpen(prev => !prev)}
+          title={calendarDrawerOpen ? 'Close calendar' : 'Calendar & tasks'}
+          aria-label="Calendar"
+          aria-pressed={calendarDrawerOpen}
+          className={`fixed bottom-20 right-4 md:bottom-5 md:right-5 z-[60] flex h-12 w-12 items-center justify-center rounded-[16px] shadow-[var(--shadow-menu)] transition-all duration-150 hover:scale-105 active:scale-95 ${
+            calendarDrawerOpen
+              ? 'bg-[var(--accent)] text-[var(--check-mark)]'
+              : 'bg-[var(--inverse)] text-[var(--on-inverse)]'
           }`}
-          aria-label="Calendar sidebar"
         >
-          <CalendarFilterBar
-            selectedDateIso={selectedDateIso}
-            isFilteringByDate={isFilteringByDate}
-            onSelectDate={handleSelectCalendarDate}
-            onClearFilter={handleClearDateFilter}
-            monthIso={calendarMonthIso}
-            onChangeMonth={setCalendarMonthIso}
-            summary={calendarSummary}
-            tasks={sidebarTasks}
-            tasksLoading={sidebarTasksLoading}
-            onToggleTask={handleToggleSidebarTask}
-            overdueTasks={visibleOverdueTasks}
-            onDismissOverdueTask={handleDismissOverdueTask}
-            onOpenSourceNote={handleOpenSidebarSourceNote}
-            existingDailyNote={existingDailyNote}
-            onOpenDailyNote={onSelectNote}
-            onCreateDailyNote={handleCreateDailyNote}
-            isCreatingDailyNote={isCreatingDailyNote}
-            onCollapsedChange={setIsCalendarCollapsed}
-            isNoteOpen={isNoteOpen}
-            initialPreferences={calendarPrefs}
-            onPreferencesChange={handleCalendarPreferencesChange}
-          />
-        </aside>
+          <CalendarDays className="w-5 h-5" />
+          {visibleOverdueTasks.length > 0 && !calendarDrawerOpen && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[var(--danger)] ring-2 ring-[var(--bg)]"
+            />
+          )}
+        </button>
+
+        {/* Slide-over Calendar & Due Tasks Drawer (layered above open note modals) */}
+        {calendarDrawerOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-[65] bg-[var(--overlay)]"
+              onClick={() => setCalendarDrawerOpen(false)}
+              aria-hidden="true"
+            />
+            <aside
+              data-testid="calendar-drawer"
+              className="fixed top-4 right-4 bottom-4 z-[70] w-[min(360px,calc(100vw-32px))] rounded-[20px] overflow-hidden shadow-[var(--shadow-menu)]"
+              aria-label="Calendar sidebar"
+            >
+              <CalendarFilterBar
+                selectedDateIso={selectedDateIso}
+                isFilteringByDate={isFilteringByDate}
+                onSelectDate={handleSelectCalendarDate}
+                onClearFilter={handleClearDateFilter}
+                monthIso={calendarMonthIso}
+                onChangeMonth={setCalendarMonthIso}
+                summary={calendarSummary}
+                tasks={sidebarTasks}
+                tasksLoading={sidebarTasksLoading}
+                onToggleTask={handleToggleSidebarTask}
+                overdueTasks={visibleOverdueTasks}
+                onDismissOverdueTask={handleDismissOverdueTask}
+                onOpenSourceNote={(id) => {
+                  setCalendarDrawerOpen(false);
+                  handleOpenSidebarSourceNote(id);
+                }}
+                existingDailyNote={existingDailyNote}
+                onOpenDailyNote={(n) => {
+                  setCalendarDrawerOpen(false);
+                  onSelectNote(n);
+                }}
+                onCreateDailyNote={handleCreateDailyNote}
+                isCreatingDailyNote={isCreatingDailyNote}
+                onCollapsedChange={() => {}}
+                isNoteOpen={isNoteOpen}
+                initialPreferences={calendarPrefs}
+                onPreferencesChange={handleCalendarPreferencesChange}
+              />
+            </aside>
+          </>
+        )}
       </main>
     </div>
   );

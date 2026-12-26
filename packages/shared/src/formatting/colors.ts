@@ -9,22 +9,22 @@ export interface ColorOption<T extends string> {
 
 export const TEXT_COLOR_OPTIONS: readonly ColorOption<TextColorToken>[] = [
   { token: 'default', label: 'Default', lightHex: undefined, darkHex: undefined },
-  { token: 'gray', label: 'Gray', lightHex: '#6B7280', darkHex: '#9CA3AF' },
-  { token: 'red', label: 'Red', lightHex: '#DC2626', darkHex: '#F87171' },
-  { token: 'orange', label: 'Orange', lightHex: '#EA580C', darkHex: '#FB923C' },
-  { token: 'green', label: 'Green', lightHex: '#16A34A', darkHex: '#4ADE80' },
-  { token: 'blue', label: 'Blue', lightHex: '#2563EB', darkHex: '#60A5FA' },
-  { token: 'purple', label: 'Purple', lightHex: '#9333EA', darkHex: '#C084FC' },
+  { token: 'gray', label: 'Gray', lightHex: '#4F5D75', darkHex: '#9CA8B8' },
+  { token: 'red', label: 'Red', lightHex: '#C0392B', darkHex: '#FF8A80' },
+  { token: 'orange', label: 'Orange', lightHex: '#A44004', darkHex: '#EF8354' },
+  { token: 'green', label: 'Green', lightHex: '#1D5C36', darkHex: '#63B882' },
+  { token: 'blue', label: 'Blue', lightHex: '#20517D', darkHex: '#6CAAE0' },
+  { token: 'purple', label: 'Purple', lightHex: '#6B4C9A', darkHex: '#B996E8' },
 ];
 
 export const BG_COLOR_OPTIONS: readonly ColorOption<BgColorToken>[] = [
   { token: 'none', label: 'None', lightHex: undefined, darkHex: undefined },
-  { token: 'gray', label: 'Gray', lightHex: '#F3F4F6', darkHex: '#374151' },
-  { token: 'red', label: 'Red', lightHex: '#FEE2E2', darkHex: '#7F1D1D' },
-  { token: 'yellow', label: 'Yellow', lightHex: '#FEF3C7', darkHex: '#713F12' },
-  { token: 'green', label: 'Green', lightHex: '#DCFCE7', darkHex: '#14532D' },
-  { token: 'blue', label: 'Blue', lightHex: '#DBEAFE', darkHex: '#1E3A8A' },
-  { token: 'purple', label: 'Purple', lightHex: '#F3E8FF', darkHex: '#581C87' },
+  { token: 'gray', label: 'Gray', lightHex: '#E8ECF1', darkHex: '#2E3239' },
+  { token: 'red', label: 'Red', lightHex: '#FFD9D5', darkHex: '#532B28' },
+  { token: 'yellow', label: 'Yellow', lightHex: '#F8E7B5', darkHex: '#45360D' },
+  { token: 'green', label: 'Green', lightHex: '#CFEED4', darkHex: '#224028' },
+  { token: 'blue', label: 'Blue', lightHex: '#CEE8FF', darkHex: '#1A3B55' },
+  { token: 'purple', label: 'Purple', lightHex: '#F2DCF6', darkHex: '#462D4B' },
 ];
 
 const TEXT_COLOR_MAP = new Map<TextColorToken, ColorOption<TextColorToken>>(

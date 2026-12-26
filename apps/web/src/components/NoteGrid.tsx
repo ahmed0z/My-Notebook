@@ -108,9 +108,10 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
     <div className="space-y-8">
       {pinnedNotes.length > 0 && (
         <section aria-labelledby="pinned-notes-heading">
-          <h3 id="pinned-notes-heading" className="lbl mb-3 flex items-center gap-1.5 px-1 text-[13px] font-semibold text-notebook-muted">
-            <Pin className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+          <h3 id="pinned-notes-heading" className="lbl mb-3 flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
+            <Pin className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
             <span>Pinned</span>
+            <span className="tabular-nums opacity-75">{pinnedNotes.length}</span>
           </h3>
           <div className="masonry-grid">
             {renderSectionCards(pinnedNotes)}
@@ -121,8 +122,9 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
       {otherNotes.length > 0 && (
         <section aria-labelledby={pinnedNotes.length > 0 ? 'other-notes-heading' : undefined}>
           {pinnedNotes.length > 0 && (
-            <h3 id="other-notes-heading" className="lbl mb-3 px-1 text-[13px] font-semibold text-notebook-muted">
-              Others
+            <h3 id="other-notes-heading" className="lbl mb-3 flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
+              <span>Others</span>
+              <span className="tabular-nums opacity-75">{otherNotes.length}</span>
             </h3>
           )}
           <div className="masonry-grid">
@@ -133,8 +135,8 @@ export const NoteGrid: React.FC<NoteGridProps> = ({
 
       {pinnedNotes.length === 0 && otherNotes.length === 0 && (
         <div className="py-24 text-center">
-          <p className="text-sm text-notebook-muted">
-            {emptyMessage || (showArchived ? 'No archived notes' : 'No notes yet. Click "Take a note..." above to start!')}
+          <p className="text-sm text-[var(--muted)]">
+            {emptyMessage || (showArchived ? 'No archived notes' : 'No notes yet. Click "New note" or press N to start!')}
           </p>
         </div>
       )}

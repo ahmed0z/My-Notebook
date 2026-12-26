@@ -67,7 +67,7 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
   }, [item.id, editableRef, registerItemElement]);
 
   return (
-    <div className="group/item flex items-center gap-3 rounded-[14px] bg-notebook-soft px-3.5 py-2.5">
+    <div className="group/item flex items-center gap-3 rounded-[14px] bg-[var(--subtle)] px-3.5 py-2.5">
       <button
         type="button"
         role="checkbox"
@@ -82,12 +82,12 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
         }}
         className={`w-[22px] h-[22px] rounded-full border-[1.5px] flex items-center justify-center shrink-0 cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
           item.checked
-            ? 'bg-[var(--yellow)] border-[var(--yellow)]'
-            : 'border-stone-600 dark:border-stone-400 bg-transparent'
+            ? 'bg-[var(--accent)] border-[var(--accent)]'
+            : 'border-[var(--field-line)] bg-transparent'
         }`}
       >
         {item.checked && (
-          <Check className="w-3 h-3 text-[#1c1c1e]" strokeWidth={3} />
+          <Check className="w-3 h-3 text-[var(--check-mark)]" strokeWidth={3} />
         )}
       </button>
 
@@ -99,8 +99,8 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
         data-value={item.text}
         data-checklist-item-id={item.id}
         onKeyDown={(e) => onKeyDown(e, index, item)}
-        className={`flex-1 bg-transparent border-none focus:outline-none text-[16px] text-notebook-ink select-text whitespace-pre-wrap break-words min-h-[1.25rem] empty:before:content-[attr(placeholder)] empty:before:text-notebook-muted empty:before:pointer-events-none ${
-          item.checked ? 'line-through text-stone-800 dark:text-stone-200' : ''
+        className={`flex-1 bg-transparent border-none focus:outline-none text-[16px] text-[var(--ink)] select-text whitespace-pre-wrap break-words min-h-[1.25rem] empty:before:content-[attr(placeholder)] empty:before:text-[var(--muted)] empty:before:pointer-events-none ${
+          item.checked ? 'line-through text-[var(--muted)]' : ''
         }`}
       />
 
@@ -109,7 +109,7 @@ const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
         onClick={() => onRemove(item.id)}
         title="Delete item"
         aria-label="Delete item"
-        className="opacity-0 group-hover/item:opacity-100 p-1 rounded-lg text-notebook-muted hover:text-red-500 transition"
+        className="opacity-0 group-hover/item:opacity-100 p-1 rounded-lg text-[var(--muted)] hover:text-[var(--danger)] transition"
       >
         <X className="w-3.5 h-3.5" />
       </button>
@@ -268,7 +268,7 @@ export const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
         type="button"
         onClick={addItem}
         aria-label="Add to-do item"
-        className="flex items-center gap-1.5 text-xs text-stone-800 dark:text-stone-300 hover:text-stone-950 dark:hover:text-stone-100 pt-1 font-medium"
+        className="flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-[var(--ink)] pt-1 font-medium transition-colors"
       >
         <Plus className="w-3.5 h-3.5" />
         <span>Add to-do item</span>

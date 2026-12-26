@@ -1,4 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
+import { ThemeMode, AccentColorId, DEFAULT_ACCENT } from '@notebook/shared';
+
+export interface DesktopThemeConfig {
+  theme: ThemeMode;
+  accent: AccentColorId;
+}
+
+export const DEFAULT_THEME_CONFIG: DesktopThemeConfig = {
+  theme: 'system',
+  accent: DEFAULT_ACCENT,
+};
 
 export interface DesktopPillConfig {
   enabled: boolean;
@@ -20,7 +31,8 @@ export type DesktopEvent =
   | { type: 'pill-config-updated'; config: DesktopPillConfig }
   | { type: 'pill-state'; expanded: boolean }
   | { type: 'pill-preview'; active: boolean }
-  | { type: 'note-updated'; noteId: string; sourceId?: string };
+  | { type: 'note-updated'; noteId: string; sourceId?: string }
+  | { type: 'theme-updated'; theme: ThemeMode; accent: AccentColorId; sourceId?: string };
 
 export const DEFAULT_PILL_CONFIG: DesktopPillConfig = {
   enabled: true,
@@ -181,6 +193,17 @@ export const DesktopApi = {
    */
   isDesktopApp(): Promise<boolean> {
     return this.getStatus().then((status) => status.isDesktop);
+  },
+
+  async getThemeConfig(): Promise<DesktopThemeConfig> {
+    return desktopFetchJson<DesktopThemeConfig>('/__desktop/theme', { method: 'GET' });
+  },
+
+  async setThemeConfig(patch: Partial<DesktopThemeConfig>): Promise<DesktopThemeConfig> {
+    return desktopFetchJson<DesktopThemeConfig>('/__desktop/theme', {
+      method: 'PUT',
+      body: JSON.stringify({ ...patch, sourceId: DESKTOP_CLIENT_ID }),
+    });
   },
 
   async getPillConfig(): Promise<DesktopPillConfig> {

@@ -1,22 +1,24 @@
 import React from 'react';
 import { SpaceDto } from '@notebook/shared';
-import { Avatar } from './Avatar';
 import { SearchBar } from './SearchBar';
 import { useTheme } from '../context/ThemeContext';
-import { useAuth } from '../context/AuthContext';
-import { Sun, Moon, LogOut, Menu, ArrowLeft, Folder, RefreshCw } from 'lucide-react';
+import { Sun, Moon, Menu, ArrowLeft, RefreshCw } from 'lucide-react';
 
 export interface HeaderProps {
   onSearch: (query: string) => void;
+  /** Kept optional for backwards compatibility; desktop profile lives in SideMenu footer. */
   username?: string | null;
+  /** Kept optional for backwards compatibility; desktop profile lives in SideMenu footer. */
   avatarUrl?: string | null;
-  onLogout: () => void;
+  /** Kept optional for backwards compatibility; Sign out lives in SideMenu footer. */
+  onLogout?: () => void;
   onToggleSideMenu?: () => void;
   activeSpace?: SpaceDto | null;
   onBackToAllNotes?: () => void;
   backLabel?: string;
   sectionLabel?: string;
   sectionIcon?: React.ReactNode;
+  noteCount?: number;
   onOpenCommandPalette?: () => void;
   onRefresh?: () => void;
   isRefreshing?: boolean;
@@ -24,128 +26,95 @@ export interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   onSearch,
-  username,
-  avatarUrl,
-  onLogout,
   onToggleSideMenu,
   activeSpace,
   onBackToAllNotes,
   backLabel = 'Back to All Notes',
   sectionLabel,
   sectionIcon,
+  noteCount,
   onOpenCommandPalette,
   onRefresh,
   isRefreshing = false,
 }) => {
   const { isDark, toggleTheme } = useTheme();
-  const { avatarUrl: contextAvatarUrl } = useAuth();
-  const activeAvatar = avatarUrl !== undefined ? avatarUrl : contextAvatarUrl;
+  const titleText = activeSpace ? activeSpace.name : sectionLabel || 'Notes';
 
   return (
-    <header className="sticky top-0 z-10 px-4 py-2 sm:px-6 lg:px-8 transition-colors">
-      <div className="w-full flex items-center justify-between gap-2.5 sm:gap-3">
+    <header className="sticky top-0 z-10 flex min-h-16 items-center gap-2.5 bg-[var(--bg)]/90 backdrop-blur-[12px] px-4 pt-3 pb-2.5 sm:px-7 transition-colors">
+      <div className="flex items-center gap-2 min-w-0">
+        {onToggleSideMenu && (
+          <button
+            type="button"
+            onClick={onToggleSideMenu}
+            title="Open menu"
+            aria-label="Open menu"
+            className="md:hidden inline-flex h-9.5 w-9.5 items-center justify-center rounded-[10px] bg-transparent text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)] transition-colors shrink-0"
+          >
+            <Menu className="w-[18px] h-[18px]" />
+          </button>
+        )}
+
+        {(activeSpace || sectionLabel) && onBackToAllNotes && (
+          <button
+            type="button"
+            onClick={onBackToAllNotes}
+            title={backLabel}
+            aria-label={backLabel}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] bg-transparent text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)] transition-colors shrink-0"
+          >
+            <ArrowLeft className="w-[18px] h-[18px]" />
+          </button>
+        )}
+
         <div className="flex items-center gap-2 min-w-0">
-          {onToggleSideMenu && (
-            <button
-              type="button"
-              onClick={onToggleSideMenu}
-              title="Open menu"
-              aria-label="Open menu"
-              className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0"
+          {sectionIcon && !activeSpace && sectionIcon}
+          <h1 className="m-0 min-w-0 truncate whitespace-nowrap font-sans text-[21px] sm:text-[23px] font-bold tracking-[-0.022em] text-[var(--ink)] leading-[1.2] max-w-[180px] sm:max-w-xs">
+            {titleText}
+          </h1>
+          {noteCount !== undefined && (
+            <span
+              data-testid="header-note-count"
+              className="ml-0.5 text-[14px] font-medium tracking-normal tabular-nums text-[var(--muted)] shrink-0"
             >
-              <Menu className="w-5 h-5" />
-            </button>
+              {noteCount}
+            </span>
           )}
-
-          {(activeSpace || sectionLabel) && onBackToAllNotes && (
-            <button
-              type="button"
-              onClick={onBackToAllNotes}
-              title={backLabel}
-              aria-label={backLabel}
-              className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-          )}
-
-          <div className="flex items-center gap-2 min-w-0">
-            {activeSpace ? (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-[14px] glass min-w-0">
-                <Folder className="w-4 h-4 text-amber-500 shrink-0" />
-                <h1 className="text-sm font-semibold tracking-tight text-notebook-ink truncate max-w-[160px] sm:max-w-xs">
-                  {activeSpace.name}
-                </h1>
-              </div>
-            ) : sectionLabel ? (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-[14px] glass min-w-0">
-                {sectionIcon}
-                <h1 className="text-sm font-semibold tracking-tight text-notebook-ink truncate max-w-[160px] sm:max-w-xs">
-                  {sectionLabel}
-                </h1>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <img src="/logo.png" alt="NoteBook" className="w-9 h-9 rounded-lg shrink-0 object-contain" />
-                <span className="text-xl font-bold tracking-tight text-notebook-ink">
-                  NoteBook
-                </span>
-              </div>
-            )}
-          </div>
         </div>
+      </div>
 
-        <div className="min-w-0 flex-1 max-w-[560px] mx-1 sm:mx-3">
+      {/* Anchor app-page.tsx right-aligned search + borderless TopBarButtons */}
+      <div className="ml-auto flex min-w-0 items-center gap-1.5">
+        <div className="hidden sm:block w-[220px] md:w-[270px] lg:w-[300px] lg:focus-within:w-[360px] transition-[width] duration-300 ease-[cubic-bezier(0.2,0.7,0.2,1)]">
           <SearchBar onSearch={onSearch} onOpenCommandPalette={onOpenCommandPalette} />
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          {onRefresh && (
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={isRefreshing}
-              title="Sync notes"
-              aria-label="Sync notes"
-              className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0 disabled:opacity-60"
-            >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            </button>
-          )}
-
+        {onRefresh && (
           <button
             type="button"
-            onClick={toggleTheme}
-            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+            title="Sync notes"
+            aria-label="Sync notes"
+            className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-[10px] bg-transparent text-[var(--muted)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-[var(--ink)] transition-colors shrink-0 disabled:opacity-50"
           >
-            {isDark ? (
-              <Sun className="w-4 h-4 text-amber-400" />
-            ) : (
-              <Moon className="w-4 h-4 text-notebook-muted" />
-            )}
+            <RefreshCw className={`w-[17px] h-[17px] ${isRefreshing ? 'animate-spin' : ''}`} />
           </button>
+        )}
 
-          {username && (
-            <div className="flex items-center gap-1.5 py-1.5 px-2.5 rounded-[14px] glass">
-              <Avatar avatarUrl={activeAvatar} username={username} size="sm" />
-              <span className="text-xs font-medium text-notebook-ink hidden sm:inline">
-                {username}
-              </span>
-            </div>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-[10px] bg-transparent text-[var(--muted)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-[var(--ink)] transition-colors shrink-0"
+        >
+          {isDark ? (
+            <Sun className="w-[17px] h-[17px] text-[var(--accent)]" />
+          ) : (
+            <Moon className="w-[17px] h-[17px]" />
           )}
-
-          <button
-            type="button"
-            onClick={onLogout}
-            title="Sign out"
-            aria-label="Sign out"
-            className="w-[42px] h-[42px] rounded-[14px] glass flex items-center justify-center text-notebook-muted hover:text-notebook-ink transition shrink-0"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
+        </button>
       </div>
     </header>
   );

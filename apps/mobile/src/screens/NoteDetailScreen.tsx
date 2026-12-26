@@ -13,7 +13,15 @@ import {
   MobileFocusableTextInput as TextInput,
   MobileFocusableTouchable as TouchableOpacity,
 } from '../components/MobileFocusable';
-import { NoteDto, BlockDto, SpaceDto, NoteSnapshot, toNoteSnapshot } from '@notebook/shared';
+import {
+  ANCHOR_RADII,
+  KEEP_HEX_LIST,
+  NoteDto,
+  BlockDto,
+  SpaceDto,
+  NoteSnapshot,
+  toNoteSnapshot,
+} from '@notebook/shared';
 import { MobileApiClient } from '../api/mobileClient';
 import { MobileBlockEditor, MobileBlockEditorBridge } from '../components/editor/MobileBlockEditor';
 import { MobileFormattingBar } from '../components/editor/MobileFormattingBar';
@@ -24,6 +32,7 @@ import {
 import { useMobileNoteHistory } from '../components/editor/history/useMobileNoteHistory';
 import { useTheme } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
+import { fontFamilies } from '../theme/fonts';
 
 interface NoteDetailScreenProps {
   noteId: string;
@@ -54,6 +63,7 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
   const [isFullScreen, setIsFullScreen] = useState(defaultView === 'fullscreen');
   const [isFormattingBarOpen, setIsFormattingBarOpen] = useState(false);
   const [showSpaceModal, setShowSpaceModal] = useState(false);
+  const [showColorModal, setShowColorModal] = useState(false);
 
   const noteRef = useRef<NoteDto | null>(note);
   noteRef.current = note;
@@ -321,6 +331,34 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
     }
   };
 
+  const handleArchiveToggle = async () => {
+    const currentNote = noteRef.current;
+    if (!currentNote) return;
+    const isArchived = !currentNote.isArchived;
+    const optimistic = { ...currentNote, isArchived };
+    noteRef.current = optimistic;
+    setNote(optimistic);
+    try {
+      await MobileApiClient.updateNote(currentNote.id, { isArchived });
+    } catch (err) {
+      console.error('Failed to toggle archive', err);
+    }
+  };
+
+  const handleColorSelect = async (hex: string) => {
+    const currentNote = noteRef.current;
+    if (!currentNote) return;
+    const optimistic = { ...currentNote, color: hex };
+    noteRef.current = optimistic;
+    setNote(optimistic);
+    setShowColorModal(false);
+    try {
+      await MobileApiClient.updateNote(currentNote.id, { color: hex });
+    } catch (err) {
+      console.error('Failed to update note color', err);
+    }
+  };
+
   const handleDelete = async () => {
     const currentNote = noteRef.current;
     if (!currentNote) return;
@@ -333,7 +371,7 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
     }
   };
 
-  const { isDark, colors, getNoteCardColor } = useTheme();
+  const { isDark, colors, getNotePalette, getNoteCardColor } = useTheme();
 
   if (loading || !note) {
     return (
@@ -343,7 +381,28 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
     );
   }
 
-  const cardBg = getNoteCardColor(note.color, isDark);
+  const palette =
+    typeof getNotePalette === 'function'
+      ? getNotePalette(note.color, isDark)
+      : {
+          key: 'none' as const,
+          bg: getNoteCardColor(note.color, isDark),
+          border: colors.border,
+          muted: colors.textMuted,
+          surface: colors.surface,
+        };
+  const currentSpace = spaces.find((s) => s.id === note.spaceId);
+  const overlayColor = colors.overlay ?? 'rgba(28,31,42,0.36)';
+  const subtleBg = colors.subtle ?? colors.inputBg;
+  const accentInkColor = colors.accentInk ?? colors.text;
+  const updatedDate = note.updatedAt ? new Date(note.updatedAt) : null;
+  const updatedLabel =
+    updatedDate && !Number.isNaN(updatedDate.getTime())
+      ? updatedDate.toLocaleDateString(undefined, {
+          month: 'short',
+          day: 'numeric',
+        })
+      : null;
 
   return (
     <KeyboardAvoidingView
@@ -351,12 +410,12 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
       style={[
         styles.container,
         isFullScreen ? styles.fullscreenContainer : styles.compactContainer,
-        { backgroundColor: cardBg },
-        !isFullScreen && { borderColor: colors.border }
+        { backgroundColor: palette.bg },
+        !isFullScreen && { borderColor: palette.border }
       ]}
     >
       {/* Header bar */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+      <View style={[styles.header, { borderBottomColor: palette.border }]}>
         <TouchableOpacity
           onPress={onBack}
           style={styles.backBtn}
@@ -372,10 +431,10 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
             style={[
               styles.iconBtn,
               isFormattingBarOpen && {
-                backgroundColor: colors.inputBg,
-                borderColor: colors.border,
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
                 borderWidth: 1,
-                borderRadius: 12,
+                borderRadius: ANCHOR_RADII.sm,
               },
             ]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -384,7 +443,33 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
             accessibilityState={{ expanded: isFormattingBarOpen }}
             testID="toggle-formatting-bar-btn"
           >
-            <Text style={[styles.iconText, styles.formattingIconText, { color: colors.text }]}>Aa</Text>
+            <Text
+              style={[
+                styles.iconText,
+                styles.formattingIconText,
+                { color: isFormattingBarOpen ? accentInkColor : colors.text },
+              ]}
+            >
+              Aa
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setShowColorModal(true)}
+            style={styles.iconBtn}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Note color"
+            testID="note-color-btn"
+          >
+            <View
+              style={[
+                styles.colorDot,
+                {
+                  backgroundColor: palette.bg,
+                  borderColor: colors.textMuted,
+                },
+              ]}
+            />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setIsFullScreen(prev => !prev)}
@@ -410,6 +495,14 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
             accessibilityLabel={note.isPinned ? 'Unpin' : 'Pin note'}
           >
             <Text style={styles.iconText}>{note.isPinned ? '📌' : '📍'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleArchiveToggle}
+            style={styles.iconBtn}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={note.isArchived ? 'Unarchive note' : 'Archive note'}
+          >
+            <Text style={styles.iconText}>{note.isArchived ? '📤' : '📦'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleDelete}
@@ -440,9 +533,40 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
           value={note.title}
           placeholder="Title"
           accessibilityLabel="Note title"
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={palette.muted}
           onChangeText={handleTitleChange}
         />
+
+        {(currentSpace || updatedLabel || note.isPinned || note.isArchived) && (
+          <View style={styles.metaStrip}>
+            {currentSpace && (
+              <View style={[styles.metaChip, { backgroundColor: palette.surface }]}>
+                <Text style={[styles.metaChipText, { color: palette.muted }]}>
+                  {currentSpace.name}
+                </Text>
+              </View>
+            )}
+            {note.isPinned && (
+              <View style={[styles.metaChip, { backgroundColor: palette.surface }]}>
+                <Text style={[styles.metaChipText, { color: accentInkColor }]}>
+                  Pinned
+                </Text>
+              </View>
+            )}
+            {note.isArchived && (
+              <View style={[styles.metaChip, { backgroundColor: palette.surface }]}>
+                <Text style={[styles.metaChipText, { color: palette.muted }]}>
+                  Archived
+                </Text>
+              </View>
+            )}
+            {updatedLabel && (
+              <Text style={[styles.metaDate, { color: palette.muted }]}>
+                {`Updated ${updatedLabel}`}
+              </Text>
+            )}
+          </View>
+        )}
 
         <MobileBlockEditor
           noteId={note.id}
@@ -459,6 +583,81 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
         />
       </ScrollView>
 
+      {/* Color Picker Modal */}
+      {showColorModal && (
+        <Modal
+          visible={true}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowColorModal(false)}
+        >
+          <View style={[styles.modalOverlay, { backgroundColor: overlayColor }]}>
+            <TouchableOpacity
+              style={StyleSheet.absoluteFillObject}
+              activeOpacity={1}
+              onPress={() => setShowColorModal(false)}
+            />
+            <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Note Color</Text>
+              <View style={styles.swatchGrid}>
+                {KEEP_HEX_LIST.map((hex) => {
+                  const swatchPalette =
+                    typeof getNotePalette === 'function'
+                      ? getNotePalette(hex, isDark)
+                      : { key: 'none', bg: hex, border: colors.border };
+                  const colorLabels: Record<string, string> = {
+                    none: 'Default',
+                    red: 'Coral',
+                    orange: 'Peach',
+                    yellow: 'Yellow',
+                    green: 'Green',
+                    teal: 'Teal',
+                    blue: 'Blue',
+                    dark_blue: 'Indigo',
+                    purple: 'Purple',
+                    pink: 'Pink',
+                    brown: 'Sand',
+                    slate: 'Slate',
+                    paper: 'Paper',
+                  };
+                  const colorLabel = colorLabels[swatchPalette.key] ?? 'Color';
+                  const isSelected =
+                    (note.color || '#ffffff').toLowerCase() === hex.toLowerCase();
+                  return (
+                    <TouchableOpacity
+                      key={hex}
+                      testID={`note-color-swatch-${hex}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Set note color ${colorLabel}`}
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => handleColorSelect(hex)}
+                      style={[
+                        styles.colorSwatch,
+                        {
+                          backgroundColor: swatchPalette.bg,
+                          borderColor: isSelected ? colors.accent : swatchPalette.border,
+                          borderWidth: isSelected ? 2 : 1,
+                        },
+                      ]}
+                    >
+                      {isSelected && (
+                        <Text style={[styles.swatchCheck, { color: colors.text }]}>✓</Text>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowColorModal(false)}
+                style={[styles.cancelBtn, { borderTopColor: colors.divider ?? colors.border }]}
+              >
+                <Text style={[styles.cancelText, { color: colors.textMuted }]}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      )}
+
       {/* Move to Space Modal */}
       {showSpaceModal && (
         <Modal
@@ -467,7 +666,7 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
           animationType="fade"
           onRequestClose={() => setShowSpaceModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, { backgroundColor: overlayColor }]}>
             <TouchableOpacity
               style={StyleSheet.absoluteFillObject}
               activeOpacity={1}
@@ -479,7 +678,7 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
               <TouchableOpacity
                 style={[
                   styles.spaceOption,
-                  !note.spaceId && { backgroundColor: colors.inputBg },
+                  !note.spaceId && { backgroundColor: subtleBg },
                 ]}
                 onPress={() => handleMoveNote(null)}
               >
@@ -487,10 +686,8 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
                 <Text
                   style={[
                     styles.spaceOptionText,
-                    {
-                      color: !note.spaceId ? colors.text : colors.textSecondary,
-                      fontWeight: !note.spaceId ? '700' : '500',
-                    },
+                    !note.spaceId ? styles.spaceOptionTextActive : styles.spaceOptionTextInactive,
+                    { color: !note.spaceId ? accentInkColor : colors.textSecondary },
                   ]}
                 >
                   No Space (General)
@@ -502,7 +699,7 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
                   key={s.id}
                   style={[
                     styles.spaceOption,
-                    note.spaceId === s.id && { backgroundColor: colors.inputBg },
+                    note.spaceId === s.id && { backgroundColor: subtleBg },
                   ]}
                   onPress={() => handleMoveNote(s.id)}
                 >
@@ -510,10 +707,10 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
                   <Text
                     style={[
                       styles.spaceOptionText,
-                      {
-                        color: note.spaceId === s.id ? colors.text : colors.textSecondary,
-                        fontWeight: note.spaceId === s.id ? '700' : '500',
-                      },
+                      note.spaceId === s.id
+                        ? styles.spaceOptionTextActive
+                        : styles.spaceOptionTextInactive,
+                      { color: note.spaceId === s.id ? accentInkColor : colors.textSecondary },
                     ]}
                   >
                     {s.name}
@@ -523,7 +720,7 @@ const NoteDetailScreenContent: React.FC<NoteDetailScreenProps> = ({ noteId, onBa
 
               <TouchableOpacity
                 onPress={() => setShowSpaceModal(false)}
-                style={[styles.cancelBtn, { borderColor: colors.border }]}
+                style={[styles.cancelBtn, { borderTopColor: colors.divider ?? colors.border }]}
               >
                 <Text style={[styles.cancelText, { color: colors.textMuted }]}>Cancel</Text>
               </TouchableOpacity>
@@ -547,9 +744,9 @@ const styles = StyleSheet.create({
     paddingTop: 50,
   },
   compactContainer: {
-    marginHorizontal: 16,
-    marginVertical: 16,
-    borderRadius: 24,
+    marginHorizontal: 14,
+    marginVertical: 14,
+    borderRadius: ANCHOR_RADII.note,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -567,63 +764,107 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
   },
   backBtn: {
     paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
   },
   backText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 15,
-    fontWeight: '700',
   },
   headerActions: {
     flexDirection: 'row',
-    gap: 6,
+    alignItems: 'center',
+    gap: 2,
   },
   iconBtn: {
     padding: 6,
+    borderRadius: ANCHOR_RADII.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconText: {
-    fontSize: 16,
+    fontSize: 15,
   },
   formattingIconText: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 14,
-    fontWeight: '700',
+  },
+  colorDot: {
+    width: 16,
+    height: 16,
+    borderRadius: ANCHOR_RADII.pill,
+    borderWidth: 1.5,
   },
   scrollContent: {
-    paddingHorizontal: 24,
-    paddingTop: 22,
+    paddingHorizontal: 22,
+    paddingTop: 20,
     paddingBottom: 48,
   },
   titleInput: {
+    fontFamily: fontFamilies.serifBold,
     fontSize: 28,
     lineHeight: 36,
-    fontWeight: '700',
+    marginBottom: 8,
+  },
+  metaStrip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
     marginBottom: 16,
+  },
+  metaChip: {
+    borderRadius: ANCHOR_RADII.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  metaChipText: {
+    fontFamily: fontFamilies.sansMedium,
+    fontSize: 11.5,
+  },
+  metaDate: {
+    fontFamily: fontFamilies.sans,
+    fontSize: 12,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   modalCard: {
     width: '100%',
-    maxWidth: 320,
-    borderRadius: 22,
+    maxWidth: 340,
+    borderRadius: ANCHOR_RADII.dialog,
     padding: 20,
     borderWidth: 1,
     gap: 8,
   },
   modalTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontFamily: fontFamilies.sansSemiBold,
+    fontSize: 16.5,
     marginBottom: 6,
+  },
+  swatchGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    paddingVertical: 6,
+  },
+  colorSwatch: {
+    width: 38,
+    height: 38,
+    borderRadius: ANCHOR_RADII.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchCheck: {
+    fontSize: 14,
   },
   spaceOption: {
     flexDirection: 'row',
@@ -631,7 +872,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: ANCHOR_RADII.lg,
     gap: 8,
   },
   optionIcon: {
@@ -640,6 +881,12 @@ const styles = StyleSheet.create({
   spaceOptionText: {
     fontSize: 14,
   },
+  spaceOptionTextActive: {
+    fontFamily: fontFamilies.sansSemiBold,
+  },
+  spaceOptionTextInactive: {
+    fontFamily: fontFamilies.sansMedium,
+  },
   cancelBtn: {
     marginTop: 8,
     paddingVertical: 10,
@@ -647,7 +894,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   cancelText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 14,
-    fontWeight: 'bold',
   },
 });

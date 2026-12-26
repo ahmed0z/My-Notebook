@@ -4,6 +4,7 @@ import { CalendarCheck, CheckCircle2, Circle, ExternalLink, Home, Pin, Settings 
 import { DueTaskItemDto, NoteDto, getTodayIsoDate } from '@notebook/shared';
 import { ApiClient } from '../../api/client';
 import { DesktopApi, DesktopPillConfig, DEFAULT_PILL_CONFIG } from '../../api/desktop';
+import { useTheme } from '../../context/ThemeContext';
 import { formatRelativeTime } from '../NoteCard';
 import { StickyNoteIcon } from './StickyNoteIcon';
 
@@ -35,7 +36,7 @@ function formatClockDate(date: Date): string {
 interface DockNoteRowProps {
   note: NoteDto;
   index: number;
-  isLeft: boolean;
+  isDark: boolean;
   hoveredIndex: number | null;
   onHoverChange: (index: number | null) => void;
   onOpen: (noteId: string) => void;
@@ -45,14 +46,16 @@ interface DockNoteRowProps {
 const DockNoteRow: React.FC<DockNoteRowProps> = ({
   note,
   index,
-  isLeft,
+  isDark,
   hoveredIndex,
   onHoverChange,
   onOpen,
   onContextMenu,
 }) => {
+  const { getNotePalette } = useTheme();
   const label = note.title?.trim() || 'Untitled Note';
   const tint = resolveNoteTint(note.color);
+  const palette = getNotePalette(note.color, isDark);
   const isRowHovered = hoveredIndex === index;
   const discreteScale = getDiscreteDockScale(index, hoveredIndex);
   const relativeUpdated = formatRelativeTime(note.updatedAt) || 'Pinned';
@@ -76,7 +79,7 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
         damping: 26,
         mass: 0.65,
       }}
-      className={`group relative flex items-center w-[calc(100%-20px)] mx-auto rounded-2xl bg-[#121726]/95 border border-white/[0.11] will-change-transform ${
+      className={`group relative flex items-center w-[calc(100%-20px)] mx-auto rounded-2xl bg-[var(--surface)] border border-[var(--border)] will-change-transform ${
         isRowHovered ? 'z-20' : 'z-10'
       }`}
     >
@@ -87,7 +90,7 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
           data-testid="dropedge-active-pill"
           aria-hidden="true"
           transition={{ type: 'spring', stiffness: 520, damping: 34 }}
-          className="pointer-events-none absolute inset-0 rounded-2xl bg-white/[0.11] ring-1 ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+          className="pointer-events-none absolute inset-0 rounded-2xl bg-[var(--subtle)] ring-1 ring-[var(--border)]"
         />
       )}
 
@@ -97,36 +100,36 @@ const DockNoteRow: React.FC<DockNoteRowProps> = ({
         aria-label={label}
         onClick={() => onOpen(note.id)}
         onContextMenu={(e) => onContextMenu(e, note.id)}
-        className="relative z-10 flex items-center gap-2.5 w-full min-w-0 px-3 py-2 pr-3 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+        className="relative z-10 flex items-center gap-2.5 w-full min-w-0 px-3 py-2 pr-3 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
       >
         {/* Subtle color spine */}
         <span
           aria-hidden="true"
-          className="w-[3px] h-6 rounded-full shrink-0 transition-opacity duration-150 opacity-75 group-hover:opacity-100"
+          className="w-[3px] h-6 rounded-full shrink-0 transition-opacity duration-150 opacity-80 group-hover:opacity-100"
           style={{ backgroundColor: tint }}
         />
 
-        {/* Folded-corner sticky note icon in color-tinted squircle */}
+        {/* Folded-corner sticky note icon in matte Anchor palette squircle */}
         <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 border"
           style={{
-            backgroundColor: `${tint}22`,
-            border: `1px solid ${tint}45`,
+            backgroundColor: palette.bg,
+            borderColor: palette.border,
           }}
         >
           <StickyNoteIcon
             color={note.color}
             title={label}
-            className="w-[17px] h-[17px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
+            className="w-[17px] h-[17px]"
           />
         </span>
 
         {/* Compact 2-line card text */}
         <span className="flex flex-col min-w-0 flex-1">
-          <span className="text-[12.5px] font-medium leading-tight text-zinc-100 truncate">
+          <span className="text-[12.5px] font-medium leading-tight text-[var(--ink)] truncate">
             {label}
           </span>
-          <span className="text-[10px] leading-tight text-zinc-400/90 truncate mt-0.5">
+          <span className="text-[10px] leading-tight text-[var(--muted)] truncate mt-0.5">
             {relativeUpdated}
           </span>
         </span>
@@ -167,7 +170,7 @@ const DueTaskRow: React.FC<DueTaskRowProps> = ({
       title={`${taskText} — ${noteTitle}`}
       aria-label={`${taskText} (${noteTitle})`}
       onClick={() => onOpen(task.noteId)}
-      className={`group relative flex items-center gap-2.5 w-[calc(100%-20px)] mx-auto px-3 py-2 rounded-2xl bg-[#121726]/95 border border-white/[0.11] text-left hover:bg-[#192036]/95 hover:border-white/[0.18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 will-change-transform ${
+      className={`group relative flex items-center gap-2.5 w-[calc(100%-20px)] mx-auto px-3 py-2 rounded-2xl bg-[var(--surface)] border border-[var(--border)] text-left hover:bg-[var(--subtle)] hover:border-[var(--field-line)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] will-change-transform ${
         isRowHovered ? 'z-20' : 'z-10'
       }`}
     >
@@ -175,12 +178,12 @@ const DueTaskRow: React.FC<DueTaskRowProps> = ({
         {task.checked ? (
           <CheckCircle2
             aria-label="Completed"
-            className="w-4 h-4 text-emerald-400"
+            className="w-4 h-4 text-[var(--accent)]"
           />
         ) : (
           <Circle
             aria-label="Open"
-            className="w-4 h-4 text-sky-400/90 group-hover:text-sky-300"
+            className="w-4 h-4 text-[var(--accent)] opacity-85 group-hover:opacity-100"
           />
         )}
       </span>
@@ -188,12 +191,12 @@ const DueTaskRow: React.FC<DueTaskRowProps> = ({
       <span className="flex flex-col min-w-0 flex-1">
         <span
           className={`text-[12.5px] font-medium leading-tight truncate ${
-            task.checked ? 'line-through text-zinc-400' : 'text-zinc-100'
+            task.checked ? 'line-through text-[var(--muted)]' : 'text-[var(--ink)]'
           }`}
         >
           {taskText}
         </span>
-        <span className="text-[10px] leading-tight text-zinc-400/90 truncate mt-0.5">
+        <span className="text-[10px] leading-tight text-[var(--muted)] truncate mt-0.5">
           {noteTitle}
         </span>
       </span>
@@ -202,11 +205,12 @@ const DueTaskRow: React.FC<DueTaskRowProps> = ({
 };
 
 /**
- * Nova Island side-edge shelf (`?desktopMode=pill`).
- * Uses a 4-layer glass stack (.clip/.tint/.glow/.sheen), blur-to-sharp spring morph,
+ * Anchor matte side-edge shelf (`?desktopMode=pill`).
+ * Uses theme-matched sidebar/surface tokens, hairline borders, spring expand/collapse,
  * 3-zone top bar, dock-zoom pinned notes, and Due Today task cards.
  */
 export const FloatingPillView: React.FC = () => {
+  const { isDark, getNotePalette } = useTheme();
   const [config, setConfig] = useState<DesktopPillConfig>(DEFAULT_PILL_CONFIG);
   const [notes, setNotes] = useState<NoteDto[]>([]);
   const [dueTasks, setDueTasks] = useState<DueTaskItemDto[]>([]);
@@ -546,12 +550,7 @@ export const FloatingPillView: React.FC = () => {
   const isLeft = config.side === 'left';
   const hoveredNote =
     activeTab === 'pinned' && hoveredIndex !== null ? pinnedNotes[hoveredIndex] : undefined;
-  const ambientTint =
-    activeTab === 'due'
-      ? '#8cc8ff'
-      : hoveredNote
-        ? resolveNoteTint(hoveredNote.color)
-        : '#38bdf8';
+  const hoveredPalette = hoveredNote ? getNotePalette(hoveredNote.color, isDark) : null;
 
   const clockTime = formatClockTime(now);
   const clockDate = formatClockDate(now);
@@ -576,15 +575,16 @@ export const FloatingPillView: React.FC = () => {
             width: `${config.triggerWidthPx}px`,
             height: `${config.triggerHeightPx}px`,
             top: `${triggerTopPx}px`,
-            backgroundColor: previewActive ? 'rgba(56, 189, 248, 0.55)' : 'rgba(0, 0, 0, 0.01)',
-            boxShadow: previewActive ? '0 0 14px rgba(56, 189, 248, 0.75)' : undefined,
+            backgroundColor: previewActive ? 'var(--accent)' : 'rgba(0, 0, 0, 0.01)',
+            opacity: previewActive ? 0.65 : 1,
+            boxShadow: previewActive ? '0 0 12px var(--accent)' : undefined,
           }}
           className={`absolute z-10 pointer-events-auto transition-all duration-150 ${
             isLeft ? 'left-0 rounded-r-full' : 'right-0 rounded-l-full'
           }`}
         />
 
-        {/* Nova Island Flush Side-Edge Shelf — smoothly expands from 280px to 314px when magnifying a row */}
+        {/* Anchor Flush Side-Edge Shelf — smoothly expands from 280px to 314px when magnifying a row */}
         <motion.aside
           data-testid="floating-pill-panel"
           data-magnified={isMagnifying ? 'true' : 'false'}
@@ -614,49 +614,33 @@ export const FloatingPillView: React.FC = () => {
             marginTop: shelfTopPx !== null ? `${shelfTopPx}px` : undefined,
           }}
           className={`relative z-20 w-[280px] ${
-            isLeft ? 'rounded-r-[28px] border-l-0' : 'rounded-l-[28px] border-r-0'
+            isLeft ? 'rounded-r-[28px]' : 'rounded-l-[28px]'
           } ${expanded ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
         >
-          {/* Layer 1: .clip */}
+          {/* Matte shelf frame */}
           <div
             ref={clipRef}
             data-testid="nova-glass-clip"
-            className="relative flex flex-col p-3 overflow-visible isolation-isolate rounded-[inherit]"
+            style={{
+              backgroundColor: 'var(--sidebar)',
+              boxShadow: 'var(--shadow-menu)',
+            }}
+            className={`relative flex flex-col p-3 overflow-visible isolation-isolate rounded-[inherit] border border-[var(--border)] ${
+              isLeft ? 'border-l-0' : 'border-r-0'
+            }`}
           >
-            {/* Layer 2: .tint */}
-            <div
-              data-testid="nova-glass-tint"
-              aria-hidden="true"
-              style={{
-                background: 'linear-gradient(165deg, rgba(14, 19, 34, 0.97), rgba(6, 9, 17, 0.99))',
-                backdropFilter: 'blur(44px) saturate(1.8)',
-                WebkitBackdropFilter: 'blur(44px) saturate(1.8)',
-              }}
-              className="pointer-events-none absolute inset-0 rounded-[inherit] backdrop-blur-[44px] saturate-[1.8]"
-            />
-
-            {/* Layer 3: .glow */}
+            {/* Subtle hover ambient tint from hovered note palette */}
             <div
               data-testid="nova-glass-glow"
               aria-hidden="true"
               style={{
-                background: [
-                  `radial-gradient(220px circle at ${isLeft ? '16% 12%' : '84% 12%'}, ${ambientTint}2b, transparent 70%)`,
-                  `radial-gradient(180px circle at ${isLeft ? '80% 88%' : '20% 88%'}, ${ambientTint}18, transparent 72%)`,
-                ].join(', '),
+                background:
+                  hoveredPalette && hoveredPalette.key !== 'none'
+                    ? `radial-gradient(220px circle at ${isLeft ? '16% 12%' : '84% 12%'}, ${hoveredPalette.bg}, transparent 75%)`
+                    : 'none',
+                opacity: hoveredPalette && hoveredPalette.key !== 'none' ? 0.45 : 0,
               }}
-              className="pointer-events-none absolute inset-0 rounded-[inherit] transition-all duration-300"
-            />
-
-            {/* Layer 4: .sheen */}
-            <div
-              data-testid="nova-glass-sheen"
-              aria-hidden="true"
-              style={{
-                background: 'linear-gradient(180deg, rgba(255,255,255,0.06), transparent 45%)',
-                boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.15)',
-              }}
-              className="pointer-events-none absolute inset-0 rounded-[inherit]"
+              className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-300"
             />
 
             {/* 3-Zone Top Bar */}
@@ -668,7 +652,7 @@ export const FloatingPillView: React.FC = () => {
                   title="Home"
                   aria-label="Home"
                   onClick={() => void DesktopApi.focusHome().catch(() => {})}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#131827]/95 border border-white/[0.12] text-zinc-200 hover:bg-[#1c243b] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--ink)] hover:bg-[var(--subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-all duration-150"
                 >
                   <Home className="w-3.5 h-3.5" />
                 </button>
@@ -678,7 +662,7 @@ export const FloatingPillView: React.FC = () => {
                   title="Settings"
                   aria-label="Settings"
                   onClick={() => void DesktopApi.openSettings().catch(() => {})}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#131827]/95 border border-white/[0.12] text-zinc-200 hover:bg-[#1c243b] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-all duration-150"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--ink)] hover:bg-[var(--subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-all duration-150"
                 >
                   <Settings className="w-3.5 h-3.5" />
                 </button>
@@ -688,7 +672,7 @@ export const FloatingPillView: React.FC = () => {
               <div
                 role="tablist"
                 aria-label="Edge Shelf Tabs"
-                className="relative flex items-center gap-0.5 rounded-full bg-[#131827]/95 p-0.5 border border-white/[0.12] shrink-0"
+                className="relative flex items-center gap-0.5 rounded-full bg-[var(--subtle)] p-0.5 border border-[var(--border)] shrink-0"
               >
                 <button
                   type="button"
@@ -700,10 +684,10 @@ export const FloatingPillView: React.FC = () => {
                     setHoveredIndex(null);
                     setHoveredDueIndex(null);
                   }}
-                  className={`relative flex items-center justify-center gap-1.5 h-6 rounded-full text-[11.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
+                  className={`relative flex items-center justify-center gap-1.5 h-6 rounded-full text-[11.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                     activeTab === 'pinned'
-                      ? 'px-2.5 text-white'
-                      : 'w-7 text-zinc-400 hover:text-zinc-200'
+                      ? 'px-2.5 text-[var(--ink)]'
+                      : 'w-7 text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {activeTab === 'pinned' && (
@@ -711,10 +695,14 @@ export const FloatingPillView: React.FC = () => {
                       layoutId="nova-tab-pill"
                       aria-hidden="true"
                       transition={{ type: 'spring', stiffness: 480, damping: 32 }}
-                      className="pointer-events-none absolute inset-0 rounded-full bg-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                      className="pointer-events-none absolute inset-0 rounded-full bg-[var(--surface)] border border-[var(--border)]"
                     />
                   )}
-                  <Pin className="relative z-10 w-3.5 h-3.5 shrink-0" />
+                  <Pin
+                    className={`relative z-10 w-3.5 h-3.5 shrink-0 ${
+                      activeTab === 'pinned' ? 'text-[var(--accent)]' : ''
+                    }`}
+                  />
                   {activeTab === 'pinned' && (
                     <span className="relative z-10">Pinned</span>
                   )}
@@ -730,10 +718,10 @@ export const FloatingPillView: React.FC = () => {
                     setHoveredIndex(null);
                     setHoveredDueIndex(null);
                   }}
-                  className={`relative flex items-center justify-center gap-1.5 h-6 rounded-full text-[11.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
+                  className={`relative flex items-center justify-center gap-1.5 h-6 rounded-full text-[11.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                     activeTab === 'due'
-                      ? 'px-2.5 text-white'
-                      : 'w-7 text-zinc-400 hover:text-zinc-200'
+                      ? 'px-2.5 text-[var(--ink)]'
+                      : 'w-7 text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {activeTab === 'due' && (
@@ -741,10 +729,14 @@ export const FloatingPillView: React.FC = () => {
                       layoutId="nova-tab-pill"
                       aria-hidden="true"
                       transition={{ type: 'spring', stiffness: 480, damping: 32 }}
-                      className="pointer-events-none absolute inset-0 rounded-full bg-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                      className="pointer-events-none absolute inset-0 rounded-full bg-[var(--surface)] border border-[var(--border)]"
                     />
                   )}
-                  <CalendarCheck className="relative z-10 w-3.5 h-3.5 shrink-0" />
+                  <CalendarCheck
+                    className={`relative z-10 w-3.5 h-3.5 shrink-0 ${
+                      activeTab === 'due' ? 'text-[var(--accent)]' : ''
+                    }`}
+                  />
                   {activeTab === 'due' && (
                     <span className="relative z-10">Due</span>
                   )}
@@ -752,7 +744,7 @@ export const FloatingPillView: React.FC = () => {
                     <span
                       data-testid="due-badge-dot"
                       aria-hidden="true"
-                      className="relative z-10 h-1.5 w-1.5 rounded-full bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.9)]"
+                      className="relative z-10 h-1.5 w-1.5 rounded-full bg-[var(--accent)]"
                     />
                   )}
                 </button>
@@ -763,13 +755,13 @@ export const FloatingPillView: React.FC = () => {
                 <div className="flex flex-col items-end leading-none text-right">
                   <span
                     data-testid="nova-clock-time"
-                    className="text-[11px] font-semibold tabular-nums text-zinc-100"
+                    className="text-[11px] font-semibold tabular-nums text-[var(--ink)]"
                   >
                     {clockTime}
                   </span>
                   <span
                     data-testid="nova-clock-date"
-                    className="text-[9.5px] text-zinc-400 mt-0.5"
+                    className="text-[9.5px] text-[var(--muted)] mt-0.5"
                   >
                     {clockDate}
                   </span>
@@ -777,7 +769,7 @@ export const FloatingPillView: React.FC = () => {
               </div>
             </div>
 
-            <div className="relative z-10 w-full h-px bg-gradient-to-r from-transparent via-white/[0.14] to-transparent mb-2.5 shrink-0" />
+            <div className="relative z-10 w-full h-px bg-[var(--divider)] mb-2.5 shrink-0" />
 
             {/* Tab Content */}
             {activeTab === 'pinned' ? (
@@ -800,7 +792,7 @@ export const FloatingPillView: React.FC = () => {
                         key={note.id}
                         note={note}
                         index={index}
-                        isLeft={isLeft}
+                        isDark={isDark}
                         hoveredIndex={hoveredIndex}
                         onHoverChange={(idx) => setHoveredIndex(idx)}
                         onOpen={(id) => void DesktopApi.openStickyNote(id).catch(() => {})}
@@ -813,10 +805,10 @@ export const FloatingPillView: React.FC = () => {
                     <StickyNoteIcon
                       color="#fef08a"
                       title="No pinned notes"
-                      className="w-7 h-7 opacity-65"
+                      className="w-7 h-7 opacity-75"
                     />
-                    <p className="text-[11.5px] text-zinc-400 leading-snug">
-                      Pin notes from the <span className="text-zinc-200 font-medium">⋮</span> menu
+                    <p className="text-[11.5px] text-[var(--muted)] leading-snug">
+                      Pin notes from the <span className="text-[var(--ink)] font-medium">⋮</span> menu
                     </p>
                   </div>
                 )}
@@ -847,8 +839,8 @@ export const FloatingPillView: React.FC = () => {
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center gap-2 py-6 px-3 text-center">
-                    <CalendarCheck className="w-7 h-7 text-sky-400/70" />
-                    <p className="text-[11.5px] text-zinc-400 leading-snug">
+                    <CalendarCheck className="w-7 h-7 text-[var(--accent)] opacity-80" />
+                    <p className="text-[11.5px] text-[var(--muted)] leading-snug">
                       No tasks due today
                     </p>
                   </div>
@@ -858,8 +850,8 @@ export const FloatingPillView: React.FC = () => {
 
             {/* Subtle Footer Micro-Hint */}
             {activeTab === 'pinned' && pinnedNotes.length > 0 && (
-              <div className="relative z-10 mt-2.5 pt-1.5 border-t border-white/[0.08] text-center">
-                <span className="text-[10px] text-zinc-500 tracking-wide">
+              <div className="relative z-10 mt-2.5 pt-1.5 border-t border-[var(--divider)] text-center">
+                <span className="text-[10px] text-[var(--muted)] tracking-wide">
                   Click to open · Right-click to unpin
                 </span>
               </div>
@@ -870,8 +862,12 @@ export const FloatingPillView: React.FC = () => {
                 ref={menuRef}
                 role="menu"
                 data-testid="edge-note-context-menu"
-                style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
-                className="absolute z-50 min-w-[152px] rounded-xl bg-[#0c101c]/98 border border-white/[0.15] p-1 backdrop-blur-xl shadow-lg"
+                style={{
+                  left: `${contextMenu.x}px`,
+                  top: `${contextMenu.y}px`,
+                  boxShadow: 'var(--shadow-menu)',
+                }}
+                className="absolute z-50 min-w-[152px] rounded-xl bg-[var(--surface)] border border-[var(--border)] p-1"
               >
                 <button
                   type="button"
@@ -881,9 +877,9 @@ export const FloatingPillView: React.FC = () => {
                     setContextMenu(null);
                     void DesktopApi.openNoteInMain(targetId).catch(() => {});
                   }}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] font-medium text-zinc-100 hover:bg-white/[0.1] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] font-medium text-[var(--ink)] hover:bg-[var(--subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-colors"
                 >
-                  <ExternalLink className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  <ExternalLink className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                   <span>Open in main app</span>
                 </button>
                 <button
@@ -894,7 +890,7 @@ export const FloatingPillView: React.FC = () => {
                     setContextMenu(null);
                     void handleUnpinNote(targetId);
                   }}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] font-medium text-rose-300 hover:bg-white/[0.1] hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] font-medium text-[var(--danger)] hover:bg-[var(--subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-colors"
                 >
                   Unpin
                 </button>

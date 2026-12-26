@@ -59,10 +59,10 @@ describe('BlockEditorModal', () => {
   });
 
   it.each([
-    { color: 'yellow', theme: 'light', light: '#fff8b8', dark: '#453b20', expected: '#fff8b8' },
-    { color: 'yellow', theme: 'dark', light: '#fff8b8', dark: '#453b20', expected: '#453b20' },
-    { color: '#fff475', theme: 'light', light: '#fff475', dark: '#1c1c1e', expected: '#fff475' },
-    { color: '#fff475', theme: 'dark', light: '#fff475', dark: '#1c1c1e', expected: '#1c1c1e' }
+    { color: 'yellow', theme: 'light', light: '#fff3ca', dark: '#372904', expected: '#fff3ca' },
+    { color: 'yellow', theme: 'dark', light: '#fff3ca', dark: '#372904', expected: '#372904' },
+    { color: '#fff475', theme: 'light', light: '#ffffff', dark: '#1c1d21', expected: '#ffffff' },
+    { color: '#fff475', theme: 'dark', light: '#ffffff', dark: '#1c1d21', expected: '#1c1d21' }
   ])('matches the note card display surface for $color in $theme mode', ({ color, theme, light, dark, expected }) => {
     localStorage.setItem('notebook_theme', theme);
     const note: NoteDto = {
@@ -2144,7 +2144,7 @@ describe('BlockEditorModal', () => {
 
     fireEvent.dragStart(nestedHandle, { dataTransfer: emptyDataTransfer });
     fireEvent.dragOver(targetRightZone, { dataTransfer: emptyDataTransfer });
-    expect(targetRightZone.className).toContain('bg-blue-500/15');
+    expect(targetRightZone.className).toContain('bg-[color-mix(in_srgb,var(--accent)_15%,transparent)]');
 
     fireEvent.drop(targetRightZone, { dataTransfer: emptyDataTransfer });
 

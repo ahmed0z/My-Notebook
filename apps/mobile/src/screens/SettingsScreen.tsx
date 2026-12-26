@@ -4,18 +4,35 @@ import {
   MobileFocusableTextInput as TextInput,
   MobileFocusableTouchable as TouchableOpacity,
 } from '../components/MobileFocusable';
+import { ANCHOR_ACCENTS, ANCHOR_RADII, AccentColorId, resolveNotePalette } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
+import { fontFamilies } from '../theme/fonts';
 import { MobileApiClient } from '../api/mobileClient';
-import { getUsername, saveUsername, getAvatarUrl, saveAvatarUrl, getEmail, saveEmail, saveToken } from '../storage/authStorage';
+import {
+  clearToken,
+  clearUsername,
+  getUsername,
+  saveUsername,
+  getAvatarUrl,
+  saveAvatarUrl,
+  getEmail,
+  saveEmail,
+  saveToken,
+} from '../storage/authStorage';
 import { MobileAvatar, GEOMETRIC_AVATAR_PRESETS } from '../components/MobileAvatar';
 
 export interface SettingsScreenProps {
   onBack: () => void;
   onToggleSideMenu?: () => void;
   currentUsername?: string;
+  onLogout?: () => void;
   onProfileUpdated?: (profile: { username: string; email?: string | null; avatarUrl?: string | null }) => void;
 }
+
+const ACCENT_OPTIONS: { id: AccentColorId; label: string }[] = (
+  Object.values(ANCHOR_ACCENTS) as { id: AccentColorId; label: string }[]
+).map(({ id, label }) => ({ id, label }));
 
 const THEME_OPTIONS: { value: 'light' | 'dark' | 'system'; label: string; icon: string }[] = [
   { value: 'light', label: 'Light', icon: '☀️' },
@@ -32,10 +49,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onBack,
   onToggleSideMenu,
   currentUsername,
+  onLogout,
   onProfileUpdated,
 }) => {
-  const { colors, theme = 'system', setTheme } = useTheme();
+  const { colors, isDark, theme = 'system', setTheme, accent = 'coral', setAccent } = useTheme();
   const { defaultView = 'compact', setDefaultView } = useSettings();
+  const subtleBg = colors.subtle ?? colors.inputBg;
+  const dividerColor = colors.divider ?? colors.border;
+  const primaryButtonBg = colors.inverse ?? colors.buttonBg;
+  const primaryButtonText = colors.onInverse ?? colors.buttonText;
+  const accentInkColor = colors.accentInk ?? colors.text;
+  const checkMarkColor = colors.checkMark ?? (isDark ? '#1c1d21' : '#ffffff');
+  const dangerColor = colors.danger ?? '#c0392b';
+  const successBg = resolveNotePalette('green', isDark).bg;
+  const successText = isDark
+    ? (colors.added ?? ANCHOR_ACCENTS.green.dark.ink)
+    : ANCHOR_ACCENTS.green.light.ink;
+  const errorBg = resolveNotePalette('red', isDark).bg;
 
   const [loggedInUsername, setLoggedInUsername] = useState<string | null>(currentUsername ?? null);
   const [profileUsername, setProfileUsername] = useState(currentUsername ?? '');
@@ -167,6 +197,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   };
 
+  const handleSignOut = async () => {
+    await Promise.all([
+      Promise.resolve(clearToken()).catch(() => {}),
+      Promise.resolve(clearUsername()).catch(() => {}),
+      Promise.resolve(saveAvatarUrl(null)).catch(() => {}),
+      Promise.resolve(saveEmail(null)).catch(() => {}),
+    ]);
+    onLogout?.();
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
@@ -201,7 +241,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             styles.sectionCard,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.accent,
+              borderColor: colors.border,
             },
           ]}
         >
@@ -224,7 +264,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               style={[
                 styles.themeSegmentedControl,
                 {
-                  backgroundColor: colors.inputBg,
+                  backgroundColor: subtleBg,
                   borderColor: colors.border,
                 },
               ]}
@@ -255,13 +295,68 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     <Text
                       style={[
                         styles.themeOptionText,
-                        {
-                          color: isSelected ? colors.text : colors.textMuted,
-                          fontWeight: isSelected ? '700' : '500',
-                        },
+                        isSelected ? styles.textSemiBold : styles.textMedium,
+                        { color: isSelected ? accentInkColor : colors.textMuted },
                       ]}
                     >
                       {option.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.accentOptionsContainer}>
+            <Text style={[styles.optionLabel, { color: colors.textSecondary }]}>
+              Accent Color
+            </Text>
+            <View
+              style={styles.accentGrid}
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Accent color"
+            >
+              {ACCENT_OPTIONS.map((opt) => {
+                const def = ANCHOR_ACCENTS[opt.id];
+                const swatchHex = isDark ? def.dark.strong : def.light.strong;
+                const inkHex = isDark ? def.dark.ink : def.light.ink;
+                const isSelected = accent === opt.id;
+                return (
+                  <TouchableOpacity
+                    key={opt.id}
+                    testID={`accent-option-${opt.id}`}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`${opt.label} accent`}
+                    onPress={() => setAccent?.(opt.id)}
+                    style={[
+                      styles.accentChip,
+                      {
+                        backgroundColor: isSelected ? subtleBg : colors.surface,
+                        borderColor: isSelected ? swatchHex : colors.border,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.accentSwatch,
+                        { backgroundColor: swatchHex },
+                      ]}
+                    >
+                      {isSelected && (
+                        <Text style={[styles.accentSwatchCheck, { color: checkMarkColor }]}>
+                          ✓
+                        </Text>
+                      )}
+                    </View>
+                    <Text
+                      style={[
+                        styles.accentLabel,
+                        isSelected ? styles.textSemiBold : styles.textMedium,
+                        { color: isSelected ? inkHex : colors.text },
+                      ]}
+                    >
+                      {opt.label}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -299,7 +394,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               style={[
                 styles.themeSegmentedControl,
                 {
-                  backgroundColor: colors.inputBg,
+                  backgroundColor: subtleBg,
                   borderColor: colors.border,
                 },
               ]}
@@ -330,10 +425,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     <Text
                       style={[
                         styles.themeOptionText,
-                        {
-                          color: isSelected ? colors.text : colors.textMuted,
-                          fontWeight: isSelected ? '700' : '500',
-                        },
+                        isSelected ? styles.textSemiBold : styles.textMedium,
+                        { color: isSelected ? accentInkColor : colors.textMuted },
                       ]}
                     >
                       {option.label}
@@ -372,7 +465,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             style={[
               styles.currentUserBox,
               {
-                backgroundColor: colors.inputBg,
+                backgroundColor: subtleBg,
                 borderColor: colors.border,
               },
             ]}
@@ -394,7 +487,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </View>
 
           {/* Profile & Avatar Picker */}
-          <View style={[styles.subSection, { borderTopColor: colors.border }]}>
+          <View style={[styles.subSection, { borderTopColor: dividerColor }]}>
             <Text style={[styles.subSectionTitle, { color: colors.text }]}>
               🪪 Profile & Avatar
             </Text>
@@ -404,7 +497,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 testID="profile-message"
                 style={[
                   styles.msgText,
-                  profileMessage.type === 'success' ? styles.successMsg : styles.errorMsg,
+                  profileMessage.type === 'success'
+                    ? {
+                        backgroundColor: successBg,
+                        color: successText,
+                      }
+                    : {
+                        backgroundColor: errorBg,
+                        color: dangerColor,
+                      },
                 ]}
               >
                 {profileMessage.text}
@@ -436,7 +537,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       styles.avatarPresetBtn,
                       {
                         borderColor: isSelected ? colors.accent : colors.border,
-                        backgroundColor: isSelected ? colors.inputBg : colors.surface,
+                        backgroundColor: isSelected ? subtleBg : colors.surface,
                       },
                     ]}
                   >
@@ -470,16 +571,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               testID="save-profile-submit"
               disabled={profileLoading}
               onPress={handleSaveProfile}
-              style={[styles.submitBtn, { backgroundColor: colors.buttonBg }]}
+              style={[styles.submitBtn, { backgroundColor: primaryButtonBg }]}
             >
-              <Text style={[styles.submitBtnText, { color: colors.buttonText }]}>
+              <Text style={[styles.submitBtnText, { color: primaryButtonText }]}>
                 {profileLoading ? 'Saving...' : 'Save Profile'}
               </Text>
             </TouchableOpacity>
           </View>
 
           {/* Change Password Form */}
-          <View style={[styles.subSection, { borderTopColor: colors.border }]}>
+          <View style={[styles.subSection, { borderTopColor: dividerColor }]}>
             <Text style={[styles.subSectionTitle, { color: colors.text }]}>
               🔑 Change Password
             </Text>
@@ -492,7 +593,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 testID="password-message"
                 style={[
                   styles.msgText,
-                  passwordMessage.type === 'success' ? styles.successMsg : styles.errorMsg,
+                  passwordMessage.type === 'success'
+                    ? {
+                        backgroundColor: successBg,
+                        color: successText,
+                      }
+                    : {
+                        backgroundColor: errorBg,
+                        color: dangerColor,
+                      },
                 ]}
               >
                 {passwordMessage.text}
@@ -531,16 +640,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               testID="change-password-submit"
               disabled={passwordLoading}
               onPress={handleChangePassword}
-              style={[styles.submitBtn, { backgroundColor: colors.buttonBg }]}
+              style={[styles.submitBtn, { backgroundColor: primaryButtonBg }]}
             >
-              <Text style={[styles.submitBtnText, { color: colors.buttonText }]}>
+              <Text style={[styles.submitBtnText, { color: primaryButtonText }]}>
                 {passwordLoading ? 'Updating...' : 'Change Password'}
               </Text>
             </TouchableOpacity>
           </View>
 
           {/* Add New User Form */}
-          <View style={[styles.subSection, { borderTopColor: colors.border }]}>
+          <View style={[styles.subSection, { borderTopColor: dividerColor }]}>
             <Text style={[styles.subSectionTitle, { color: colors.text }]}>
               ➕ Add New User
             </Text>
@@ -550,7 +659,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 testID="user-message"
                 style={[
                   styles.msgText,
-                  userMessage.type === 'success' ? styles.successMsg : styles.errorMsg,
+                  userMessage.type === 'success'
+                    ? {
+                        backgroundColor: successBg,
+                        color: successText,
+                      }
+                    : {
+                        backgroundColor: errorBg,
+                        color: dangerColor,
+                      },
                 ]}
               >
                 {userMessage.text}
@@ -580,10 +697,31 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               testID="create-user-submit"
               disabled={userLoading}
               onPress={handleCreateUser}
-              style={[styles.submitBtn, { backgroundColor: colors.buttonBg }]}
+              style={[styles.submitBtn, { backgroundColor: primaryButtonBg }]}
             >
-              <Text style={[styles.submitBtnText, { color: colors.buttonText }]}>
+              <Text style={[styles.submitBtnText, { color: primaryButtonText }]}>
                 {userLoading ? 'Creating...' : 'Add User'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Sign out */}
+          <View style={[styles.subSection, { borderTopColor: dividerColor }]}>
+            <TouchableOpacity
+              testID="sign-out-btn"
+              accessibilityRole="button"
+              accessibilityLabel="Sign out"
+              onPress={handleSignOut}
+              style={[
+                styles.signOutBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: dangerColor,
+                },
+              ]}
+            >
+              <Text style={[styles.signOutBtnText, { color: dangerColor }]}>
+                Sign out
               </Text>
             </TouchableOpacity>
           </View>
@@ -614,69 +752,99 @@ const styles = StyleSheet.create({
     minWidth: 44,
     minHeight: 44,
     padding: 8,
+    borderRadius: ANCHOR_RADII.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerBtnText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 20,
-    fontWeight: 'bold',
   },
   title: {
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '700',
+    fontFamily: fontFamilies.serifBold,
+    fontSize: 28,
+    lineHeight: 34,
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 32,
-    gap: 18,
+    paddingBottom: 36,
+    gap: 16,
   },
   sectionCard: {
-    borderRadius: 22,
+    borderRadius: ANCHOR_RADII.note,
     borderWidth: 1,
     padding: 18,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    marginBottom: 16,
+    gap: 12,
+    marginBottom: 14,
   },
   sectionIcon: {
-    fontSize: 24,
+    fontSize: 22,
   },
   sectionHeaderText: {
     flex: 1,
   },
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontFamily: fontFamilies.sansSemiBold,
+    fontSize: 16.5,
   },
   sectionSubtitle: {
+    fontFamily: fontFamilies.sans,
     fontSize: 13,
     marginTop: 2,
   },
-  placeholderBox: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    padding: 14,
+  textMedium: {
+    fontFamily: fontFamilies.sansMedium,
   },
-  placeholderText: {
-    fontSize: 13,
-    lineHeight: 18,
+  textSemiBold: {
+    fontFamily: fontFamilies.sansSemiBold,
   },
   themeOptionsContainer: {
-    marginTop: 8,
+    marginTop: 4,
+  },
+  accentOptionsContainer: {
+    marginTop: 16,
+  },
+  accentGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  accentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 40,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: ANCHOR_RADII.lg,
+    borderWidth: 1.5,
+    gap: 8,
+  },
+  accentSwatch: {
+    width: 18,
+    height: 18,
+    borderRadius: ANCHOR_RADII.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accentSwatchCheck: {
+    fontSize: 10,
+    lineHeight: 12,
+  },
+  accentLabel: {
+    fontSize: 13,
   },
   optionLabel: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 13,
-    fontWeight: '600',
     marginBottom: 8,
   },
   themeSegmentedControl: {
     flexDirection: 'row',
-    borderRadius: 12,
+    borderRadius: ANCHOR_RADII.lg,
     borderWidth: 1,
     padding: 4,
     gap: 6,
@@ -689,26 +857,21 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingVertical: 10,
     paddingHorizontal: 6,
-    borderRadius: 8,
+    borderRadius: ANCHOR_RADII.sm,
     gap: 6,
   },
   themeOptionButtonActive: {
     borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
   },
   themeOptionIcon: {
     fontSize: 15,
   },
   themeOptionText: {
-    fontSize: 14,
+    fontSize: 13.5,
   },
   currentUserBox: {
     padding: 12,
-    borderRadius: 14,
+    borderRadius: ANCHOR_RADII.xl,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -716,12 +879,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   currentUserLabel: {
+    fontFamily: fontFamilies.sansMedium,
     fontSize: 13,
-    fontWeight: '500',
   },
   currentUsernameText: {
+    fontFamily: fontFamilies.sansBold,
     fontSize: 13,
-    fontWeight: '700',
   },
   subSection: {
     marginTop: 16,
@@ -729,18 +892,20 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   subSectionTitle: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 15,
-    fontWeight: '700',
     marginBottom: 8,
   },
   sessionAdvisoryText: {
+    fontFamily: fontFamilies.sans,
     fontSize: 12,
     lineHeight: 16,
     marginBottom: 8,
   },
   input: {
+    fontFamily: fontFamilies.sans,
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: ANCHOR_RADII.lg,
     minHeight: 48,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -748,30 +913,36 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   submitBtn: {
-    borderRadius: 14,
+    borderRadius: ANCHOR_RADII.lg,
     minHeight: 48,
     paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 4,
     marginBottom: 4,
   },
   submitBtnText: {
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 14,
-    fontWeight: '700',
+  },
+  signOutBtn: {
+    borderRadius: ANCHOR_RADII.lg,
+    borderWidth: 1,
+    minHeight: 48,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signOutBtnText: {
+    fontFamily: fontFamilies.sansSemiBold,
+    fontSize: 14,
   },
   msgText: {
+    fontFamily: fontFamilies.sansMedium,
     fontSize: 12,
     padding: 8,
-    borderRadius: 8,
+    borderRadius: ANCHOR_RADII.sm,
     marginBottom: 8,
-  },
-  successMsg: {
-    backgroundColor: '#ecfdf5',
-    color: '#065f46',
-  },
-  errorMsg: {
-    backgroundColor: '#fff1f2',
-    color: '#9f1239',
   },
   avatarPreviewRow: {
     flexDirection: 'row',
@@ -780,6 +951,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   avatarHintText: {
+    fontFamily: fontFamilies.sans,
     fontSize: 12,
     flex: 1,
   },
@@ -791,7 +963,7 @@ const styles = StyleSheet.create({
   },
   avatarPresetBtn: {
     padding: 4,
-    borderRadius: 999,
+    borderRadius: ANCHOR_RADII.pill,
     borderWidth: 2,
   },
 });

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { resolveNotePalette } from '@notebook/shared';
 import { DARK_NOTE_COLORS } from '../src/context/ThemeContext';
 import { KEEP_COLORS } from '../src/components/ColorPicker';
 import { getSpaceDotColor } from '../src/components/SpaceSelector';
@@ -26,8 +27,11 @@ describe('Note colour data contract (R01)', () => {
     expect(KEEP_COLORS.map((c) => c.hex)).toEqual(EXPECTED_12_HEXES);
   });
 
-  it('preserves all 12 DARK_NOTE_COLORS keys unchanged', () => {
+  it('preserves all 12 DARK_NOTE_COLORS keys unchanged and maps values to Anchor dark bg', () => {
     expect(Object.keys(DARK_NOTE_COLORS).sort()).toEqual([...EXPECTED_12_HEXES].sort());
+    for (const hex of EXPECTED_12_HEXES) {
+      expect(DARK_NOTE_COLORS[hex]).toBe(resolveNotePalette(hex, true).bg);
+    }
   });
 });
 

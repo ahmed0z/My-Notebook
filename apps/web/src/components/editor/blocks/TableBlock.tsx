@@ -1441,7 +1441,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
         title="Click for row options or drag to reorder"
         onMouseDown={(e) => handleRowHandleMouseDown(e, rowIndex)}
         onMouseEnter={() => setHoveredRow(rowIndex)}
-        className={`group/row-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+        className={`group/row-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] cursor-grab active:cursor-grabbing transition-all duration-150 ${
           isMenuOrDrag
             ? 'w-3 h-4 rounded-[3px] opacity-100'
             : isVisible
@@ -1470,7 +1470,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
         title="Click for column options or drag to reorder"
         onMouseDown={(e) => handleColHandleMouseDown(e, colIndex)}
         onMouseEnter={() => setHoveredCol(colIndex)}
-        className={`group/col-handle absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-stone-300/90 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-xs cursor-grab active:cursor-grabbing transition-all duration-150 ${
+        className={`group/col-handle absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] cursor-grab active:cursor-grabbing transition-all duration-150 ${
           isMenuOrDrag
             ? 'h-3 w-4 rounded-[3px] opacity-100'
             : isVisible
@@ -1490,8 +1490,8 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
   const totalRows = 1 + rows.length;
   const headerCellFill = 'bg-notebook-soft';
   const selectedCellFill = 'bg-[#2383E2]/10 dark:bg-[#2383E2]/20';
-  const gridBorderClass = 'border border-stone-200/90 dark:border-notebook-line';
-  const cellBorderClass = 'border-b border-r border-stone-200/90 dark:border-notebook-line';
+  const gridBorderClass = 'border border-[var(--border)]';
+  const cellBorderClass = 'border-b border-r border-[var(--border)]';
 
   return (
     <div
@@ -1605,7 +1605,7 @@ export const TableBlock: React.FC<TableBlockProps> = ({ content, onChange }) => 
                                       : { type: 'options', top: pos.top, left: pos.left }
                                   );
                                 }}
-                                className="p-1 rounded text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                                className="p-1 rounded text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--subtle)] transition-colors"
                               >
                                 <SlidersHorizontal className="w-3 h-3" />
                               </button>

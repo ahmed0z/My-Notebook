@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as SecureStore from 'expo-secure-store';
 import {
   saveToken,
   getToken,
@@ -12,18 +13,25 @@ import {
   getAvatarUrl,
   saveEmail,
   getEmail,
+  saveAccent,
+  getAccent,
+  ACCENT_KEY,
 } from '../src/storage/authStorage';
 
-vi.mock('expo-secure-store', () => {
-  const store: Record<string, string> = {};
-  return {
-    setItemAsync: vi.fn(async (k: string, v: string) => { store[k] = v; }),
-    getItemAsync: vi.fn(async (k: string) => store[k] ?? null),
-    deleteItemAsync: vi.fn(async (k: string) => { delete store[k]; })
-  };
-});
+const mockStore: Record<string, string> = {};
+
+vi.mock('expo-secure-store', () => ({
+  setItemAsync: vi.fn(async (k: string, v: string) => { mockStore[k] = v; }),
+  getItemAsync: vi.fn(async (k: string) => mockStore[k] ?? null),
+  deleteItemAsync: vi.fn(async (k: string) => { delete mockStore[k]; }),
+}));
 
 describe('authStorage', () => {
+  beforeEach(() => {
+    for (const k of Object.keys(mockStore)) delete mockStore[k];
+    vi.clearAllMocks();
+  });
+
   it('saves and retrieves jwt securely', async () => {
     await saveToken('token-123');
     const token = await getToken();
@@ -62,5 +70,14 @@ describe('authStorage', () => {
     expect(await getEmail()).toBe('alice@example.com');
     await saveEmail(null);
     expect(await getEmail()).toBeNull();
+  });
+
+  it('saves and retrieves accent under notebook_accent key', async () => {
+    expect(ACCENT_KEY).toBe('notebook_accent');
+    expect(await getAccent()).toBeNull();
+    await saveAccent('indigo');
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith('notebook_accent', 'indigo');
+    expect(await getAccent()).toBe('indigo');
+    expect(SecureStore.getItemAsync).toHaveBeenCalledWith('notebook_accent');
   });
 });

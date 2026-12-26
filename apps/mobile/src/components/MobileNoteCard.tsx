@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { NoteDto, SpaceDto } from '@notebook/shared';
+import { ANCHOR_RADII, NoteDto, SpaceDto } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
+import { fontFamilies } from '../theme/fonts';
 
 export const DEFAULT_NOTE_COLORS = ['#d4e4ed', '#e2f6d3', '#f6e2dd', '#fff8b8', '#d3bfdb'];
 
@@ -22,18 +23,27 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
   spaces = [],
   onMovePress,
 }) => {
-  const { isDark, colors, getNoteCardColor } = useTheme();
+  const { isDark, colors, getNotePalette, getNoteCardColor } = useTheme();
   const [focusedControl, setFocusedControl] = useState<string | null>(null);
   const colorIndex = Array.from(note.id).reduce((total, character) => total + character.charCodeAt(0), 0);
-  const cardBg = getNoteCardColor(
-    note.color || DEFAULT_NOTE_COLORS[colorIndex % DEFAULT_NOTE_COLORS.length],
-    isDark
-  );
+  const rawColor = note.color || DEFAULT_NOTE_COLORS[colorIndex % DEFAULT_NOTE_COLORS.length];
+  const palette =
+    typeof getNotePalette === 'function'
+      ? getNotePalette(rawColor, isDark)
+      : {
+          key: 'none' as const,
+          bg: getNoteCardColor(rawColor, isDark),
+          border: colors.border,
+          muted: colors.textMuted,
+          surface: colors.surface,
+        };
+  const checkMarkColor = colors.checkMark ?? colors.accentText ?? '#ffffff';
+  const dangerColor = colors.danger ?? '#c0392b';
   const currentSpace = spaces.find((s) => s.id === note.spaceId);
   const title = note.title || 'Untitled Note';
   const focusProps = (controlId: string) => ({
     onFocus: () => setFocusedControl(controlId),
-    onBlur: () => setFocusedControl((current) => current === controlId ? null : current),
+    onBlur: () => setFocusedControl((current) => (current === controlId ? null : current)),
   });
   const focusStyle = (controlId: string) =>
     focusedControl === controlId && [
@@ -43,16 +53,17 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
 
   return (
     <TouchableOpacity
-      activeOpacity={0.7}
+      activeOpacity={0.78}
       onPress={() => onPress(note)}
       accessibilityRole="button"
       accessibilityLabel={`Open note: ${title}`}
       style={[
         styles.card,
         {
-          backgroundColor: cardBg,
-          borderColor: colors.border,
+          backgroundColor: palette.bg,
+          borderColor: palette.border,
         },
+        !isDark && styles.cardLightShadow,
         focusStyle('card'),
       ]}
       {...focusProps('card')}
@@ -63,14 +74,18 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
             {title}
           </Text>
           {currentSpace && (
-            <View style={[styles.spaceBadge, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.spaceBadgeText, { color: colors.textSecondary }]} numberOfLines={1}>
-                📁 {currentSpace.name}
+            <View style={[styles.spaceBadge, { backgroundColor: palette.surface }]}>
+              <Text style={[styles.spaceBadgeText, { color: palette.muted }]} numberOfLines={1}>
+                {currentSpace.name}
               </Text>
             </View>
           )}
         </View>
-        {note.isPinned && <Text style={styles.pinIcon} accessibilityLabel="Pinned">📌</Text>}
+        {note.isPinned && (
+          <Text style={[styles.pinIcon, { color: colors.accent }]} accessibilityLabel="Pinned">
+            📌
+          </Text>
+        )}
       </View>
 
       {note.blocks && note.blocks.length > 0 && (
@@ -78,7 +93,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
           {note.blocks.slice(0, 3).map((b) => {
             try {
               const raw = (b as any).contentJson ?? (b as any).content;
-              const parsed = typeof raw === 'string' ? JSON.parse(raw) : (raw || {});
+              const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw || {};
               if (b.type === 'checklist') {
                 const items = parsed.items || [];
                 return (
@@ -88,18 +103,28 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                         <View
                           style={[
                             styles.previewCheckbox,
-                            { borderColor: colors.border }
+                            it.checked
+                              ? {
+                                  backgroundColor: colors.accent,
+                                  borderColor: colors.accent,
+                                }
+                              : {
+                                  backgroundColor: 'transparent',
+                                  borderColor: palette.muted,
+                                },
                           ]}
                         >
                           {it.checked ? (
-                            <Text style={[styles.previewCheckmark, { color: colors.text }]}>✓</Text>
+                            <Text style={[styles.previewCheckmark, { color: checkMarkColor }]}>
+                              ✓
+                            </Text>
                           ) : null}
                         </View>
                         <Text
                           style={[
                             styles.itemText,
-                            { color: colors.text },
-                            it.checked && styles.itemTextChecked
+                            { color: it.checked ? palette.muted : colors.text },
+                            it.checked && styles.itemTextChecked,
                           ]}
                           numberOfLines={1}
                         >
@@ -112,7 +137,11 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
               }
               if (b.type === 'text' && parsed.text) {
                 return (
-                  <Text key={b.id} style={[styles.textPreview, { color: colors.text }]} numberOfLines={2}>
+                  <Text
+                    key={b.id}
+                    style={[styles.textPreview, { color: colors.text }]}
+                    numberOfLines={2}
+                  >
                     {parsed.text}
                   </Text>
                 );
@@ -120,8 +149,11 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
               if (b.type === 'toggle') {
                 return (
                   <View key={b.id} style={styles.togglePreviewRow}>
-                    <Text style={[styles.togglePreviewArrow, { color: colors.text }]}>▶</Text>
-                    <Text style={[styles.togglePreviewTitle, { color: colors.text }]} numberOfLines={1}>
+                    <Text style={[styles.togglePreviewArrow, { color: palette.muted }]}>▶</Text>
+                    <Text
+                      style={[styles.togglePreviewTitle, { color: colors.text }]}
+                      numberOfLines={1}
+                    >
                       {parsed.title || 'Toggle'}
                     </Text>
                   </View>
@@ -133,7 +165,10 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                 const renderColPreview = (nb: any) => {
                   if (!nb) {
                     return (
-                      <Text style={[styles.colEmptyText, { color: colors.text }]} numberOfLines={1}>
+                      <Text
+                        style={[styles.colEmptyText, { color: palette.muted }]}
+                        numberOfLines={1}
+                      >
                         Empty
                       </Text>
                     );
@@ -141,27 +176,40 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                   const c = nb.content || {};
                   if (nb.type === 'text') {
                     return (
-                      <Text style={[styles.colPreviewText, { color: colors.text }]} numberOfLines={2}>
+                      <Text
+                        style={[styles.colPreviewText, { color: colors.text }]}
+                        numberOfLines={2}
+                      >
                         {c.text || '...'}
                       </Text>
                     );
                   }
                   if (nb.type === 'checklist') {
                     return (
-                      <Text style={[styles.colPreviewText, { color: colors.text }]} numberOfLines={1}>
+                      <Text
+                        style={[styles.colPreviewText, { color: colors.text }]}
+                        numberOfLines={1}
+                      >
                         {c.items?.[0]?.text || 'Checklist'}
                       </Text>
                     );
                   }
                   if (nb.type === 'table') {
-                    return <Text style={[styles.colEmptyText, { color: colors.text }]}>Table</Text>;
+                    return (
+                      <Text style={[styles.colEmptyText, { color: palette.muted }]}>Table</Text>
+                    );
                   }
                   if (nb.type === 'image') {
-                    return <Text style={[styles.colEmptyText, { color: colors.text }]}>Image</Text>;
+                    return (
+                      <Text style={[styles.colEmptyText, { color: palette.muted }]}>Image</Text>
+                    );
                   }
                   if (nb.type === 'toggle') {
                     return (
-                      <Text style={[styles.colPreviewText, { color: colors.text }]} numberOfLines={1}>
+                      <Text
+                        style={[styles.colPreviewText, { color: colors.text }]}
+                        numberOfLines={1}
+                      >
                         {c.title || 'Toggle'}
                       </Text>
                     );
@@ -170,12 +218,10 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                 };
                 return (
                   <View key={b.id} style={styles.columnsPreviewRow}>
-                    <View style={[styles.colPreviewPane, { borderRightColor: colors.border }]}>
+                    <View style={[styles.colPreviewPane, { borderRightColor: palette.border }]}>
                       {renderColPreview(leftFirst)}
                     </View>
-                    <View style={styles.colPreviewPaneRight}>
-                      {renderColPreview(rightFirst)}
-                    </View>
+                    <View style={styles.colPreviewPaneRight}>{renderColPreview(rightFirst)}</View>
                   </View>
                 );
               }
@@ -188,10 +234,10 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
       )}
 
       <View style={styles.cardFooter}>
-        <Text style={[styles.timestamp, { color: colors.text }]}>
+        <Text style={[styles.timestamp, { color: palette.muted }]} numberOfLines={1}>
           {new Date(note.updatedAt || Date.now()).toLocaleDateString(undefined, {
             month: 'short',
-            day: 'numeric'
+            day: 'numeric',
           })}
         </Text>
         {(onUnarchive || onDelete || onMovePress) && (
@@ -204,9 +250,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                 accessibilityRole="button"
                 {...focusProps('action:move')}
               >
-                <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>
-                  📂
-                </Text>
+                <Text style={[styles.actionBtnText, { color: palette.muted }]}>📂</Text>
               </TouchableOpacity>
             )}
             {onUnarchive && (
@@ -217,7 +261,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                 accessibilityRole="button"
                 {...focusProps('action:unarchive')}
               >
-                <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>
+                <Text style={[styles.actionBtnText, { color: palette.muted }]}>
                   📦 Unarchive
                 </Text>
               </TouchableOpacity>
@@ -230,9 +274,7 @@ export const MobileNoteCard: React.FC<MobileNoteCardProps> = ({
                 accessibilityRole="button"
                 {...focusProps('action:delete')}
               >
-                <Text style={[styles.actionBtnText, { color: '#ef4444' }]}>
-                  🗑️
-                </Text>
+                <Text style={[styles.actionBtnText, { color: dangerColor }]}>🗑️</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -248,31 +290,33 @@ const styles = StyleSheet.create({
     elevation: 3,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.16,
     shadowRadius: 3,
   },
   card: {
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 14,
+    borderRadius: ANCHOR_RADII.note,
+    padding: 14,
+    marginBottom: 12,
     borderWidth: 1,
-    shadowColor: '#000',
+  },
+  cardLightShadow: {
+    shadowColor: '#2d3142',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 7,
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
     elevation: 1,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   title: {
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '700',
-    flex: 1,
+    fontFamily: fontFamilies.sansSemiBold,
+    fontSize: 15.5,
+    lineHeight: 20,
+    flexShrink: 1,
     minWidth: 0,
   },
   titleWrapper: {
@@ -280,26 +324,26 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   spaceBadge: {
-    marginTop: 8,
+    marginTop: 6,
     alignSelf: 'flex-start',
     maxWidth: '100%',
-    borderRadius: 12,
-    paddingVertical: 4,
+    borderRadius: ANCHOR_RADII.pill,
+    paddingVertical: 3,
     paddingHorizontal: 8,
   },
   spaceBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fontFamilies.sansMedium,
+    fontSize: 11.5,
   },
   pinIcon: {
-    fontSize: 16,
-    marginLeft: 10,
+    fontSize: 13,
+    marginLeft: 6,
   },
   blocksContainer: {
-    marginVertical: 6,
+    marginVertical: 4,
   },
   checklistContainer: {
-    marginVertical: 4,
+    marginVertical: 2,
   },
   checklistItem: {
     flexDirection: 'row',
@@ -307,45 +351,48 @@ const styles = StyleSheet.create({
     marginVertical: 3,
   },
   previewCheckbox: {
-    width: 18,
-    height: 18,
-    borderRadius: 4,
-    borderWidth: 1,
-    backgroundColor: 'transparent',
+    width: 14,
+    height: 14,
+    borderRadius: ANCHOR_RADII.xs,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 8,
+    marginRight: 7,
+    flexShrink: 0,
   },
   previewCheckmark: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    lineHeight: 13,
+    fontSize: 9,
+    fontWeight: '700',
+    lineHeight: 11,
   },
   itemText: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontFamily: fontFamilies.sans,
+    fontSize: 13,
+    lineHeight: 18,
     flex: 1,
+    minWidth: 0,
   },
   itemTextChecked: {
     textDecorationLine: 'line-through',
   },
   textPreview: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginVertical: 4,
+    fontFamily: fontFamilies.sans,
+    fontSize: 13.5,
+    lineHeight: 19,
+    marginVertical: 3,
   },
   togglePreviewRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginVertical: 4,
+    marginVertical: 3,
   },
   togglePreviewArrow: {
-    fontSize: 12,
+    fontSize: 11,
   },
   togglePreviewTitle: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fontFamilies.sansSemiBold,
+    fontSize: 13.5,
     flex: 1,
     minWidth: 0,
   },
@@ -365,39 +412,45 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
   },
   colPreviewText: {
+    fontFamily: fontFamilies.sans,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 17,
   },
   colEmptyText: {
+    fontFamily: fontFamilies.sans,
     fontSize: 12,
     fontStyle: 'italic',
   },
   timestamp: {
-    fontSize: 12,
+    fontFamily: fontFamilies.sans,
+    fontSize: 11.5,
+    flexShrink: 1,
   },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 10,
-    minHeight: 44,
+    marginTop: 8,
+    minHeight: 28,
+    gap: 4,
   },
   cardActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 2,
+    flexShrink: 0,
   },
   actionBtn: {
     minWidth: 44,
     minHeight: 44,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderRadius: ANCHOR_RADII.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionBtnText: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontFamily: fontFamilies.sansMedium,
+    fontSize: 13,
   },
 });

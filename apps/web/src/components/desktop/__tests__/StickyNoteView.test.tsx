@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NoteDto } from '@notebook/shared';
+import { NoteDto, resolveNotePalette } from '@notebook/shared';
 import { StickyNoteView } from '../StickyNoteView';
 import { DesktopApi, DesktopEvent } from '../../../api/desktop';
 import { ApiClient } from '../../../api/client';
@@ -45,6 +45,8 @@ function renderWithProviders(ui: React.ReactElement) {
 describe('StickyNoteView', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    localStorage.removeItem('notebook_theme');
+    document.documentElement.classList.remove('dark');
     Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 420 });
     Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 480 });
     vi.spyOn(ApiClient, 'getNote').mockResolvedValue(sampleNote);
@@ -158,7 +160,8 @@ describe('StickyNoteView', () => {
     });
   }, 15000);
 
-  it('updates --sticky-scale down toward 0.71 on 300x340 resize and forces dark class on sticky shell', async () => {
+  it('updates --sticky-scale down toward 0.71 on 300x340 resize without forcing dark class on sticky shell', async () => {
+    localStorage.setItem('notebook_theme', 'light');
     Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 300 });
     Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 340 });
 
@@ -177,8 +180,11 @@ describe('StickyNoteView', () => {
     expect(scaled.style.width).toBe(expectedSmallSize);
     expect(scaled.style.height).toBe(expectedSmallSize);
 
+    const root = screen.getByTestId('sticky-note-root');
     const dialog = screen.getByTestId('block-editor-modal-dialog');
-    expect(dialog.className).toContain('dark');
+    expect(root.className).not.toContain('dark');
+    expect(dialog.className).not.toContain('dark');
+    expect(dialog.className).not.toContain('sticky-obsidian-shell');
   });
 
   it('scales up proportionally to 1.85 cap on 840x960 (large/maximized) resize with inline zoom style', async () => {
@@ -365,17 +371,70 @@ describe('StickyNoteView', () => {
     }
   });
 
-  it('forces dark obsidian shell and --sticky-accent even when main app theme is set to light', async () => {
+  it('renders Anchor light note palette in light mode and dark note palette in dark mode without ForcedThemeProvider or sticky-obsidian-shell', async () => {
+    const sandNote: NoteDto = { ...sampleNote, color: '#fff8b8' };
+    vi.spyOn(ApiClient, 'getNote').mockResolvedValue(sandNote);
+
+    const lightPalette = resolveNotePalette('#fff8b8', false);
+    const darkPalette = resolveNotePalette('#fff8b8', true);
+
     localStorage.setItem('notebook_theme', 'light');
-    try {
-      renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
-      const dialog = await screen.findByTestId('block-editor-modal-dialog');
-      expect(dialog.className).toContain('dark');
-      expect(dialog.className).toContain('sticky-obsidian-shell');
-      expect(dialog.style.getPropertyValue('--sticky-accent')).toBe('#fef08a');
-    } finally {
-      localStorage.removeItem('notebook_theme');
-    }
+    const { unmount } = renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+    const lightRoot = await screen.findByTestId('sticky-note-root');
+    const lightDialog = screen.getByTestId('block-editor-modal-dialog');
+    expect(lightRoot.className).not.toContain('dark');
+    expect(lightDialog.className).not.toContain('dark');
+    expect(lightDialog.className).not.toContain('sticky-obsidian-shell');
+    expect(lightDialog.style.getPropertyValue('--sticky-bg')).toBe(lightPalette.bg);
+    expect(lightDialog.style.getPropertyValue('--sticky-border')).toBe(lightPalette.border);
+    expect(lightDialog.style.getPropertyValue('--sticky-surface')).toBe(lightPalette.surface);
+    expect(lightDialog.style.getPropertyValue('--sticky-muted')).toBe(lightPalette.muted);
+    expect(lightDialog.style.boxShadow).toBe('var(--shadow-dialog)');
+    expect(lightDialog).toHaveStyle({
+      backgroundColor: lightPalette.bg,
+      border: `1px solid ${lightPalette.border}`,
+    });
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    unmount();
+
+    localStorage.setItem('notebook_theme', 'dark');
+    renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+    const darkRoot = await screen.findByTestId('sticky-note-root');
+    const darkDialog = screen.getByTestId('block-editor-modal-dialog');
+    expect(darkRoot.className).not.toContain('dark');
+    expect(darkDialog.className).not.toContain('dark');
+    expect(darkDialog.className).not.toContain('sticky-obsidian-shell');
+    expect(darkDialog.style.getPropertyValue('--sticky-bg')).toBe(darkPalette.bg);
+    expect(darkDialog.style.getPropertyValue('--sticky-border')).toBe(darkPalette.border);
+    expect(darkDialog.style.getPropertyValue('--sticky-surface')).toBe(darkPalette.surface);
+    expect(darkDialog.style.getPropertyValue('--sticky-muted')).toBe(darkPalette.muted);
+    expect(darkDialog.style.boxShadow).toBe('var(--shadow-dialog)');
+    expect(darkDialog).toHaveStyle({
+      backgroundColor: darkPalette.bg,
+      border: `1px solid ${darkPalette.border}`,
+    });
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+  });
+
+  it('renders loading and error shells without forced dark class or sticky-obsidian-shell', async () => {
+    let rejectNote!: (err: Error) => void;
+    vi.spyOn(ApiClient, 'getNote').mockImplementation(
+      () => new Promise<NoteDto>((_resolve, reject) => {
+        rejectNote = reject;
+      }),
+    );
+
+    const { container } = renderWithProviders(<StickyNoteView noteId="sticky-note-1" />);
+    expect(container.innerHTML).not.toContain('sticky-obsidian-shell');
+    expect(container.firstElementChild?.className).not.toContain('dark');
+
+    await act(async () => {
+      rejectNote(new Error('Boom'));
+    });
+
+    expect(await screen.findByText('Boom')).toBeInTheDocument();
+    expect(container.innerHTML).not.toContain('sticky-obsidian-shell');
+    expect(container.firstElementChild?.className).not.toContain('dark');
   });
 
   it('renders 3+ column tables as card-stacks, task tables as normal compact tables with checkboxes/due pills and confirm delete, splits columns vertically, and syncs cross-window updates', async () => {
@@ -473,6 +532,14 @@ describe('StickyNoteView', () => {
     expect(taskCheckbox).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(taskCheckbox);
     expect(taskCheckbox).toHaveAttribute('aria-checked', 'true');
+    expect(taskCheckbox.style.backgroundColor).toBe('var(--accent)');
+    expect(taskCheckbox.style.borderColor).toBe('var(--accent)');
+
+    // No obsidian/cyan glass classes inside sticky card blocks
+    expect(cardStack.innerHTML).not.toContain('text-zinc-');
+    expect(cardStack.innerHTML).not.toContain('bg-white/[0.0');
+    expect(taskTableContainer.innerHTML).not.toContain('#38bdf8');
+    expect(taskTableContainer.innerHTML).not.toContain('#0b0d14');
 
     // Deleting a task requires confirmation dialog before removing
     fireEvent.click(screen.getByRole('button', { name: /delete task/i }));

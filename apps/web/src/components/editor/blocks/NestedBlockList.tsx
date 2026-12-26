@@ -566,7 +566,7 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
               }}
               aria-label="Drag to reorder child block"
               title="Drag to reorder or click for options"
-              className="mt-1 p-0.5 rounded text-stone-300 hover:text-stone-600 dark:text-stone-600 dark:hover:text-stone-300 opacity-0 group-hover/nested:opacity-100 focus:opacity-100 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition-opacity cursor-grab active:cursor-grabbing shrink-0 select-none"
+              className="mt-1 p-0.5 rounded text-[var(--muted)]/60 hover:text-[var(--ink)] opacity-0 group-hover/nested:opacity-100 focus:opacity-100 hover:bg-[var(--subtle)] transition-opacity cursor-grab active:cursor-grabbing shrink-0 select-none"
             >
               <GripVertical className="w-3.5 h-3.5 pointer-events-none" />
             </div>
@@ -676,7 +676,7 @@ export const NestedBlockList: React.FC<NestedBlockListProps> = ({
         }}
         className={`relative min-h-[28px] w-full cursor-text rounded transition-colors ${
           blocks.length === 0 && dragOverIndex !== null
-            ? 'border border-dashed border-blue-400 bg-blue-50/40 dark:bg-blue-950/20'
+            ? 'border border-dashed border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]'
             : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.02]'
         }`}
       >

@@ -2,35 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, ScrollView, Image } from 'react-native';
 import { MobileApiClient } from '../api/mobileClient';
 import { saveToken, saveServerUrl, saveUsername, getServerUrl } from '../storage/authStorage';
+import { ANCHOR_RADII } from '@notebook/shared';
 import { useTheme } from '../context/ThemeContext';
+import { fontFamilies } from '../theme/fonts';
 import logoImg from '../../assets/logo.png';
-
-const LOGIN_THEME_COLORS = {
-  light: {
-    background: '#fafaf9',
-    surface: '#ffffff',
-    border: '#e7e5e4',
-    text: '#1c1917',
-    textSecondary: '#44403c',
-    textMuted: '#78716c',
-    inputBg: '#f5f5f4',
-    buttonBg: '#1c1917',
-    buttonText: '#ffffff',
-    primary: undefined,
-  },
-  dark: {
-    background: '#0c0a09',
-    surface: '#1c1917',
-    border: '#292524',
-    text: '#f5f5f4',
-    textSecondary: '#d6d3d1',
-    textMuted: '#a8a29e',
-    inputBg: '#292524',
-    buttonBg: '#f5f5f4',
-    buttonText: '#1c1917',
-    primary: undefined,
-  },
-};
 
 interface LoginScreenProps {
   onLoginSuccess: () => void;
@@ -130,15 +105,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const { isDark } = useTheme();
-  const colors = isDark ? LOGIN_THEME_COLORS.dark : LOGIN_THEME_COLORS.light;
+  const { colors } = useTheme();
+  const buttonBg = colors.inverse ?? colors.buttonBg;
+  const buttonText = colors.onInverse ?? colors.buttonText;
+  const linkColor = colors.accentInk ?? colors.text;
 
   return (
     <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Image
           source={logoImg}
-          style={{ width: 64, height: 64, borderRadius: 16, alignSelf: 'center', marginBottom: 12 }}
+          style={styles.logo}
           accessibilityLabel="NoteBook logo"
         />
         <Text style={[styles.appName, { color: colors.text }]}>NoteBook</Text>
@@ -174,9 +151,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
             <View style={styles.formGroup}>
               <View style={styles.labelRow}>
-                <Text style={[styles.label, { color: colors.textSecondary }]}>Password</Text>
+                <Text style={[styles.label, styles.labelInline, { color: colors.textSecondary }]}>Password</Text>
                 <TouchableOpacity onPress={() => setIsForgotMode(true)}>
-                  <Text style={[styles.forgotLink, { color: colors.primary }]}>Forgot password?</Text>
+                  <Text style={[styles.forgotLink, { color: linkColor }]}>Forgot password?</Text>
                 </TouchableOpacity>
               </View>
               <TextInput
@@ -190,14 +167,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             </View>
 
             <TouchableOpacity
-              style={[styles.button, { backgroundColor: colors.buttonBg }]}
+              style={[styles.button, { backgroundColor: buttonBg }]}
               onPress={handleLogin}
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator color={colors.buttonText} />
+                <ActivityIndicator color={buttonText} />
               ) : (
-                <Text style={[styles.buttonText, { color: colors.buttonText }]}>Sign In</Text>
+                <Text style={[styles.buttonText, { color: buttonText }]}>Sign In</Text>
               )}
             </TouchableOpacity>
           </>
@@ -219,14 +196,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </View>
 
                 <TouchableOpacity
-                  style={[styles.button, { backgroundColor: colors.buttonBg }]}
+                  style={[styles.button, { backgroundColor: buttonBg }]}
                   onPress={handleRequestReset}
                   disabled={loading}
                 >
                   {loading ? (
-                    <ActivityIndicator color={colors.buttonText} />
+                    <ActivityIndicator color={buttonText} />
                   ) : (
-                    <Text style={[styles.buttonText, { color: colors.buttonText }]}>Send 6-Digit Code</Text>
+                    <Text style={[styles.buttonText, { color: buttonText }]}>Send 6-Digit Code</Text>
                   )}
                 </TouchableOpacity>
               </>
@@ -270,14 +247,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </View>
 
                 <TouchableOpacity
-                  style={[styles.button, { backgroundColor: colors.buttonBg }]}
+                  style={[styles.button, { backgroundColor: buttonBg }]}
                   onPress={handleConfirmReset}
                   disabled={loading}
                 >
                   {loading ? (
-                    <ActivityIndicator color={colors.buttonText} />
+                    <ActivityIndicator color={buttonText} />
                   ) : (
-                    <Text style={[styles.buttonText, { color: colors.buttonText }]}>Reset Password</Text>
+                    <Text style={[styles.buttonText, { color: buttonText }]}>Reset Password</Text>
                   )}
                 </TouchableOpacity>
               </>
@@ -304,31 +281,36 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     padding: 20,
-    backgroundColor: '#fafaf9',
   },
   card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 24,
+    borderRadius: ANCHOR_RADII.dialog,
     padding: 24,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
+    shadowColor: '#2d3142',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#e7e5e4',
+  },
+  logo: {
+    width: 64,
+    height: 64,
+    borderRadius: ANCHOR_RADII['2xl'],
+    alignSelf: 'center',
+    marginBottom: 12,
   },
   appName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1c1917',
+    fontFamily: fontFamilies.serifBold,
+    fontSize: 28,
+    lineHeight: 34,
     textAlign: 'center',
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 13,
-    color: '#78716c',
+    fontFamily: fontFamilies.sans,
+    fontSize: 13.5,
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: 22,
   },
   formGroup: {
     marginBottom: 14,
@@ -340,41 +322,40 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#44403c',
+    fontFamily: fontFamilies.sansSemiBold,
+    fontSize: 12.5,
     marginBottom: 6,
   },
+  labelInline: {
+    marginBottom: 0,
+  },
   forgotLink: {
-    fontSize: 11,
-    fontWeight: '500',
+    fontFamily: fontFamilies.sansMedium,
+    fontSize: 12,
   },
   input: {
+    fontFamily: fontFamilies.sans,
     borderWidth: 1,
-    borderColor: '#d6d3d1',
-    borderRadius: 12,
+    borderRadius: ANCHOR_RADII.lg,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
     fontSize: 14,
-    color: '#1c1917',
-    backgroundColor: '#fafaf9',
   },
   codeInput: {
+    fontFamily: fontFamilies.monoMedium,
     fontSize: 18,
     letterSpacing: 8,
     textAlign: 'center',
   },
   button: {
-    backgroundColor: '#1c1917',
-    borderRadius: 12,
+    borderRadius: ANCHOR_RADII.lg,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
   },
   buttonText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fontFamilies.sansSemiBold,
+    fontSize: 14.5,
   },
   cancelBtn: {
     paddingVertical: 12,
@@ -382,7 +363,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   cancelBtnText: {
+    fontFamily: fontFamilies.sansMedium,
     fontSize: 13,
-    fontWeight: '500',
   },
 });

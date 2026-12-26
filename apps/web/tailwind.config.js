@@ -8,21 +8,38 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"SF Pro Display"', 'Inter', '"Segoe UI"', 'system-ui', 'sans-serif'],
+        sans: ['"DM Sans"', '"Manrope"', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+        serif: ['"Playfair Display"', 'Georgia', 'Cambria', '"Times New Roman"', 'Times', 'serif'],
       },
       colors: {
         notebook: {
+          bg: 'var(--bg)',
           canvas: 'var(--notebook-canvas)',
+          sidebar: 'var(--sidebar)',
           surface: 'var(--notebook-surface)',
+          subtle: 'var(--subtle)',
           border: 'var(--notebook-border)',
+          divider: 'var(--divider)',
+          'field-line': 'var(--field-line)',
           ink: 'var(--notebook-ink)',
           muted: 'var(--notebook-muted)',
+          inverse: 'var(--inverse)',
+          'on-inverse': 'var(--on-inverse)',
+          accent: 'var(--accent)',
+          'accent-ink': 'var(--accent-ink)',
+          overlay: 'var(--overlay)',
+          danger: 'var(--danger)',
+          'on-danger': 'var(--on-danger)',
+          warn: 'var(--warn)',
+          'warn-ink': 'var(--warn-ink)',
+          'check-mark': 'var(--check-mark)',
           focus: 'var(--notebook-focus)',
+          // Legacy aliases mapped to matte Anchor CSS vars
           panel: 'var(--panel)',
           solid: 'var(--solid)',
           line: 'var(--line)',
           soft: 'var(--soft)',
-          accent: 'var(--accent)',
         },
         keep: {
           default: '#ffffff',
@@ -37,8 +54,18 @@ export default {
           blossom: '#f6e2dd',
           clay: '#e9e3d4',
           chalk: '#efeff1',
-        }
-      }
+        },
+      },
+      borderRadius: {
+        note: '18px',
+        dialog: '20px',
+        sheet: '28px',
+      },
+      boxShadow: {
+        raised: 'var(--shadow-raised)',
+        menu: 'var(--shadow-menu)',
+        dialog: 'var(--shadow-dialog)',
+      },
     },
   },
   plugins: [],

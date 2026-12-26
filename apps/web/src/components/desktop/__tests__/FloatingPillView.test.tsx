@@ -480,7 +480,7 @@ describe('FloatingPillView', () => {
     expect(DesktopApi.closePill).not.toHaveBeenCalled();
   });
 
-  it('renders Nova Island 280px shell expanding to fit magnified hovered rows without shadows', async () => {
+  it('renders Anchor matte 280px shelf expanding to fit magnified hovered rows without obsidian glass or heavy blur', async () => {
     render(<FloatingPillView />);
 
     await screen.findByRole('button', { name: 'Grocery List' });
@@ -494,14 +494,23 @@ describe('FloatingPillView', () => {
     fireEvent.mouseLeave(screen.getByTestId('dock-note-row-note-1'));
     expect(pillPanel).toHaveAttribute('data-magnified', 'false');
 
-    const clip = pillPanel.querySelector('[data-testid="nova-glass-clip"]');
+    const clip = pillPanel.querySelector('[data-testid="nova-glass-clip"]') as HTMLElement;
     expect(clip).toBeInTheDocument();
-    expect(clip?.className).not.toMatch(/\bshadow-/);
-    const tint = pillPanel.querySelector('[data-testid="nova-glass-tint"]');
-    expect(tint).toBeInTheDocument();
-    expect(tint?.className).toContain('backdrop-blur-[44px]');
-    expect(pillPanel.querySelector('[data-testid="nova-glass-glow"]')).toBeInTheDocument();
-    expect(pillPanel.querySelector('[data-testid="nova-glass-sheen"]')).toBeInTheDocument();
+    expect(clip.style.backgroundColor).toBe('var(--sidebar)');
+    expect(clip.style.boxShadow).toBe('var(--shadow-menu)');
+    expect(clip.className).toContain('border-[var(--border)]');
+
+    const html = pillPanel.innerHTML;
+    expect(html).not.toContain('backdrop-blur-[44px]');
+    expect(html).not.toContain('#121726');
+    expect(html).not.toContain('#0e1322');
+    expect(html).not.toContain('#060911');
+    expect(html).not.toContain('#131827');
+    expect(html).not.toContain('#1c243b');
+    expect(html).not.toContain('#192036');
+    expect(html).not.toContain('#38bdf8');
+    expect(html).not.toContain('text-sky-400');
+    expect(html).not.toContain('text-zinc-');
   });
 
   it('renders 3-zone top bar with side-by-side Home and Settings icon buttons, Pinned/Due segmented tabs, and live clock & date', async () => {
@@ -567,8 +576,11 @@ describe('FloatingPillView', () => {
 
     await screen.findByRole('button', { name: 'Grocery List' });
 
-    // Blue notification dot on Due tab when open tasks exist
-    expect(screen.getByTestId('due-badge-dot')).toBeInTheDocument();
+    // Accent notification dot on Due tab when open tasks exist
+    const dueDot = screen.getByTestId('due-badge-dot');
+    expect(dueDot).toBeInTheDocument();
+    expect(dueDot.className).toContain('bg-[var(--accent)]');
+    expect(dueDot.className).not.toContain('bg-sky-400');
 
     // Switch to Due tab
     const dueTab = screen.getByRole('tab', { name: /due/i });
@@ -690,6 +702,8 @@ describe('FloatingPillView', () => {
       sseCallback?.({ type: 'pill-preview', active: true });
     });
     expect(triggerStrip).toHaveAttribute('data-preview', 'true');
+    expect(triggerStrip.style.backgroundColor).not.toContain('56, 189, 248');
+    expect(triggerStrip.style.boxShadow).not.toContain('56, 189, 248');
 
     act(() => {
       sseCallback?.({ type: 'pill-preview', active: false });

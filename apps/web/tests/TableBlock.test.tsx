@@ -1208,7 +1208,7 @@ describe('TableBlock (Notion Simple Table)', () => {
         const btn = screen.getByRole('button', { name: label });
         expect(btn.className).toContain('opacity-0');
         expect(btn.className).toContain('hover:opacity-100');
-        expect(btn.className).toContain('border-stone-200/90');
+        expect(btn.className).toContain('border-[var(--border)]');
         expect(btn.className).not.toContain('group-hover/table');
       }
 
@@ -1257,17 +1257,17 @@ describe('TableBlock (Notion Simple Table)', () => {
       const td0 = container.querySelector('tbody td[data-row-index="0"][data-col-index="0"]') as HTMLElement;
       const td1 = container.querySelector('tbody td[data-row-index="0"][data-col-index="1"]') as HTMLElement;
 
-      expect(th0.style.backgroundColor).toBe('rgb(219, 234, 254)');
-      expect(td1.style.backgroundColor).toBe('rgb(220, 252, 231)');
+      expect(th0.style.backgroundColor).toBe('rgb(206, 232, 255)');
+      expect(td1.style.backgroundColor).toBe('rgb(207, 238, 212)');
 
       const thSpan = th0.querySelector('span') as HTMLElement;
       expect(thSpan.style.fontWeight).toBe('700');
-      expect(thSpan.style.color).toBe('rgb(220, 38, 38)');
+      expect(thSpan.style.color).toBe('rgb(192, 57, 43)');
 
       const tdSpans = Array.from(td0.querySelectorAll('span')) as HTMLElement[];
       expect(tdSpans.map((s) => s.textContent)).toEqual(['Body', ' cell']);
       expect(tdSpans[0].style.fontStyle).toBe('italic');
-      expect(tdSpans[0].style.backgroundColor).toBe('rgb(254, 243, 199)');
+      expect(tdSpans[0].style.backgroundColor).toBe('rgb(248, 231, 181)');
       unmount();
 
       localStorage.setItem(THEME_STORAGE_KEY, 'dark');
@@ -1278,8 +1278,8 @@ describe('TableBlock (Notion Simple Table)', () => {
       );
       const darkTh0 = darkContainer.querySelector('thead th[data-col-index="0"]') as HTMLElement;
       const darkTd1 = darkContainer.querySelector('tbody td[data-row-index="0"][data-col-index="1"]') as HTMLElement;
-      expect(darkTh0.style.backgroundColor).toBe('rgb(30, 58, 138)');
-      expect(darkTd1.style.backgroundColor).toBe('rgb(20, 83, 45)');
+      expect(darkTh0.style.backgroundColor).toBe('rgb(26, 59, 85)');
+      expect(darkTd1.style.backgroundColor).toBe('rgb(34, 64, 40)');
     });
 
     it('handles collapsed caret in a single cell: cellBackgrounds on bg click, pendingStyle on inline style, and clear formatting clears both', () => {
@@ -1315,7 +1315,7 @@ describe('TableBlock (Notion Simple Table)', () => {
       let latest = onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0] as TableBlockContent;
       expect(latest.cellBackgrounds).toEqual({ '0,0': 'yellow' });
       expect(latest.cellRuns).toBeUndefined();
-      expect(td0.style.backgroundColor).toBe('rgb(254, 243, 199)');
+      expect(td0.style.backgroundColor).toBe('rgb(248, 231, 181)');
 
       // Bold and Text Color arm pendingStyle without emitting a run yet
       const callCountBeforePending = onChangeSpy.mock.calls.length;
@@ -1351,7 +1351,7 @@ describe('TableBlock (Notion Simple Table)', () => {
       fireEvent.click(screen.getByLabelText('Background color: Blue'));
       latest = onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0] as TableBlockContent;
       expect(latest.cellBackgrounds).toEqual({ '0,0': 'yellow', '-1,0': 'blue' });
-      expect(th0.style.backgroundColor).toBe('rgb(219, 234, 254)');
+      expect(th0.style.backgroundColor).toBe('rgb(206, 232, 255)');
 
       // Clear formatting at collapsed caret in (0,0) clears both cellRuns["0,0"] and cellBackgrounds["0,0"]
       fireEvent.blur(editableTh0, { relatedTarget: editable0 });
@@ -1402,7 +1402,7 @@ describe('TableBlock (Notion Simple Table)', () => {
       expect(latest.cellBackgrounds).toBeUndefined();
       expect(latest.cellRuns).toEqual([[[{ start: 0, end: 5, bold: true, bg: 'green' }]]]);
       expect(td.style.backgroundColor).toBe('');
-      expect(editable.querySelector('span')?.style.backgroundColor).toBe('rgb(220, 252, 231)');
+      expect(editable.querySelector('span')?.style.backgroundColor).toBe('rgb(207, 238, 212)');
     });
 
     it('applies Bold, Size, Text Color, Background Color, and Clear formatting across selectedRange', () => {

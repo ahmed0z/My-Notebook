@@ -182,9 +182,9 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
   return (
     <div
       ref={menuRef}
-      className={`glass w-[250px] rounded-[18px] shadow-2xl p-1.5 z-50 overflow-hidden ${className}`}
+      className={`w-[250px] rounded-[16px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-menu)] p-1.5 z-50 overflow-hidden ${className}`}
     >
-      <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase text-notebook-muted">
+      <div className="px-2.5 py-1 text-[10px] font-semibold tracking-[0.08em] uppercase text-[var(--muted)]">
         Basic blocks
       </div>
       <div className="max-h-60 overflow-y-auto custom-scrollbar space-y-0.5">
@@ -197,18 +197,18 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
               type="button"
               onClick={() => onSelect(item)}
               onMouseEnter={() => setSelectedIndex(idx)}
-              className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-[11px] text-left transition-colors ${
+              className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-[10px] text-left transition-colors ${
                 isSelected
-                  ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_35%,transparent)] text-notebook-ink'
-                  : 'text-notebook-ink/90 hover:bg-[var(--soft)]'
+                  ? 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_35%,transparent)] text-[var(--ink)]'
+                  : 'text-[var(--ink)] hover:bg-[var(--subtle)]'
               }`}
             >
-              <div className="w-7 h-7 rounded-lg bg-notebook-soft flex items-center justify-center flex-shrink-0 text-[var(--accent)]">
+              <div className="w-7 h-7 rounded-[8px] bg-[var(--subtle)] flex items-center justify-center flex-shrink-0 text-[var(--accent)]">
                 {item.icon}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-semibold leading-tight">{item.title}</div>
-                <div className="text-[11px] text-notebook-muted truncate">{item.description}</div>
+                <div className="text-[11px] text-[var(--muted)] truncate">{item.description}</div>
               </div>
             </button>
           );

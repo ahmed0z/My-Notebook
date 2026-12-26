@@ -139,7 +139,22 @@ describe('MobileSearchBar and MobileApiClient.searchNotes', () => {
   });
 
   describe('MobileSearchBar Component', () => {
-    it('renders input with placeholder and initial state', () => {
+    it('renders crisp Anchor pill wrapper with transparent TextInput and default Search notes placeholder', () => {
+      resetReactMock();
+      const defaultElement: any = renderSearchBar({ onSearch: vi.fn() });
+      const defaultInput = findElements(defaultElement, el => el.type === 'TextInput')[0];
+      expect(defaultInput.props.placeholder).toBe('Search notes');
+      expect(getElementStyle(defaultElement)).toMatchObject({
+        borderRadius: 999,
+        backgroundColor: '#ffffff',
+        borderColor: '#d8dee6',
+        borderWidth: 1,
+      });
+      expect(getElementStyle(defaultInput)).toMatchObject({
+        backgroundColor: 'transparent',
+        elevation: 0,
+      });
+
       resetReactMock();
       const element: any = renderSearchBar({ onSearch: vi.fn(), placeholder: 'Search all notes...' });
       const inputs = findElements(element, el => el.type === 'TextInput');
@@ -198,7 +213,7 @@ describe('MobileSearchBar and MobileApiClient.searchNotes', () => {
       expect(onSearch).toHaveBeenLastCalledWith('');
     });
 
-    it('shows visible focus on the search input and clear button', () => {
+    it('shows visible focus on the pill wrapper and clear button', () => {
       const props = { onSearch: vi.fn(), value: 'search phrase' };
       const initial = renderSearchBar(props);
       const input = findElements(initial, (el) => el.type === 'TextInput')[0];
@@ -206,22 +221,16 @@ describe('MobileSearchBar and MobileApiClient.searchNotes', () => {
       expect(input.props.onFocus).toEqual(expect.any(Function));
       input.props.onFocus();
 
-      const focusedInput = findElements(
-        renderSearchBar(props),
-        (el) => el.type === 'TextInput'
-      )[0];
-      expect(getElementStyle(focusedInput)).toMatchObject({
+      const focusedPill: any = renderSearchBar(props);
+      expect(getElementStyle(focusedPill)).toMatchObject({
         borderWidth: 3,
-        borderColor: '#176f8a',
+        borderColor: '#cc5f2d',
       });
 
+      const focusedInput = findElements(focusedPill, (el) => el.type === 'TextInput')[0];
       focusedInput.props.onBlur();
-      const blurredElement = renderSearchBar(props);
-      const blurredInput = findElements(
-        blurredElement,
-        (el) => el.type === 'TextInput'
-      )[0];
-      expect(getElementStyle(blurredInput).borderWidth).toBe(1);
+      const blurredElement: any = renderSearchBar(props);
+      expect(getElementStyle(blurredElement).borderWidth).toBe(1);
 
       const clearButton = findElements(blurredElement, (el) =>
         el.props?.accessibilityLabel === 'Clear search'
@@ -235,7 +244,7 @@ describe('MobileSearchBar and MobileApiClient.searchNotes', () => {
       )[0];
       expect(getElementStyle(focusedClearButton)).toMatchObject({
         borderWidth: 3,
-        borderColor: '#176f8a',
+        borderColor: '#cc5f2d',
       });
       focusedClearButton.props.onBlur();
       const blurredClearButton = findElements(

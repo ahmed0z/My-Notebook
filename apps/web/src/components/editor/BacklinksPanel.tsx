@@ -99,7 +99,7 @@ export const BacklinksPanel: React.FC<BacklinksPanelProps> = ({
 
   if (variant === 'rail') {
     return (
-      <div className={`bl glass rounded-[18px] border border-notebook-line bg-notebook-panel p-3.5 ${className}`}>
+      <div className={`bl rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-3.5 ${className}`}>
         <h4 className="mb-2 text-xs font-semibold text-notebook-muted">
           Linked from
         </h4>
@@ -140,7 +140,7 @@ export const BacklinksPanel: React.FC<BacklinksPanelProps> = ({
   }
 
   return (
-    <div className={`glass mt-2 rounded-[18px] border border-notebook-line bg-notebook-panel p-3 ${className}`}>
+    <div className={`mt-2 rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-3 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -187,7 +187,7 @@ export const BacklinksPanel: React.FC<BacklinksPanelProps> = ({
                     type="button"
                     data-testid={`backlink-item-${note.id}`}
                     onClick={() => onOpenNote(note.id)}
-                    className="w-full text-left p-3 rounded-xl border border-notebook-line dark:border-stone-700 bg-notebook-soft/40 dark:bg-stone-800 hover:bg-notebook-soft dark:hover:bg-stone-700/70 transition group cursor-pointer"
+                    className="w-full text-left p-3 rounded-[12px] border border-[var(--border)] bg-[var(--subtle)] hover:border-[var(--field-line)] transition group cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-notebook-ink transition-colors">

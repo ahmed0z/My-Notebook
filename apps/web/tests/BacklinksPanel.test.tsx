@@ -260,8 +260,8 @@ describe('BacklinksPanel (Web)', () => {
       });
 
       const card = screen.getByTestId('backlink-item-note-source-1');
-      expect(card.className).toContain('dark:bg-stone-800');
-      expect(card.className).toContain('dark:border-stone-700');
+      expect(card.className).toContain('bg-[var(--subtle)]');
+      expect(card.className).toContain('border-[var(--border)]');
     });
   });
 
