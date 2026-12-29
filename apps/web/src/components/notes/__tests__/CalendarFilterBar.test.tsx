@@ -193,7 +193,7 @@ describe('CalendarFilterBar', () => {
     expect(onClearFilter).toHaveBeenCalledTimes(1);
   });
 
-  it('auto-collapses when a note is opened (isNoteOpen becomes true)', () => {
+  it('stays expanded when a note is opened (isNoteOpen becomes true)', () => {
     const { rerender } = render(
       <CalendarFilterBar
         selectedDateIso="2026-12-10"
@@ -224,7 +224,7 @@ describe('CalendarFilterBar', () => {
       />
     );
 
-    expect(screen.queryByText('December 2026')).not.toBeInTheDocument();
+    expect(screen.getByText('December 2026')).toBeInTheDocument();
   });
 
   it('toggles collapse by clicking the calendar header/icon and renders overdue bar collapsed with red counter and dismiss button', () => {

@@ -164,7 +164,6 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
   onCreateDailyNote,
   isCreatingDailyNote = false,
   onCollapsedChange,
-  isNoteOpen = false,
   initialPreferences,
   onPreferencesChange,
 }) => {
@@ -174,7 +173,6 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
     readInitialTasksRatio(readInitialViewMode()),
   );
   const [overdueExpanded, setOverdueExpanded] = useState<boolean>(false);
-  const prevNoteOpenRef = useRef(isNoteOpen);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const todayIso = getTodayIsoDate();
   const activeDateIso = selectedDateIso ?? todayIso;
@@ -207,13 +205,6 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
       }
     }
   }, [initialPreferences]);
-
-  useEffect(() => {
-    if (isNoteOpen && !prevNoteOpenRef.current) {
-      setCollapsed(true);
-    }
-    prevNoteOpenRef.current = isNoteOpen;
-  }, [isNoteOpen]);
 
   useEffect(() => {
     onCollapsedChange?.(collapsed);

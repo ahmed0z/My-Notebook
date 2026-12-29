@@ -113,7 +113,7 @@ describe('HomePage note workspace', () => {
     expect(note.color).toBe('#fff475');
   });
 
-  it('opens the collapsible Calendar drawer from the Anchor top bar without permanently squeezing the grid', () => {
+  it('shows the docked Calendar sidebar expanded by default on the main page and allows collapsing it', () => {
     render(
       <HomePage
         notes={[makeNote('n1', 'Full width note')]}
@@ -122,10 +122,17 @@ describe('HomePage note workspace', () => {
       />
     );
 
-    expect(screen.queryByTestId('calendar-drawer')).not.toBeInTheDocument();
+    expect(screen.getByTestId('calendar-sidebar')).toBeInTheDocument();
     expect(screen.getByText('Full width note')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /collapse calendar/i })).toHaveAttribute('aria-expanded', 'true');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: /collapse calendar/i }));
+    expect(screen.getByRole('button', { name: /expand calendar/i })).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: /expand calendar/i }));
+    expect(screen.getByRole('button', { name: /collapse calendar/i })).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(screen.getByTestId('floating-calendar-btn'));
     expect(screen.getByTestId('calendar-drawer')).toBeInTheDocument();
   });
 

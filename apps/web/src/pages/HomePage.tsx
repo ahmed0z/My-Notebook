@@ -90,6 +90,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [sidebarTasksLoading, setSidebarTasksLoading] = useState(false);
   const [dueTaskNoteIds, setDueTaskNoteIds] = useState<Set<string>>(() => new Set());
   const [isCreatingDailyNote, setIsCreatingDailyNote] = useState(false);
+  const [isCalendarCollapsed, setIsCalendarCollapsed] = useState(false);
   const [calendarDrawerOpen, setCalendarDrawerOpen] = useState(false);
   const [calendarPrefs, setCalendarPrefs] = useState<CalendarPreferences | null>(null);
   const [dismissedOverdueKeys, setDismissedOverdueKeys] = useState<Set<string>>(readDismissedOverdueKeys);
@@ -521,26 +522,41 @@ export const HomePage: React.FC<HomePageProps> = ({
         isRefreshing={isRefreshing ?? loading}
       />
 
-      {/* Full-width Anchor canvas — notes start immediately beneath the top bar */}
+      {/* Main Anchor workspace canvas with docked collapsible Calendar shown by default on desktop */}
       <main className="w-full pb-12 pt-1.5 px-4 sm:px-7">
-        <div className="min-w-0">
-          {loading || searchLoading ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-20 text-[var(--muted)]">
-              <Loader2 className="w-6 h-6 animate-spin" />
-              <span className="text-xs">{searchLoading ? 'Searching notes...' : 'Loading notes...'}</span>
-            </div>
-          ) : searchResults !== null ? (
-            searchResults.length === 0 ? (
-              <div className="py-24 text-center" role="status">
-                <p className="text-sm text-[var(--muted)]">No matching notes found</p>
+        <div className="flex flex-col lg:flex-row lg:items-start gap-5 min-w-0">
+          <div className="flex-1 min-w-0">
+            {loading || searchLoading ? (
+              <div className="flex flex-col items-center justify-center gap-2 py-20 text-[var(--muted)]">
+                <Loader2 className="w-6 h-6 animate-spin" />
+                <span className="text-xs">{searchLoading ? 'Searching notes...' : 'Loading notes...'}</span>
               </div>
+            ) : searchResults !== null ? (
+              searchResults.length === 0 ? (
+                <div className="py-24 text-center" role="status">
+                  <p className="text-sm text-[var(--muted)]">No matching notes found</p>
+                </div>
+              ) : (
+                <section aria-labelledby="notes-heading" className="space-y-4">
+                  <h2 id="notes-heading" className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
+                    Search results
+                  </h2>
+                  <NoteGrid
+                    notes={searchResults}
+                    onSelectNote={onSelectNote}
+                    onPinToggle={handlePinToggle}
+                    onArchiveToggle={handleArchiveToggle}
+                    onColorChange={handleColorChange}
+                    onDeleteNote={handleDelete}
+                    spaces={spaces}
+                    onMoveNote={onMoveNote}
+                  />
+                </section>
+              )
             ) : (
-              <section aria-labelledby="notes-heading" className="space-y-4">
-                <h2 id="notes-heading" className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
-                  Search results
-                </h2>
+              <section aria-label={showSharedOnly ? 'Shared with me' : activeSpace ? activeSpace.name : 'Notes'} className="space-y-4">
                 <NoteGrid
-                  notes={searchResults}
+                  notes={filteredNotes}
                   onSelectNote={onSelectNote}
                   onPinToggle={handlePinToggle}
                   onArchiveToggle={handleArchiveToggle}
@@ -548,36 +564,57 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onDeleteNote={handleDelete}
                   spaces={spaces}
                   onMoveNote={onMoveNote}
+                  onReorderNotes={showSharedOnly ? undefined : handleReorderNotes}
+                  emptyMessage={
+                    showSharedOnly
+                      ? 'No notes have been shared with you yet'
+                      : isFilteringByDate && selectedDateIso
+                        ? `No notes for ${formatDailyNoteTitle(selectedDateIso)}`
+                        : activeSpace
+                          ? `No notes in "${activeSpace.name}" yet`
+                          : undefined
+                  }
                 />
               </section>
-            )
-          ) : (
-            <section aria-label={showSharedOnly ? 'Shared with me' : activeSpace ? activeSpace.name : 'Notes'} className="space-y-4">
-              <NoteGrid
-                notes={filteredNotes}
-                onSelectNote={onSelectNote}
-                onPinToggle={handlePinToggle}
-                onArchiveToggle={handleArchiveToggle}
-                onColorChange={handleColorChange}
-                onDeleteNote={handleDelete}
-                spaces={spaces}
-                onMoveNote={onMoveNote}
-                onReorderNotes={showSharedOnly ? undefined : handleReorderNotes}
-                emptyMessage={
-                  showSharedOnly
-                    ? 'No notes have been shared with you yet'
-                    : isFilteringByDate && selectedDateIso
-                      ? `No notes for ${formatDailyNoteTitle(selectedDateIso)}`
-                      : activeSpace
-                        ? `No notes in "${activeSpace.name}" yet`
-                        : undefined
-                }
-              />
-            </section>
-          )}
+            )}
+          </div>
+
+          <aside
+            data-testid="calendar-sidebar"
+            aria-label="Calendar sidebar"
+            className={`hidden lg:block lg:sticky lg:top-[72px] shrink-0 transition-[width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isCalendarCollapsed
+                ? 'lg:w-[228px]'
+                : 'lg:w-[320px] xl:w-[356px] lg:h-[calc(100vh-5.75rem)]'
+            }`}
+          >
+            <CalendarFilterBar
+              selectedDateIso={selectedDateIso}
+              isFilteringByDate={isFilteringByDate}
+              onSelectDate={handleSelectCalendarDate}
+              onClearFilter={handleClearDateFilter}
+              monthIso={calendarMonthIso}
+              onChangeMonth={setCalendarMonthIso}
+              summary={calendarSummary}
+              tasks={sidebarTasks}
+              tasksLoading={sidebarTasksLoading}
+              onToggleTask={handleToggleSidebarTask}
+              overdueTasks={visibleOverdueTasks}
+              onDismissOverdueTask={handleDismissOverdueTask}
+              onOpenSourceNote={handleOpenSidebarSourceNote}
+              existingDailyNote={existingDailyNote}
+              onOpenDailyNote={onSelectNote}
+              onCreateDailyNote={handleCreateDailyNote}
+              isCreatingDailyNote={isCreatingDailyNote}
+              onCollapsedChange={setIsCalendarCollapsed}
+              isNoteOpen={isNoteOpen}
+              initialPreferences={calendarPrefs}
+              onPreferencesChange={handleCalendarPreferencesChange}
+            />
+          </aside>
         </div>
 
-        {/* Floating Calendar icon — stays accessible above open note modals so you can check Calendar & tasks inside a note */}
+        {/* Floating Calendar icon — shown on narrow screens and above open note modals */}
         <button
           type="button"
           data-testid="floating-calendar-btn"
@@ -585,7 +622,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           title={calendarDrawerOpen ? 'Close calendar' : 'Calendar & tasks'}
           aria-label="Calendar"
           aria-pressed={calendarDrawerOpen}
-          className={`fixed bottom-20 right-4 md:bottom-5 md:right-5 z-[60] flex h-12 w-12 items-center justify-center rounded-[16px] shadow-[var(--shadow-menu)] transition-all duration-150 hover:scale-105 active:scale-95 ${
+          className={`${isNoteOpen ? 'flex' : 'flex lg:hidden'} fixed bottom-20 right-4 md:bottom-5 md:right-5 z-[60] h-12 w-12 items-center justify-center rounded-[16px] shadow-[var(--shadow-menu)] transition-all duration-150 hover:scale-105 active:scale-95 ${
             calendarDrawerOpen
               ? 'bg-[var(--accent)] text-[var(--check-mark)]'
               : 'bg-[var(--inverse)] text-[var(--on-inverse)]'
